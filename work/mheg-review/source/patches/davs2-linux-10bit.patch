@@ -1,0 +1,7 @@
+--- a/build/linux/configure
++++ b/build/linux/configure
+@@ -468,3 +468,3 @@
+-            elif [[ "$bit_depth" = "9" || "$bit_depth" = "10" ]]; then
++            elif [ "$bit_depth" = "9" ]; then
+                 echo "BitDepth $bit_depth not supported currently."
+                 exit 1

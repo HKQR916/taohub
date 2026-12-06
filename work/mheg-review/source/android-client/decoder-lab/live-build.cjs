@@ -1,0 +1,24 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),esbuild=require('esbuild');
+const app=path.resolve(__dirname,'../..');
+// Build-time adaptations only; locked upstream packages stay intact.
+function adapt(source){
+ const marker='const blockSize = section.blockSize;';
+ if(!source.includes(marker)||!source.includes('(0, fflate_1.unzlibSync)(moduleData)'))throw Error('Unexpected locked BML decoder');
+ const budget=`\nif (!Number.isInteger(blockSize) || blockSize < 1 || blockSize > 4096 || section.modules.length > 64) throw Error('Carousel block policy');\nlet totalDeclared=0; for (const item of section.modules) {if (!Number.isInteger(item.moduleSize) || item.moduleSize<0 || item.moduleSize>262144) throw Error('Carousel module policy');totalDeclared+=item.moduleSize;}\nfor (const [key, component] of downloadComponents) {if(key!==componentId) for(const item of component.modules.values())totalDeclared+=item.moduleSize;}\nconst cached=cachedComponents.get(componentId);if(cached){const allowed=new Set(section.modules.map(x=>x.moduleId));for(const id of cached.modules.keys())if(!allowed.has(id))cached.modules.delete(id);}
+if(totalDeclared>16*1024*1024 || downloadComponents.size>32 || cachedComponents.size>32) throw Error('Carousel allocation policy');\n`;
+ source=source.replace(marker,marker+budget).replace('(0, fflate_1.unzlibSync)(moduleData)','taoBoundedInflate(moduleData)');
+ return source+`\nfunction taoBoundedInflate(input){let size=0;const chunks=[];const inflate=new fflate_1.Unzlib((chunk)=>{size+=chunk.length;if(size>262144)throw Error('Inflated module policy');chunks.push(chunk);});for(let i=0;i<input.length;i+=128)inflate.push(input.subarray(i,i+128),i+128>=input.length);const output=new Uint8Array(size);let at=0;for(const chunk of chunks){output.set(chunk,at);at+=chunk.length;}return output;}\n`;
+}
+const plugin={name:'bounded-tv-transport',setup(build){
+ build.onLoad({filter:/web-bml\/dist\/server\/decode_ts\.js$/},a=>({contents:adapt(fs.readFileSync(a.path,'utf8')),loader:'js'}));
+ build.onLoad({filter:/arib-mmt-tlv-ts.*\/section-reader\.js$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace('if (((buffer.payloads[0][1] >> 4) & 3) !== 3)','if (((buffer.payloads[0][1] >> 4) & 3) !== 3 && tableId !== 0 && tableId !== 2)').replace('if (((payload[1] >> 4) & 3) !== 3)','if (((payload[1] >> 4) & 3) !== 3 && tableId !== 0 && tableId !== 2)'),loader:'js'}));
+}};
+async function build(){
+ const worker=await esbuild.build({entryPoints:[path.join(__dirname,'live-worker.ts')],bundle:true,platform:'browser',format:'iife',target:'chrome110',minify:true,write:false,plugins:[plugin],legalComments:'inline'});
+ const main=await esbuild.build({entryPoints:[path.join(__dirname,'live.ts')],bundle:true,platform:'browser',format:'iife',target:'chrome110',minify:true,write:false,define:{WORKER_SOURCE:JSON.stringify(worker.outputFiles[0].text),BML_FRAME:JSON.stringify(fs.readFileSync(path.join(app,'web/bml-frame.html'),'utf8'))},legalComments:'inline'});
+ const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; frame-src 'self' blob: data:; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; connect-src 'none'; media-src 'none'; form-action 'none'; base-uri 'none'"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#caption{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}</style><div id="caption"></div><script>${main.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')}</script>`;
+ fs.writeFileSync(path.join(app,'android-client/assets/native-live.html'),html);
+ const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'),files={};for(const f of ['live.ts','live-worker.ts','live-build.cjs','live-test.cjs','live-bounds-test.cjs','package.json','package-lock.json'])files[f]=hash(path.join(__dirname,f));
+ fs.writeFileSync(path.join(__dirname,'LIVE-SOURCE.json'),JSON.stringify({purpose:'Opt-in 120-second MPEG-2/AAC native live experiment; not default playback',dependencies:'SOURCE.json and locked package manifests; same ARIB/BML notices as decoder-lab',adaptations:'PAT/PMT reserved-bit acceptance; bounded DSM-CC allocation and streaming zlib inflate at build time; upstream unchanged',files,frameSha256:hash(path.join(app,'web/bml-frame.html')),assetSha256:hash(path.join(app,'android-client/assets/native-live.html'))},null,2)+'\n');console.log('Built native live asset',html.length);
+}
+if(require.main===module)build().catch(e=>{console.error(e);process.exitCode=1;});module.exports={adapt,build};

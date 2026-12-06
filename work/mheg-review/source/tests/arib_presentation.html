@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/fonts.css"><script src="/captions.js"></script><style>body{margin:0}.av-plane{position:relative;width:960px;height:540px}#fixture{max-width:100vw}</style><div class="av-plane" id="fixture"><video id="video"></video><div class="bilingual-captions" id="caption" hidden></div></div><script>
+(async()=>{
+const results=[],check=(pass,name)=>results.push({pass:!!pass,name});
+const video=document.getElementById('video'),overlay=document.getElementById('caption');Object.defineProperty(video,'currentTime',{value:1,writable:true});
+const duplicate=video.addTextTrack('captions','HLS duplicate','ja');duplicate.mode='showing';
+const player=TaoCaptions.create({video,api:()=>new Promise(()=>{}),path:'/fixture',overlay});
+const event={id:1,start:0,end:3,japanese:'日々、各社売れ筋の６商品をガチ評価します。',chinese:'每日對各公司暢銷的六種商品進行真實評價。'};
+const apply=(layout='ja-zh',size=100,extra={})=>player.apply({events:[event],layout,language:'zh-Hant',translation_style:{font:'wenkai',size,...extra}});
+apply();await document.fonts.ready;
+for(const width of [960,480,320])for(const size of [50,75,100,125,150,200])for(const layout of ['ja-zh','zh-ja']){
+ document.getElementById('fixture').style.width=width+'px';document.getElementById('fixture').style.height=(width*9/16)+'px';apply(layout,size);
+ const jp=overlay.querySelector('.arib-original'),zh=overlay.querySelector('.arib-translation'),a=jp.getBoundingClientRect(),b=zh.getBoundingClientRect(),plane=overlay.parentElement.getBoundingClientRect();
+ check(layout==='ja-zh'?a.bottom<=b.top+.5:b.bottom<=a.top+.5,`No overlap ${width}px ${size}% ${layout}`);
+ check(Math.min(a.top,b.top)>=plane.top-1&&Math.min(a.left,b.left)>=plane.left-1&&Math.max(a.right,b.right)<=plane.right+1&&Math.max(a.bottom,b.bottom)<=plane.bottom,`Within video ${width}px ${size}% ${layout}`);
+ check(Math.abs(parseFloat(getComputedStyle(zh).fontSize)/parseFloat(getComputedStyle(jp).fontSize)-size/100)<.05,`Independent translated size ${width}px ${size}% ${layout}`);
+}
+for(const x of [0,50,100])for(const y of [0,40,80]){
+ apply('ja-zh',150,{position_x:x,position_y:y,background_opacity:40});
+ const box=overlay.getBoundingClientRect(),plane=overlay.parentElement.getBoundingClientRect();check(box.left>=plane.left-1&&box.right<=plane.right+1&&box.top>=plane.top-1&&box.bottom<=plane.bottom+1,`Custom position inside video ${x}/${y}`);
+}
+check(getComputedStyle(overlay.querySelector('.arib-translation')).backgroundColor==='rgba(0, 0, 0, 0.4)','Semi-transparent dark translation background');
+check(getComputedStyle(overlay.querySelector('.arib-original')).backgroundColor==='rgba(0, 0, 0, 0.4)','Japanese shares the translated opacity');
+check(parseFloat(getComputedStyle(overlay.querySelector('.arib-original')).paddingTop)>0,'Japanese background has readable text padding');
+apply('ja-zh',100);check(overlay.style.left==='50%'&&overlay.style.transform==='translateX(-50%)','Default position restored');
+check(duplicate.mode==='disabled','HLS captions-kind duplicate hidden');check([...video.textTracks].every(t=>t.mode!=='showing'),'Single DOM renderer while inline');
+check(getComputedStyle(overlay.querySelector('.arib-translation')).fontFamily.includes('Tao-wenkai-cjk'),'Bundled translation font selected');
+video._taoNativeFullscreen=true;video.dispatchEvent(new Event('taofullscreenchange'));check(overlay.hidden,'DOM hidden in native fullscreen');video._taoNativeFullscreen=false;video.dispatchEvent(new Event('taofullscreenchange'));check(!overlay.hidden,'DOM restored on leaving native fullscreen');
+video.currentTime=4;video.dispatchEvent(new Event('timeupdate'));check(overlay.hidden,'Timed clear');apply();check(overlay.hidden,'Late translation cannot reappear');player.stop();
+window.aribResults=results;document.title=results.every(r=>r.pass)?'PASS':'FAIL';const report=document.createElement('pre');report.id='arib-result';report.textContent=JSON.stringify(results);document.body.append(report);
+})().catch(e=>{window.aribResults=[{pass:false,name:String(e)}]});
+</script>

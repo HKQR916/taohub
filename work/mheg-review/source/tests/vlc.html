@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>VLC handoff fixture</title><script src="../web/vlc.js"></script><body><button id="stop">Stop</button><pre id="result">RUNNING</pre><script>
+(async()=>{
+ let checks=0,handoffs=0,resumes=0,created=null,legacyLaunch=null;const failures=[];
+ const eq=(a,b,label)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))failures.push(label);};
+ const ui=TaoVLC.mount({before:document.getElementById('stop'),onHandoff:()=>handoffs++,onResume:()=>resumes++,navigate:url=>legacyLaunch=url});
+ document.addEventListener('click',e=>{if(e.target.closest?.('a[download]'))e.preventDefault();},true);
+ const open=document.getElementById('vlc-launch');open.addEventListener('click',e=>e.preventDefault());
+ eq(ui.button.disabled,true,'disabled without session');
+ const url=location.origin+'/tvh/'+'c'.repeat(32)+'/hls/'+'a'.repeat(32)+'/'+'b'.repeat(48)+'/master.m3u8';
+ ui.setStream({external:{url}});eq(ui.button.disabled,false,'ready external stream');
+ const desktop=document.getElementById('vlc-desktop-launcher');desktop.value='cvlc';desktop.onchange();eq(open.getAttribute('href'),'cvlc://'+url,'EPGStation Windows/Linux format');open.click();eq(legacyLaunch,'cvlc://'+url,'legacy handoff preserves raw EPGStation URI');eq(handoffs,1,'legacy still shares handoff lifecycle');handoffs=0;desktop.value='taohub';desktop.onchange();
+ ui.button.click();eq(handoffs,1,'gesture hands off synchronously');eq(document.getElementById('vlc-dialog').open,true,'fallback remains available');
+ eq(ui.handoffUrl(),url,'native TV gets exact same scoped link');eq(handoffs,2,'TV handoff invoked');
+ Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('fixture denied');}}});
+ document.getElementById('vlc-copy').click();await new Promise(r=>setTimeout(r,0));const field=document.querySelector('#vlc-dialog input');eq(field.hidden,false,'insecure/denied clipboard has manual fallback');eq(field.value,url,'manual copy has current scoped stream');
+ const old=URL.createObjectURL;URL.createObjectURL=blob=>{created=blob;return old(blob);};
+ document.getElementById('vlc-playlist').click();eq(handoffs,3,'playlist pauses web playback');eq(await created.text(),TaoVLC.playlist(url),'playlist only contains same session URL');
+ document.getElementById('vlc-resume').click();eq(resumes,1,'explicit browser resume');
+ ui.setStream({external:{url:'https://wrong.example'+new URL(url).pathname}});eq(ui.button.disabled,true,'wrong origin clears stale state');eq(open.hasAttribute('href'),false,'stale href removed');
+ ui.setStream({external:{url}});ui.button.click();ui.clear();eq(document.getElementById('vlc-dialog').open,false,'release closes dialog');eq(ui.button.disabled,true,'release disables launcher');eq(ui.handoffUrl(),null,'released native link unavailable');eq(field.value,'','release clears private link');
+ document.getElementById('result').textContent=JSON.stringify({checks,failures});
+})().catch(e=>document.getElementById('result').textContent=JSON.stringify({error:String(e)}));
+</script>

@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict');
+const p=require('../web/channel-access.js');
+const scope='s',hk={id:'jade',tags:['hk','news']},nhk={id:'nhk',tags:['jp','news']},tbs={id:'tbs',tags:['jp']},radio={id:'radio',tags:[]};
+let checks=0;const test=(value,expected)=>{assert.deepEqual(value,expected);checks++;};
+let rule=p.defaults();test(p.allows(rule,hk,scope),true);test(p.restricted(rule),false);
+rule={...p.defaults(),mode:'selected',scope,tags:['hk'],channels:['nhk']};
+test([hk,nhk,tbs,radio].map(c=>p.allows(rule,c,scope)),[true,true,false,false]);
+p.setManual(rule,hk,false);test(p.allows(rule,hk,scope),false);test(rule.excluded,['jade']);
+p.setManual(rule,hk,true);test(p.allows(rule,hk,scope),true);test(rule.excluded,[]);test(rule.channels,['nhk']);
+p.setManual(rule,radio,true);test(p.allows(rule,radio,scope),true);
+p.setManual(rule,nhk,false);test(p.allows(rule,nhk,scope),false);test(rule.channels,['radio']);
+test(p.allows(rule,hk,'other'),false);
+rule={...p.defaults(),mode:'selected',scope};test([hk,nhk,radio].map(c=>p.allows(rule,c,scope)),[false,false,false]);
+rule={...p.defaults(),scope};p.setManual(rule,hk,false);test(p.restricted(rule),true);test(p.allows(rule,hk,scope),false);test(p.allows(rule,nhk,scope),true);test(p.allows(rule,nhk,'other'),false);
+p.setManual(rule,hk,true);test(p.restricted(rule),false);test(p.allows(rule,hk,'other'),true);
+console.log('Channel permission behaviour: '+checks+' assertions passed');

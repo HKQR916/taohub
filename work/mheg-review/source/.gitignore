@@ -1,0 +1,40 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+data/
+
+# Keep local TLS private material out of source/build contexts.
+certs/
+*.key
+*.pem
+
+**/node_modules/
+
+# Server-wide receiver location and caption appearance are runtime preferences.
+receiver-settings.json
+cc-settings.json
+
+# Private account receiver state and revocable saved sign-ins.
+remembered-sessions.json
+receiver-accounts.json
+bml-storage.json
+
+# Account and server interface font preferences.
+interface-fonts.json
+
+# Private multi-Tvheadend connections and user grants.
+tvh-servers.json
+tvh-profiles/
+
+# Local Synology installation configuration and private TVH profiles.
+compose.synology.yaml
+tvh-servers.json
+tvh-profiles/
+
+# Host-specific Tailscale Serve configuration and private route snapshot.
+compose.tailscale.yaml
+tailscale-https.state.json
+tailscale-https.state.json.tmp
+compose.tailscale.yaml.tmp

@@ -1,0 +1,38 @@
+import importlib.util,unittest,tempfile,subprocess
+from types import SimpleNamespace
+from unittest.mock import patch
+from pathlib import Path
+p=Path(__file__).resolve().parents[1]/'github_sync.py';s=importlib.util.spec_from_file_location('sync',p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+class Review(unittest.TestCase):
+ def test_required_source_assets_and_provenance_allowed(self):
+  for p in ['AGENTS.md','tools/github_sync.py','work/mheg-review/source/bml-build/package-lock.json','work/mheg-review/source/mheg-build/vendor/test.cpp','work/mheg-review/source/web/fonts/NotoSansJP-VF.ttf','work/mheg-review/source/bml-build/receiver.ts']:
+   self.assertTrue(m.allowed(p),p)
+ def test_runtime_and_private_paths_rejected(self):
+  for p in ['work/archive/test.py','Photo.zip','work/mheg-review/source/.env','work/mheg-review/source/access.json','work/mheg-review/source/tvh-profiles/a/server.py','work/mheg-review/source/certs/a.crt','work/mheg-review/source/build/a.py','work/mheg-review/source/node_modules/a.js','work/mheg-review/source/credentials.local.json','work/mheg-review/source/capture.mp4']:
+   self.assertFalse(m.allowed(p),p)
+ def test_sensitive_patterns_and_synthetic_fixture_distinction(self):
+  path='work/mheg-review/source/server.py'
+  self.assertIn('github-token',m.issues(path,('ghp_'+'a'*36).encode()))
+  self.assertIn('api-key',m.issues(path,('sk-'+'a'*32).encode()))
+  self.assertIn('private-key',m.issues(path,b'-----BEGIN '+b'OPENSSH PRIVATE KEY-----'))
+  self.assertFalse(m.issues(path,b"PASSWORD='fixture-password-11'; URL='https://receiver.example/'"))
+  self.assertTrue(m.issues(path,b'',symlink=True))
+ def test_native_publish_preserves_unrelated_worktree_edits(self):
+  with tempfile.TemporaryDirectory() as d:
+   base=Path(d);remote=base/'remote.git';repo=base/'repo';repo.mkdir()
+   def run(*args,cwd=repo):return subprocess.check_output(['git',*args],cwd=cwd,stderr=subprocess.DEVNULL)
+   run('init','--bare',str(remote));run('init','-b','main');run('config','user.name','Synthetic Test');run('config','user.email','test@example.invalid');run('remote','add','origin',str(remote))
+   source=repo/m.SOURCE;source.mkdir(parents=True);a=source/'alpha.py';b=source/'beta.py';a.write_text('old alpha');b.write_text('old beta')
+   run('add','.');run('commit','-m','Synthetic baseline');run('push','-u','origin','main');a.write_text('new alpha');b.write_text('unrelated beta edit')
+   run('add',str(b.relative_to(repo)))
+   with patch.object(m,'ROOT',repo),patch.object(m,'REMOTE',str(remote)):
+    with self.assertRaisesRegex(RuntimeError,'outside this batch'):m.prepare(SimpleNamespace(paths=[str(a.relative_to(repo))],all_reviewed=False))
+   # Only the test's own staged beta is restored; the worktree edit must survive.
+   run('restore','--staged',str(b.relative_to(repo)))
+   with patch.object(m,'ROOT',repo),patch.object(m,'REMOTE',str(remote)):
+    result=m.publish(SimpleNamespace(paths=[str(a.relative_to(repo))],all_reviewed=False,message='Synthetic reviewed alpha'))
+   self.assertEqual(result['commit_sha'],result['remote_sha'])
+   self.assertEqual(run('show','origin/main:'+str(a.relative_to(repo))).decode(),'new alpha')
+   self.assertEqual(run('show','origin/main:'+str(b.relative_to(repo))).decode(),'old beta')
+   self.assertEqual(b.read_text(),'unrelated beta edit');self.assertIn('beta.py',run('status','--short').decode())
+if __name__=='__main__':unittest.main()

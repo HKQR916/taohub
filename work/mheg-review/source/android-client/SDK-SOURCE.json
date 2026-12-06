@@ -1,0 +1,93 @@
+{
+  "purpose": "Build-only official Android SDK inputs; not included in APK/source archive",
+  "repository": "https://dl.google.com/android/repository/repository2-3.xml",
+  "checked_on": "2026-10-31",
+  "platform": {
+    "package": "platforms;android-35",
+    "revision": "2",
+    "url": "https://dl.google.com/android/repository/platform-35_r02.zip",
+    "official_repository_sha1": "0bb560a90a7a2cbd0dd8348224d518b638fe7949",
+    "sha256": "0988cacad01b38a18a47bac14a0695f246bc76c1b06c0eeb8eb0dc825ab0c8e0"
+  },
+  "build_tools": {
+    "package": "build-tools;35.0.1",
+    "host": "macosx",
+    "url": "https://dl.google.com/android/repository/build-tools_r35.0.1_macosx.zip",
+    "official_repository_sha1": "f4dda6855ddf1ea1a51ee3ab6587104bd0c1d727",
+    "sha256": "c01e4b763da96ae5ef67e8bdf2abc94fb6cb3e73a42209581feb6a7019a51b9c"
+  },
+  "runtime": "Uses Android System WebView supplied and updated by the device; no WebView engine or SDK binaries redistributed",
+  "icon": "Unmodified copy of ../web/icons/icon-192.png",
+  "linux_arm_local_build_20261116": {
+    "platform_java": "Official platform-35_r02.zip above, same verified SHA256",
+    "platform_resources": {
+      "archive": "platform-34-ext7_r03.zip",
+      "url": "https://dl.google.com/android/repository/platform-34-ext7_r03.zip",
+      "sha256": "16fdb74c55e59ae3ef52def135aec713508467bd56d7dabcd8c9be31fa8b20f3",
+      "reason": "Distro ARM aapt2 14 cannot parse platform 35 compact resource table; resource linking only; min26/target35 and Java platform35 unchanged"
+    },
+    "official_linux_tools": {
+      "url": "https://dl.google.com/android/repository/build-tools_r35.0.1_linux.zip",
+      "sha256": "5993499f3229a021b89f87088c57242aeefaa62316bf3d69da7de40bfd5350f1",
+      "used": "D8 and apksigner Java components only; official Google repository SHA1 verified for platforms and build-tools"
+    },
+    "jdk": {
+      "release": "jdk-17.0.21+9",
+      "url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21%2B9/OpenJDK17U-jdk_aarch64_linux_hotspot_17.0.21_9.tar.gz",
+      "sha256": "3e4eca7ead088f080af1476007decf010a240a1eb4e1e78c54fa32fbcc347084",
+      "verified": "Matched official Adoptium asset checksum"
+    },
+    "arm_native_packages": [
+      {
+        "file": "aapt_1%3a14~beta1-5_arm64.deb",
+        "sha256": "0f15c84c064679b5f6b86dcb1a7cf72074cb7c99af8ebb1dec9ebe462073e678"
+      },
+      {
+        "file": "android-libaapt_1%3a14~beta1-5_arm64.deb",
+        "sha256": "f772687f5ab1a0e734329b0deef6fa854056a04ecace96891103e7e776dc7093"
+      },
+      {
+        "file": "android-libandroidfw_1%3a14~beta1-5_arm64.deb",
+        "sha256": "74f6fff7bb42678f3f57f11d3be11e3cff63d6bb66301d5cfc368b51360a2a9c"
+      },
+      {
+        "file": "android-libbacktrace_1%3a34.0.5-12build1_arm64.deb",
+        "sha256": "ce22aed077197438f9c5aee30d8132a356e438d3d43f1171ed1a96b4836138d3"
+      },
+      {
+        "file": "android-libbase_1%3a34.0.5-12build1_arm64.deb",
+        "sha256": "b2ba1a24730d07a4e87a6ec4cf57ff905c53d7e8cccc293d2b1e9460810e77b1"
+      },
+      {
+        "file": "android-libcutils_1%3a34.0.5-12build1_arm64.deb",
+        "sha256": "960fd0e36fe8f40d911a54650ec79ff82275f394ef477a9671a21258d5a3da74"
+      },
+      {
+        "file": "android-liblog_1%3a34.0.5-12build1_arm64.deb",
+        "sha256": "fdc2fe706aac827fa0cd0138ac32cd1516e2bee875f6f5d93e5424a78e1243ac"
+      },
+      {
+        "file": "android-libutils_1%3a34.0.5-12build1_arm64.deb",
+        "sha256": "10a054f29832bfc8a5702ff8946622f90becd61cf6c1bcf2feb3efe118a6e8be"
+      },
+      {
+        "file": "android-libziparchive_1%3a34.0.5-12build1_arm64.deb",
+        "sha256": "fbc18ee8e7746278e6965238d4f6dfc927a7aadcc2df3079eb8546af598540e7"
+      },
+      {
+        "file": "apksigner_35.0.2-1_all.deb",
+        "sha256": "c37ac3780b909346d0be7b1b3d33823b14b3845f87eab2bb64a415532f9033be"
+      },
+      {
+        "file": "libzopfli1_1.0.3-3build1_arm64.deb",
+        "sha256": "8cb02d08e601bffa012baf4404c990e0844452c3d1379f578f9ff8220eed65ef"
+      },
+      {
+        "file": "zipalign_1%3a10.0.0+r36-1.1build1_arm64.deb",
+        "sha256": "6f8264ed5868073b4a924e66c1a417d8675d77dcbbb5a7304bd40ed0a7b0d74e"
+      }
+    ],
+    "package_origin": "Ubuntu resolute archive via apt download, extracted in ignored work/android-tv-tools; aapt/zipalign and dependencies; no system install",
+    "not_redistributed": "JDK, SDK tools, distro native tools and signing material are build-only, excluded from APK/source ZIP"
+  }
+}

@@ -1,0 +1,29 @@
+services:
+  harbour-tv:
+    build: .
+    restart: unless-stopped
+    # Linux host networking keeps LAN connections on the host network stack.
+    # Use your explicit LAN Tvheadend URL in Connection settings.
+    network_mode: host
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      PYTHONDONTWRITEBYTECODE: "1"
+    devices:
+      - "${VAAPI_DEVICE:-/dev/dri/renderD128}:${VAAPI_DEVICE:-/dev/dri/renderD128}"
+    group_add:
+      - "${RENDER_GID:?Please set RENDER_GID in .env using stat -c %g /dev/dri/renderD128}"
+    volumes:
+      - harbour-tv-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=1777,size=384m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 10s
+
+volumes:
+  harbour-tv-data:

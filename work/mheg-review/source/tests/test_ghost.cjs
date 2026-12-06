@@ -1,0 +1,22 @@
+'use strict';
+const assert=require('node:assert/strict'),G=require('../web/ghost.js');let checks=0;
+const equal=(a,b)=>{assert.deepEqual(a,b);checks++;};
+let v=G.view('idle');equal(v.full,true);equal(v.mini,false);equal(v.retry,false);
+v=G.view('stopped',{hasChannel:true});equal(v.mood,'sleeping');equal(v.retry,true);equal(v.title,'Taking a little break?');
+v=G.view('stopped',{hasChannel:false});equal(v.retry,false);
+v=G.view('preparing',{hasFrame:true,hasChannel:true});equal(v.full,true);equal(v.busy,true);equal(v.retry,false);
+v=G.view('buffering',{hasFrame:true,hasChannel:true});equal(v.full,false);equal(v.mini,true);equal(v.retry,false);
+v=G.view('buffering',{hasFrame:false});equal(v.full,true);equal(v.mini,false);
+v=G.view('buffering',{audioOnly:true});equal(v.title,'Waiting for audio…');
+v=G.view('stalled',{hasFrame:true,hasChannel:true});equal(v.full,false);equal(v.mini,true);equal(v.retry,true);equal(v.mood,'worried');
+v=G.view('error',{detail:'Tvheadend returned HTTP 401',hasChannel:true});equal(v.description,'Tvheadend returned HTTP 401');equal(v.full,true);equal(v.retry,true);
+v=G.view('ready',{hasFrame:true});equal(v.mini,true);equal(v.full,false);
+for(const state of ['playing','paused']){v=G.view(state,{hasFrame:true});equal(v.full,false);equal(v.mini,false);}
+v=G.view('unknown');equal(v.state,'idle');
+equal(G.view('preparing').gag,'大丘丘病了，二丘丘瞧……');
+v=G.view('error',{detail:'<script>401</script>'});equal(v.gag,'直播流去往生堂了。');equal(v.description,'<script>401</script>');
+equal(G.view('buffering',{audioOnly:true}).gag,'小幽靈正在調頻，等陣就有聲。');
+for(const state of ['playing','paused'])equal(G.view(state).gag,'');
+v=G.view('error',{status:429,detail:'Your account has reached its simultaneous playback limit.'});
+equal(v.gag,'本堂今日座無虛席，請先關閉另一個播放器。');equal(v.description,'Your account has reached its simultaneous playback limit.');
+console.log(`${checks} ghost state assertions passed`);

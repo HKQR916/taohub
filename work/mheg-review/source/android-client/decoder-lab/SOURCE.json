@@ -1,0 +1,32 @@
+{
+  "purpose": "Offline TV software decoder experiment; no live API or deployment",
+  "arib": {
+    "package": "aribb24.js",
+    "version": "2.0.34",
+    "license": "MIT",
+    "source": "https://github.com/monyone/aribb24.js",
+    "integrity": "sha512-ct2DrucAG53i0hDpbid5xPIJwzN6EbgNvr6LENURkBiKLeJouRwZS9AkmXlRv5tTNU6wzK59dMtzaF2HimeGYA=="
+  },
+  "bml": {
+    "package": "web-bml",
+    "version": "1.0.1",
+    "lockfile": "../../bml-build/package-lock.json",
+    "lockSha256": "30c50ae7f935af721807ef836bb6452272e5e21f98fa129a4894bdc6e47e7967",
+    "frameSha256": "b52790bfadb86bb1ed2cb9e195a7537feebf89b58852da72ec3e74fc48975122",
+    "local_adaptation": "same PAT/PMT reserved-bits acceptance as bml-build/build.cjs; vendor unchanged"
+  },
+  "sha256": {
+    "lab.ts": "037c96de396f9b6cd60e548153e7c6528f6193da0ac580bc7e14f87adf8b13c0",
+    "worker.ts": "6d36a630d0646350d0d54405add797a192fca925c53fbf64c99dda459454cf10",
+    "make_fixture.py": "59c03256eb657edf5e3a64936a42751b72995deb9766471855067d0979a41c39",
+    "fixture.json": "1ec1e3cda3cffc3585726185efd4051b9bbf288d0d584dd8a701d44013297de0",
+    "build.cjs": "22d30d03609963b529e5fb391a095a83e40a06af2eff59759f9e1931a789a56e",
+    "test.cjs": "f4ffac96122a59b0182bfa9b917ab7effc4747d8c7e2712c7165167055e8329a",
+    "package.json": "ae51d96829ae15697fc3a467e6c93a1c159528444061c660c802820035cdc130",
+    "package-lock.json": "889f4ac16eced7fd0149b0b4746bac6b08638da30a62897fc9eff7eca5c1b0b0"
+  },
+  "assets": {
+    "decoder-lab.html": "b64d525e08f873126cdc25f22b2664ce5601b0b7167c8d19541e416369a76aba",
+    "decoder-lab-NOTICES.txt": "59b76b6f4e5a6fc18652796aebcec2232e3a4e3f31d382049cb962c9b0f3f4cb"
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "noto_commit": "f8d157532fbfaeda587e826d4cd5b21a49186f7c",
+  "lxgw_release": "v1.530",
+  "modified": false,
+  "files": [
+    {
+      "file": "NotoSansTC-VF.ttf",
+      "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/Variable/TTF/Subset/NotoSansTC-VF.ttf",
+      "bytes": 11942800,
+      "sha256": "ac091cc8cd19e848202afc8fe6d3809b4526c8fdbdb4be82da20c4f785949591"
+    },
+    {
+      "file": "NotoSansJP-VF.ttf",
+      "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/Variable/TTF/Subset/NotoSansJP-VF.ttf",
+      "bytes": 9590732,
+      "sha256": "f4b373b226668ee33a6e54b02823dcd2d1209f17159f777421ae8c2275160369"
+    },
+    {
+      "file": "Noto-OFL.txt",
+      "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/LICENSE",
+      "bytes": 4301,
+      "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+    },
+    {
+      "file": "LXGWWenKai-Regular.ttf",
+      "url": "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Regular.ttf",
+      "bytes": 25928940,
+      "sha256": "2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b"
+    },
+    {
+      "file": "LXGW-OFL.txt",
+      "url": "https://raw.githubusercontent.com/lxgw/LxgwWenKai/v1.530/OFL.txt",
+      "bytes": 5171,
+      "sha256": "1a25e35da1031c6c3436fde545bb9cb5aca954e9873afe510c834b8b79bd21a0"
+    },
+    {
+      "file": "LiberationSans-Regular.ttf",
+      "source_package": "fonts-liberation 1:2.1.5-3build1",
+      "upstream": "https://github.com/liberationfonts/liberation-fonts/tree/2.1.5",
+      "distribution_source": "https://launchpad.net/ubuntu/+source/fonts-liberation/1:2.1.5-3build1",
+      "original_file": "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+      "bytes": 410820,
+      "sha256": "075e71be4c58beda172ecb574a799308f04c3d054c6a5b7434954d3b0f1b28d8"
+    },
+    {
+      "file": "LiberationSans-Bold.ttf",
+      "source_package": "fonts-liberation 1:2.1.5-3build1",
+      "upstream": "https://github.com/liberationfonts/liberation-fonts/tree/2.1.5",
+      "distribution_source": "https://launchpad.net/ubuntu/+source/fonts-liberation/1:2.1.5-3build1",
+      "original_file": "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+      "bytes": 414568,
+      "sha256": "b72c65e551d653b54217ffad0d1454ce0657e4e8d4a28bcc79e0acd2598f4bf3"
+    },
+    {
+      "file": "LiberationSans-Italic.ttf",
+      "source_package": "fonts-liberation 1:2.1.5-3build1",
+      "upstream": "https://github.com/liberationfonts/liberation-fonts/tree/2.1.5",
+      "distribution_source": "https://launchpad.net/ubuntu/+source/fonts-liberation/1:2.1.5-3build1",
+      "original_file": "/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf",
+      "bytes": 415920,
+      "sha256": "4ccb79043bd3a6d131b5a53901abb21261b1417f6052b38a9fa9716a4e5a3d81"
+    },
+    {
+      "file": "LiberationSans-BoldItalic.ttf",
+      "source_package": "fonts-liberation 1:2.1.5-3build1",
+      "upstream": "https://github.com/liberationfonts/liberation-fonts/tree/2.1.5",
+      "distribution_source": "https://launchpad.net/ubuntu/+source/fonts-liberation/1:2.1.5-3build1",
+      "original_file": "/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf",
+      "bytes": 409108,
+      "sha256": "64263238517af60213cdb469165fc7e9acd0c09c35f4155f924a379f97125a57"
+    },
+    {
+      "file": "LiberationSerif-Regular.ttf",
+      "source_package": "fonts-liberation 1:2.1.5-3build1",
+      "upstream": "https://github.com/liberationfonts/liberation-fonts/tree/2.1.5",
+      "distribution_source": "https://launchpad.net/ubuntu/+source/fonts-liberation/1:2.1.5-3build1",
+      "original_file": "/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
+      "bytes": 393692,
+      "sha256": "350f4ffd773cae53560c63dca3d89a5070595614fde12f772bf43feb63d81064"
+    },
+    {
+      "file": "LiberationSerif-Bold.ttf",
+      "source_package": "fonts-liberation 1:2.1.5-3build1",
+      "upstream": "https://github.com/liberationfonts/liberation-fonts/tree/2.1.5",
+      "distribution_source": "https://launchpad.net/ubuntu/+source/fonts-liberation/1:2.1.5-3build1",
+      "original_file": "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
+      "bytes": 370196,
+      "sha256": "bb033fae52dcbf67a55494a08829aaa788324624d72a195af7f93da3061c928f"
+    },
+    {
+      "file": "LiberationSerif-Italic.ttf",
+      "source_package": "fonts-liberation 1:2.1.5-3build1",
+      "upstream": "https://github.com/liberationfonts/liberation-fonts/tree/2.1.5",
+      "distribution_source": "https://launchpad.net/ubuntu/+source/fonts-liberation/1:2.1.5-3build1",
+      "original_file": "/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf",
+      "bytes": 375760,
+      "sha256": "c1882fbb05e78537b9c39dad3c07c4f231c987a3747b20c8745737aed50cd488"
+    },
+    {
+      "file": "LiberationSerif-BoldItalic.ttf",
+      "source_package": "fonts-liberation 1:2.1.5-3build1",
+      "upstream": "https://github.com/liberationfonts/liberation-fonts/tree/2.1.5",
+      "distribution_source": "https://launchpad.net/ubuntu/+source/fonts-liberation/1:2.1.5-3build1",
+      "original_file": "/usr/share/fonts/truetype/liberation/LiberationSerif-BoldItalic.ttf",
+      "bytes": 376892,
+      "sha256": "10ec0fa22bc6f12a239d600c051752884d155997aafd19ebc24c4f4a8d2b98d0"
+    },
+    {
+      "file": "Liberation-OFL.txt",
+      "source_package": "fonts-liberation 1:2.1.5-3build1",
+      "original_file": "/usr/share/doc/fonts-liberation/copyright",
+      "bytes": 5756,
+      "sha256": "f32df582a2aab128c07b2f7e36e7b928dc5f6bd82657b905c04f91459f9e5cf9"
+    }
+  ]
+}

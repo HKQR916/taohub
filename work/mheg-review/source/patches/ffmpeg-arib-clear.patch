@@ -1,0 +1,40 @@
+--- a/libavcodec/libaribcaption.c
++++ b/libavcodec/libaribcaption.c
+@@ -360,6 +360,13 @@
+ 
+     case ARIBCC_RENDER_STATUS_NO_IMAGE:
+         ff_dlog(ctx, "no image\n");
++        /* Explicit CS must erase the previous bitmap. A TIME-only
++         * statement also has no regions, but must not clear it. */
++        if (ctx->caption.flags & ARIBCC_CAPTIONFLAGS_CLEARSCREEN) {
++            sub->format = 0;
++            sub->num_rects = 0;
++            return 1;
++        }
+         return 0;
+ 
+     case ARIBCC_RENDER_STATUS_ERROR:
+@@ -377,6 +384,13 @@
+     if (!ctx->render_result.image_count || ctx->render_result.images == NULL) {
+         aribcc_render_result_cleanup(&ctx->render_result);
+         ff_dlog(ctx, "no image (%d)\n", ctx->render_result.image_count);
++        /* Explicit CS must erase the previous bitmap. A TIME-only
++         * statement also has no regions, but must not clear it. */
++        if (ctx->caption.flags & ARIBCC_CAPTIONFLAGS_CLEARSCREEN) {
++            sub->format = 0;
++            sub->num_rects = 0;
++            return 1;
++        }
+         return 0;
+     }
+ 
+@@ -598,6 +598,9 @@
+ 
+     sub->format = 1; /* text */
+     if (ctx->caption.region_count == 0) {
++        /* TIME alone has no regions. Only an explicit CS clears captions. */
++        if (!(ctx->caption.flags & ARIBCC_CAPTIONFLAGS_CLEARSCREEN))
++            return 0;
+         /* clear previous caption for indefinite duration  */
+         ff_ass_add_rect(sub, "", ctx->readorder++, 0, NULL, NULL);
+         return 1;

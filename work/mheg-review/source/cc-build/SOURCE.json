@@ -1,0 +1,40 @@
+{
+  "ccextractor": {
+    "repository": "https://github.com/CCExtractor/ccextractor",
+    "tag": "v0.96.6",
+    "commit": "185631dcb0217b4ad09d43009cb69f0593996a5d",
+    "url": "https://codeload.github.com/CCExtractor/ccextractor/tar.gz/refs/tags/v0.96.6",
+    "sha256": "d2bda9d2071ccf7a81a43c10e82ec00899b2a25b391c300e965274f92ad46208",
+    "license_file": "LICENSE.txt",
+    "cargo_lock_sha256": "95c09df178b478cf3268ced59f43420cf0d3c32c7e2336653b746c29b7d3715e"
+  },
+  "gpac": {
+    "repository": "https://github.com/gpac/gpac",
+    "tag": "v2.4.0",
+    "url": "https://codeload.github.com/gpac/gpac/tar.gz/refs/tags/v2.4.0",
+    "sha256": "99c8c994d5364b963d18eff24af2576b38d38b3460df27d451248982ea16157a",
+    "license_file": "COPYING"
+  },
+  "corrosion": {
+    "repository": "https://github.com/corrosion-rs/corrosion",
+    "tag": "v0.5.1",
+    "url": "https://codeload.github.com/corrosion-rs/corrosion/tar.gz/refs/tags/v0.5.1",
+    "sha256": "843334a9f0f5efbc225dccfa88031fe0f2ec6fd787ca1e7d55ed27b2c25d9c97",
+    "purpose": "build-only Rust/CMake integration"
+  },
+  "rust": "1.90",
+  "local_decoder_patches": [
+    {
+      "file": "taohub-screen.patch",
+      "sha256": "904454f2a50c9e4eef561a6eb9fe2b0d60268b29f797b0e34a9c079180e7355b",
+      "purpose": "Opt-in TAOHUB_CC_JSON screen cells and CEA-708 anchor/grid positioning; standard output unchanged."
+    }
+  ],
+  "features": {
+    "cea608": true,
+    "cea708_rust": true,
+    "ocr": false,
+    "hardsubx": false,
+    "ffmpeg_demuxer": false
+  }
+}

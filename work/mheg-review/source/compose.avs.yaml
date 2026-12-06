@@ -1,0 +1,8 @@
+# Optional bundled AVS+ decoder; keeps libaribcaption and the usual Intel path.
+# Use after compose.yaml (and compose.cpu.yaml when CPU-only is intended).
+# Do not combine with compose.system-ffmpeg.yaml, which selects host binaries.
+services:
+  harbour-tv:
+    build:
+      args:
+        ENABLE_AVS_PLUS: "1"

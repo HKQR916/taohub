@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><title>Fullwidth display regression</title>
+<link rel="stylesheet" href="../web/fonts.css">
+<script>
+const profile={mode:'split',unified:'system',han:'wenkai',japanese:'noto-jp',latin:'liberation-serif'};
+window.fetch=async()=>({ok:true,json:async()=>({defaults:profile,enforced:true})});
+</script>
+<script src="../web/fonts.js" defer></script>
+<body>
+<p id="mixed" data-original="ＮＨＫ１２">ＮＨＫ１２ 日本語，中文！　①Ⅳ</p>
+<p lang="ja" id="japanese">ＡＢＣａｂｃ０１２３ 漢字カナ，。</p>
+<input id="password" type="password" value="Ｐａｓｓ１２">
+<textarea id="entry">ＡＢＣ１２</textarea>
+<div contenteditable="true" id="editor"><b>ＡＢＣ１２</b></div>
+<div class="bilingual-captions" id="captions">ＡＢＣ１２</div>
+<code id="code">ＡＢＣ１２</code><div data-preserve-text id="preserved">ＡＢＣ１２</div>
+<select><option id="implicit">ＡＢＣ１２</option><option id="explicit" value="ＡＢＣ１２">ＡＢＣ１２</option></select>
+<pre id="result">RUNNING</pre>
+<script>
+document.addEventListener('DOMContentLoaded',async()=>{
+ const tick=()=>new Promise(r=>setTimeout(r,0));await tick();await document.fonts.ready;
+ const failures=[];let checks=0;
+ const eq=(a,b,label)=>{checks++;if(a!==b)failures.push(label+': '+JSON.stringify(a));};
+ const el=id=>document.getElementById(id);
+ eq(el('mixed').textContent,'NHK12 日本語，中文！　①Ⅳ','mixed script and punctuation');
+ eq(el('japanese').textContent,'ABCabc0123 漢字カナ，。','Japanese tag Latin');
+ eq(el('mixed').dataset.original,'ＮＨＫ１２','original attribute');
+ eq(el('password').value,'Ｐａｓｓ１２','password');
+ for(const id of ['entry','editor','captions','code','preserved','implicit'])eq(el(id).textContent,'ＡＢＣ１２',id);
+ eq(el('implicit').value,'ＡＢＣ１２','implicit option value');
+ eq(el('explicit').textContent,'ABC12','explicit label');eq(el('explicit').value,'ＡＢＣ１２','explicit value');
+ eq(getComputedStyle(el('mixed')).fontFamily.includes('Tao-liberation-serif-latin'),true,'Latin font stack');
+ const dynamic=document.createElement('span');dynamic.textContent='ａｂｃ９';document.body.append(dynamic);await tick();
+ eq(dynamic.textContent,'abc9','inserted subtree');
+ dynamic.firstChild.data='Ｚ８';await tick();eq(dynamic.textContent,'Z8','characterData update');
+ dynamic.innerHTML='<b>ＴＶ５</b>';await tick();eq(dynamic.textContent,'TV5','replaced children');
+ const editor=document.createElement('div');editor.contentEditable='true';editor.textContent='Ａ１';document.body.append(editor);await tick();eq(editor.textContent,'Ａ１','dynamic editor');
+ const frame=document.createElement('iframe');frame.srcdoc='<p>ＡＢＣ１２</p>';document.body.append(frame);await new Promise(r=>frame.onload=r);eq(frame.contentDocument.body.textContent,'ＡＢＣ１２','broadcast document isolation');
+ el('result').textContent=failures.length?'FAIL '+failures.join('\n'):'PASS '+checks+' checks';
+});
+</script>

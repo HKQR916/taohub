@@ -1,0 +1,59 @@
+/* Unmodified upstream fonts; versions and OFL notices: web/fonts/. */
+@font-face{font-family:Tao-noto-tc-latin;src:url('/fonts/NotoSansTC-VF.ttf?v=ac091cc8cd19e848') format('truetype');font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF}
+@font-face{font-family:Tao-noto-tc-cjk;src:url('/fonts/NotoSansTC-VF.ttf?v=ac091cc8cd19e848') format('truetype');font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-303F,U+3100-31EF,U+3200-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FF64,U+FFA0-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-noto-tc-japanese;src:url('/fonts/NotoSansTC-VF.ttf?v=ac091cc8cd19e848') format('truetype');font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-noto-tc-kana;src:url('/fonts/NotoSansTC-VF.ttf?v=ac091cc8cd19e848') format('truetype');font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+3040-30FF,U+31F0-31FF,U+FF65-FF9F,U+1B000-1B16F}
+@font-face{font-family:Tao-noto-jp-latin;src:url('/fonts/NotoSansJP-VF.ttf?v=f4b373b226668ee3') format('truetype');font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF}
+@font-face{font-family:Tao-noto-jp-cjk;src:url('/fonts/NotoSansJP-VF.ttf?v=f4b373b226668ee3') format('truetype');font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-303F,U+3100-31EF,U+3200-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FF64,U+FFA0-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-noto-jp-japanese;src:url('/fonts/NotoSansJP-VF.ttf?v=f4b373b226668ee3') format('truetype');font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-noto-jp-kana;src:url('/fonts/NotoSansJP-VF.ttf?v=f4b373b226668ee3') format('truetype');font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+3040-30FF,U+31F0-31FF,U+FF65-FF9F,U+1B000-1B16F}
+@font-face{font-family:Tao-wenkai-latin;src:url('/fonts/LXGWWenKai-Regular.ttf?v=2d73eea94ad80899') format('truetype');font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF}
+@font-face{font-family:Tao-wenkai-cjk;src:url('/fonts/LXGWWenKai-Regular.ttf?v=2d73eea94ad80899') format('truetype');font-weight:400;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-303F,U+3100-31EF,U+3200-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FF64,U+FFA0-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-wenkai-japanese;src:url('/fonts/LXGWWenKai-Regular.ttf?v=2d73eea94ad80899') format('truetype');font-weight:400;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-wenkai-kana;src:url('/fonts/LXGWWenKai-Regular.ttf?v=2d73eea94ad80899') format('truetype');font-weight:400;font-style:normal;font-display:swap;unicode-range:U+3040-30FF,U+31F0-31FF,U+FF65-FF9F,U+1B000-1B16F}
+@font-face{font-family:Tao-system-latin;src:local("Arial"),local("Arial"),local("DejaVu Sans");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF}
+@font-face{font-family:Tao-system-cjk;src:local("PingFang TC"),local("Noto Sans CJK TC"),local("Noto Sans TC"),local("Microsoft JhengHei");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-303F,U+3100-31EF,U+3200-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FF64,U+FFA0-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-system-japanese;src:local("Hiragino Sans"),local("Noto Sans CJK JP"),local("Noto Sans JP"),local("Yu Gothic");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-system-kana;src:local("Hiragino Sans"),local("Noto Sans CJK JP"),local("Noto Sans JP"),local("Yu Gothic");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+3040-30FF,U+31F0-31FF,U+FF65-FF9F,U+1B000-1B16F}
+@font-face{font-family:Tao-macos-latin;src:local("Helvetica Neue"),local("Arial"),local("DejaVu Sans");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF}
+@font-face{font-family:Tao-macos-cjk;src:local("PingFang TC"),local("Noto Sans CJK TC"),local("Noto Sans TC"),local("Microsoft JhengHei");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-303F,U+3100-31EF,U+3200-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FF64,U+FFA0-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-macos-japanese;src:local("Hiragino Sans"),local("Noto Sans CJK JP"),local("Noto Sans JP"),local("Yu Gothic");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-macos-kana;src:local("Hiragino Sans"),local("Noto Sans CJK JP"),local("Noto Sans JP"),local("Yu Gothic");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+3040-30FF,U+31F0-31FF,U+FF65-FF9F,U+1B000-1B16F}
+@font-face{font-family:Tao-linux-latin;src:local("Liberation Sans"),local("Arial"),local("DejaVu Sans");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF}
+@font-face{font-family:Tao-linux-cjk;src:local("Noto Sans CJK TC"),local("Noto Sans CJK TC"),local("Noto Sans TC"),local("Microsoft JhengHei");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-303F,U+3100-31EF,U+3200-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FF64,U+FFA0-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-linux-japanese;src:local("Noto Sans CJK JP"),local("Noto Sans CJK JP"),local("Noto Sans JP"),local("Yu Gothic");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+2000-206F,U+2E80-9FFF,U+AC00-D7AF,U+F900-FAFF,U+FE10-FE6F,U+FF00-FFEF,U+20000-323AF}
+@font-face{font-family:Tao-linux-kana;src:local("Noto Sans CJK JP"),local("Noto Sans CJK JP"),local("Noto Sans JP"),local("Yu Gothic");font-weight:100 900;font-style:normal;font-display:swap;unicode-range:U+3040-30FF,U+31F0-31FF,U+FF65-FF9F,U+1B000-1B16F}
+html[data-ui-font=custom] body{font-family:var(--tao-latin),var(--tao-han),var(--tao-kana),sans-serif}
+html[data-ui-font=custom]:lang(ja) body,html[data-ui-font=custom] [lang=ja]{font-family:var(--tao-latin),var(--tao-japanese),sans-serif}
+html[data-ui-font=custom] [lang|=zh]{font-family:var(--tao-latin),var(--tao-han),var(--tao-kana),sans-serif}
+/* Keep the existing wordmark and independent caption settings. */
+html[data-ui-font=custom] .brand{font-family:Arial,"Helvetica Neue",sans-serif}
+#font-dialog{width:min(580px,calc(100vw - 32px));box-sizing:border-box}
+#font-dialog select{width:100%;margin:8px 0 12px}
+#font-dialog fieldset{border:0;padding:0;margin:12px 0}
+.font-preview{padding:16px;border:1px solid #555;border-radius:6px;overflow-wrap:anywhere;line-height:1.8}
+.font-preview p{margin:4px 0;color:inherit}
+#font-status{min-height:1.5em}
+.font-preview[data-font-preview]{font-family:var(--tao-latin),var(--tao-han),var(--tao-kana),sans-serif}
+.font-preview[data-font-preview] [lang=ja]{font-family:var(--tao-latin),var(--tao-japanese),sans-serif}
+.font-preview[data-font-preview] [lang|=zh]{font-family:var(--tao-latin),var(--tao-han),var(--tao-kana),sans-serif}
+
+html[data-ui-font=custom] .bilingual-captions{font-family:var(--tao-broadcast-fallback,Arial,sans-serif)}
+
+/* Latin-only choices: original installed faces or bundled OFL fallbacks. */
+@font-face{font-family:Tao-arial-latin;src:local("Arial"), url('/fonts/LiberationSans-Regular.ttf?v=075e71be4c58beda') format('truetype');font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-arial-latin;src:local("Arial Bold"), url('/fonts/LiberationSans-Bold.ttf?v=b72c65e551d653b5') format('truetype');font-weight:700;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-arial-latin;src:local("Arial Italic"), url('/fonts/LiberationSans-Italic.ttf?v=4ccb79043bd3a6d1') format('truetype');font-weight:400;font-style:italic;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-arial-latin;src:local("Arial Bold Italic"), url('/fonts/LiberationSans-BoldItalic.ttf?v=64263238517af602') format('truetype');font-weight:700;font-style:italic;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-times-new-roman-latin;src:local("Times New Roman"), url('/fonts/LiberationSerif-Regular.ttf?v=350f4ffd773cae53') format('truetype');font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-times-new-roman-latin;src:local("Times New Roman Bold"), url('/fonts/LiberationSerif-Bold.ttf?v=bb033fae52dcbf67') format('truetype');font-weight:700;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-times-new-roman-latin;src:local("Times New Roman Italic"), url('/fonts/LiberationSerif-Italic.ttf?v=c1882fbb05e78537') format('truetype');font-weight:400;font-style:italic;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-times-new-roman-latin;src:local("Times New Roman Bold Italic"), url('/fonts/LiberationSerif-BoldItalic.ttf?v=10ec0fa22bc6f12a') format('truetype');font-weight:700;font-style:italic;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-liberation-sans-latin;src:url('/fonts/LiberationSans-Regular.ttf?v=075e71be4c58beda') format('truetype');font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-liberation-sans-latin;src:url('/fonts/LiberationSans-Bold.ttf?v=b72c65e551d653b5') format('truetype');font-weight:700;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-liberation-sans-latin;src:url('/fonts/LiberationSans-Italic.ttf?v=4ccb79043bd3a6d1') format('truetype');font-weight:400;font-style:italic;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-liberation-sans-latin;src:url('/fonts/LiberationSans-BoldItalic.ttf?v=64263238517af602') format('truetype');font-weight:700;font-style:italic;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-liberation-serif-latin;src:url('/fonts/LiberationSerif-Regular.ttf?v=350f4ffd773cae53') format('truetype');font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-liberation-serif-latin;src:url('/fonts/LiberationSerif-Bold.ttf?v=bb033fae52dcbf67') format('truetype');font-weight:700;font-style:normal;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-liberation-serif-latin;src:url('/fonts/LiberationSerif-Italic.ttf?v=c1882fbb05e78537') format('truetype');font-weight:400;font-style:italic;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}
+@font-face{font-family:Tao-liberation-serif-latin;src:url('/fonts/LiberationSerif-BoldItalic.ttf?v=10ec0fa22bc6f12a') format('truetype');font-weight:700;font-style:italic;font-display:swap;unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F}

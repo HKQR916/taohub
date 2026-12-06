@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict');
+const bg=require('../web/backgrounds.js');
+assert.equal(bg.files.length,145);
+const fs=require('node:fs'),path=require('node:path');
+assert.deepEqual(fs.readdirSync(path.resolve(__dirname,'../web/backgrounds')).filter(n=>/^\d+\.jpg$/.test(n)).map(n=>Number(n.slice(0,-4))).sort((a,b)=>a-b),bg.files);
+for(let previous=1;previous<=145;previous++)for(let i=0;i<100;i++)assert.notEqual(bg.pick(previous),previous);
+assert.equal(bg.pick(null,()=>0),1);assert.equal(bg.pick(null,()=>.99999),145);
+let interval,ms;const elements=[];
+function el(){const classes=new Set();return {className:'',hidden:false,setAttribute(){},append(){},classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),toggle(x,on){if(on)classes.add(x);else classes.delete(x);},contains:x=>classes.has(x)}};}
+global.document={createElement(){const e=el();elements.push(e);return e;}};global.addEventListener=()=>{};
+global.setInterval=(fn,t)=>{interval=fn;ms=t;return 1};global.clearInterval=()=>{interval=null};
+const stage=el();stage.prepend=()=>{};const controller=bg.create(stage);
+controller.setState('preparing',false,false);assert.equal(elements[0].hidden,false);assert.equal(ms,30000);elements[2].onload();
+controller.setState('playing',false,true);assert.equal(elements[0].hidden,true);assert.equal(interval,null);
+controller.setState('playing',true,true);assert.equal(elements[0].hidden,false);assert.equal(ms,30000);
+interval();elements[1].onload();assert.equal(elements[1].classList.contains('visible'),true);
+controller.setState('error',false,true);assert.notEqual(interval,null);assert.equal(elements[0].hidden,false);
+controller.setState('stopped',false,true);assert.notEqual(interval,null);assert.equal(elements[0].hidden,false);
+controller.setState('idle',false,false);assert.equal(interval,null);assert.equal(elements[0].hidden,true);
+console.log('Random selection, loading visibility, all-state 30-second timer and failure persistence, crossfade and stop cleanup passed');

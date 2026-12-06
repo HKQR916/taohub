@@ -1,0 +1,14 @@
+# Append after compose.system-ffmpeg.yaml. Keep host AVS+/DRA and use the
+# ordinary bundled libaribcaption build only for explicit ARIB composition.
+services:
+  harbour-tv:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      FFMPEG: /opt/system-ffmpeg/arib-router
+      FFPROBE: /opt/system-ffmpeg/ffprobe
+      TAOHUB_LEGACY_FFMPEG: /opt/system-ffmpeg/ffmpeg
+      TAOHUB_ARIB_FFMPEG: /usr/local/bin/ffmpeg
+    volumes:
+      - ./system-ffmpeg:/opt/system-ffmpeg:ro

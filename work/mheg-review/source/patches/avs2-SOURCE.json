@@ -1,0 +1,11 @@
+{
+  "project": "xatabhk/davs2-10bit (fork of pkuvcl/davs2)",
+  "url": "https://github.com/xatabhk/davs2-10bit",
+  "commit": "21d64c8f8e36af71fc7a488cd6f789c86cdd1200",
+  "archive_url": "https://codeload.github.com/xatabhk/davs2-10bit/tar.gz/21d64c8f8e36af71fc7a488cd6f789c86cdd1200",
+  "archive_sha256": "b048fb17c976d4733b6ac21114db648f16c906e1f9fd67de639b4fe80c518d25",
+  "license": "GPL-2.0-or-later; see upstream COPYING",
+  "local_modifications": ["davs2-linux-10bit.patch permits the fork's 10-bit generic implementation in the Linux configure script"],
+  "local_patch_sha256": "744c89750ea9732eaaed121857ae29b3c68720fc6b85c2b50cb5dd37840ad5a4",
+  "configuration": "static PIC library; bit-depth=10; disable-asm avoids incompatible 8-bit SIMD; CPU decoder only; experimental"
+}

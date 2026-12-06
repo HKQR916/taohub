@@ -1,0 +1,16 @@
+{
+  "purpose": "Opt-in 120-second MPEG-2/AAC native live experiment; not default playback",
+  "dependencies": "SOURCE.json and locked package manifests; same ARIB/BML notices as decoder-lab",
+  "adaptations": "PAT/PMT reserved-bit acceptance; bounded DSM-CC allocation and streaming zlib inflate at build time; upstream unchanged",
+  "files": {
+    "live.ts": "9c129baa0df3a4741ae27f7aa45d819fcde67bfbf1c9cb12e647f68d9427306d",
+    "live-worker.ts": "cbcffed3dc5d813892489d4bb76636f36b108ba403c888bc8b2adf7fe7921d3f",
+    "live-build.cjs": "d188092902daaf7788b7ba4a99122cb08d84fa547fa0589c90e8a969caf396a3",
+    "live-test.cjs": "51d98fe8a9f3113bb415a7513866ef30cfc586cd7e39a007c2b4f1c417364bf3",
+    "live-bounds-test.cjs": "9d81bf186bf88f0684e630b6abaa825714a742aaf0c54dea9c89f1824b4bc2bf",
+    "package.json": "ae51d96829ae15697fc3a467e6c93a1c159528444061c660c802820035cdc130",
+    "package-lock.json": "889f4ac16eced7fd0149b0b4746bac6b08638da30a62897fc9eff7eca5c1b0b0"
+  },
+  "frameSha256": "b52790bfadb86bb1ed2cb9e195a7537feebf89b58852da72ec3e74fc48975122",
+  "assetSha256": "e8025da54e13bd4035114227094798f119872a16a1037440a157d6461836f37b"
+}

@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/fonts.css"><script src="/captions.js"></script><script src="/translation-ui.js"></script><button id="open-subtitle-translation"></button><button id="watch-subtitle-translation"></button><!--DIALOG--><script>
+(async()=>{
+ const results=[],check=(pass,name)=>results.push({pass:!!pass,name});let calls=[],readonly=false;
+ let stored={revision:0,can_edit:true,has_api_key:true,has_access_key_id:true,message:'fixture',settings:{provider:'later',endpoint:'',model:'',target_language:'zh-Hant',layout:'ja-zh',default_mode:'bilingual',enabled:false,monthly_limit:900000,timeout_seconds:3,font:'noto-tc',size:100,background_opacity:65,position_x:90,position_y:70}};
+ const api=async(path,body)=>{if(body){calls.push(structuredClone(body));stored={...stored,revision:stored.revision+1,settings:{...body.settings}};}return structuredClone({...stored,can_edit:!readonly});};
+ const ui=TaoTranslation.create({api,closeNavigation(){}});await ui.open();
+ check(document.getElementById('translation-position-x').value==='90','Saved custom position loaded');
+ document.getElementById('translation-size').value='200';await document.getElementById('translation-reset-position').onclick();
+ check(calls.length===1&&calls[0].settings.position_x===50&&calls[0].settings.position_y===5,'One click saves default position');
+ check(calls[0].settings.size===100&&calls[0].settings.background_opacity===65,'Reset leaves saved font/background unchanged');
+ check(document.getElementById('translation-size').value==='200','Reset preserves unsaved size draft');
+ check(document.getElementById('translation-position-x').value==='50'&&document.getElementById('translation-position-y').value==='5','Reset reflected in controls');
+ document.getElementById('translation-background-opacity').value='40';await document.getElementById('translation-form').onsubmit({preventDefault(){}});
+ check(calls.length===2&&calls[1].settings.background_opacity===40&&calls[1].settings.size===200,'Position/background/size saved as numbers');
+ check(typeof calls[1].settings.position_x==='number','Position is numeric');
+ check(getComputedStyle(document.querySelector('.preview-original')).backgroundColor===getComputedStyle(document.querySelector('.preview-translation')).backgroundColor,'Preview original/translation have matching backgrounds');
+ const provider=document.getElementById('translation-provider');document.getElementById('translation-api-key').value='unused-fixture-ali-secret';provider.value='qwen_mt';provider.onchange();
+ check(document.getElementById('translation-aliyun-fields').hidden&&!document.getElementById('translation-generic-fields').hidden&&!document.getElementById('translation-qwen-help').hidden,'Qwen shows endpoint/model help and hides AccessKey ID');
+ check(document.getElementById('translation-model').value==='qwen-mt-flash'&&document.getElementById('translation-endpoint').value==='https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions','Qwen China defaults filled');
+ check(document.getElementById('translation-api-key').value==='','Changing providers clears typed credentials');
+ document.getElementById('translation-language').value='yue';document.getElementById('translation-api-key').value='sk-browser-fixture';await document.getElementById('translation-form').onsubmit({preventDefault(){}});
+ check(calls.length===3&&calls[2].settings.provider==='qwen_mt'&&calls[2].settings.target_language==='yue'&&calls[2].settings.api_key==='sk-browser-fixture'&&calls[2].settings.access_key_id==='','Qwen saves a DashScope key without Alibaba ID');
+ check(document.getElementById('translation-api-key').value==='','Saved Qwen key cleared from form');
+ document.getElementById('translation-dialog').close();readonly=true;await ui.open();await document.getElementById('translation-reset-position').onclick();
+ check(document.getElementById('translation-fields').disabled&&calls.length===3,'Viewer cannot reset global settings');
+ document.getElementById('translation-dialog').close();const p=document.createElement('pre');p.id='result';p.textContent=JSON.stringify(results);document.body.append(p);
+})().catch(error=>{const p=document.createElement('pre');p.id='result';p.textContent=JSON.stringify([{pass:false,name:String(error)}]);document.body.append(p);});
+</script>

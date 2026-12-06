@@ -1,0 +1,132 @@
+# This workspace contains historical builds, private captures and diagnostics.
+# Keep the current layout: only root handoff/docs and the inspected v0.29
+# application are candidates for upload. Review new root paths explicitly.
+/*
+!/.gitignore
+!/HANDOFF.md
+!/README.md
+!/AGENTS.md
+!/GITHUB-SYNC.md
+!/tools/
+/tools/*
+!/tools/github_sync.py
+!/tools/tests/
+/tools/tests/*
+!/tools/tests/test_github_sync.py
+!/.env.example
+!/work/
+
+/work/*
+!/work/mheg-review/
+/work/mheg-review/*
+!/work/mheg-review/source/
+
+# Defense in depth inside the allowed source tree. The existing nested
+# .gitignore remains unchanged and continues to protect its own subtree.
+.env
+.env.*
+!.env.example
+.envrc
+.netrc
+.npmrc
+.pypirc
+.aws/
+.ssh/
+
+# Runtime configuration/state may contain credentials or personal preferences.
+# Do not blanket-ignore JSON: package.json, package-lock.json and
+# mheg-build/SOURCE.json are required source/build inputs.
+connection.json
+access.json
+subtitle-translation.json
+translation-usage.json
+channel-visibility.json
+playback-preferences.json
+playback-defaults.json
+transcoding-defaults.json
+credentials.json
+secrets.json
+token.json
+tokens.json
+*private-source*.json
+*.local.json
+
+# Local databases and secret stores.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.kdbx
+
+# TLS/SSH private material and machine-specific certificates.
+certs/
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+
+# Dependency caches and build/runtime products. Keep the checked-in BML
+# bundles, web/vendor, MHEG vendor sources, fonts, icons and license notices.
+**/node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.build/
+build/
+CMakeFiles/
+CMakeCache.txt
+*.o
+*.a
+*.so
+*.so.*
+*.dylib
+.coverage
+htmlcov/
+
+# Captured broadcasts, local receiver state, packages and temporary files.
+# Never use *.ts here: bml-build/*.ts is required TypeScript source.
+data/
+.local-data/
+captures/
+fixtures-private/
+recordings-private/
+*.mp4
+*.mkv
+*.m2ts
+*.mts
+*.m4s
+*.wav
+*.aac
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.xz
+*.log
+*.pid
+*.sock
+*.tmp
+*.bak
+*~
+.DS_Store
+._*
+
+# Private multi-Tvheadend connections and user grants.
+tvh-servers.json
+tvh-profiles/

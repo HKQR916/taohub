@@ -1,0 +1,17 @@
+# Overlay on compose.yaml (and compose.second.yaml if that service is used).
+# This host is x86_64; keep the host loader and libraries together so the host
+# FFmpeg does not accidentally link to a different container glibc/codec ABI.
+services:
+  harbour-tv:
+    build:
+      context: .
+      dockerfile: Dockerfile.system-ffmpeg
+    environment:
+      FFMPEG: /opt/system-ffmpeg/ffmpeg
+      FFPROBE: /opt/system-ffmpeg/ffprobe
+      LIBVA_DRIVERS_PATH: /opt/host-lib/dri
+    volumes:
+      - /usr/local/bin/ffmpeg:/opt/host-bin/ffmpeg:ro
+      - /usr/local/bin/ffprobe:/opt/host-bin/ffprobe:ro
+      - /usr/local/lib:/opt/host-local-lib:ro
+      - /usr/lib/x86_64-linux-gnu:/opt/host-lib:ro

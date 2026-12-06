@@ -1,0 +1,14 @@
+{
+  "name": "taohub-bml-build",
+  "private": true,
+  "version": "0.24.0",
+  "dependencies": {
+    "web-bml": "1.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
+  },
+  "overrides": {
+    "fast-xml-parser": "5.7.0"
+  }
+}

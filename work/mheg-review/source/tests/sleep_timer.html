@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Sleep timer regression</title>
+<script src="../web/sleep-timer.js"></script><body><button id="stop">Stop playback</button><pre id="result">RUNNING</pre>
+<script>
+(async()=>{
+ let checks=0;const failures=[];
+ function eq(a,b,label){checks++;if(JSON.stringify(a)!==JSON.stringify(b))failures.push(label+': '+JSON.stringify(a));}
+ const storage={value:null,getItem(){return this.value;},setItem(k,v){this.value=v;}};
+ eq(TaoSleep.load(storage),30,'default duration');
+ for(const value of ['',0,-1,1441,1.5,'bad',true,[],{}])eq(TaoSleep.minutes(value),null,'invalid duration');
+ TaoSleep.save(storage,90);eq(TaoSleep.load(storage),90,'saved default');
+ let saveFailed=false;try{TaoSleep.save({setItem(){throw new Error('blocked');}},10);}catch{saveFailed=true;}eq(saveFailed,true,'blocked storage is not reported saved');
+ let now=0,fires=0;const core=TaoSleep.create({now:()=>now,onExpire:()=>fires++});
+ eq(core.active,false,'default off');core.start(1);eq(core.remaining(),60,'armed');
+ now=59001;eq(core.remaining(),1,'absolute remaining');now=90000;eq(core.check(),true,'late/background wake');eq(fires,1,'expires once');core.check();eq(fires,1,'no repeated expiry');
+ core.start(2);core.cancel();now+=200000;eq(core.check(),false,'cancel');
+ let session=null,expired=0,rejectCancel=false,delayArm=false,releaseArm;const calls=[];Date.now=()=>now;
+ const ui=TaoSleep.mount({before:document.querySelector('#stop'),storage,getSession:()=>session,onExpire:()=>{expired++;session=null;},api:async(p,b)=>{calls.push([p,b]);if(rejectCancel&&b.seconds===0)throw new Error('offline');if(delayArm&&b.seconds>0)await new Promise(resolve=>releaseArm=resolve);return {ok:true};}});
+ const el=id=>document.getElementById(id);el('sleep-timer').click();eq(el('sleep-start').disabled,true,'no session');
+ el('sleep-minutes').value='45';el('sleep-save').click();eq(TaoSleep.load(storage),45,'save default');eq(calls.length,0,'save does not arm');eq(el('sleep-cancel').disabled,true,'still off');
+ el('sleep-timer-dialog').close();session='first';el('sleep-timer').click();el('sleep-minutes').value='1';await el('sleep-start').onclick();
+ eq(calls.at(-1),['/api/sleep-timer',{id:'first',seconds:60}],'server arm');
+ eq(el('sleep-timer').textContent.includes('01:00'),true,'countdown label');
+ now+=10000;session='reconnected';await ui.sync();eq(calls.at(-1),['/api/sleep-timer',{id:'reconnected',seconds:50}],'reconnect carries remainder');
+ await el('sleep-cancel').onclick();eq(calls.at(-1),['/api/sleep-timer',{id:'reconnected',seconds:0}],'server cancel');eq(el('sleep-cancel').disabled,true,'cancelled');
+ await el('sleep-start').onclick();rejectCancel=true;await el('sleep-cancel').onclick();eq(el('sleep-cancel').disabled,false,'failed cancel stays active');rejectCancel=false;
+ delayArm=true;const syncing=ui.sync();await new Promise(resolve=>setTimeout(resolve,0));const cancelling=el('sleep-cancel').onclick();session='third';const lateSync=ui.sync();delayArm=false;releaseArm();await Promise.all([syncing,cancelling,lateSync]);
+ eq(calls.at(-1),['/api/sleep-timer',{id:'third',seconds:0}],'cancel ordered after in-flight sync');eq(el('sleep-cancel').disabled,true,'late sync cannot rearm');
+ el('sleep-minutes').value='1';await el('sleep-start').onclick();now+=61000;document.dispatchEvent(new Event('visibilitychange'));
+ eq(expired,1,'wake expiry');eq(el('sleep-start').disabled,true,'stopped session');
+ eq(TaoSleep.create().active,false,'reload does not enable');eq(TaoSleep.load(storage),45,'duration persists independently');
+ el('result').textContent=failures.length?'FAIL '+failures.join('\n'):'PASS '+checks+' checks';
+})().catch(e=>document.getElementById('result').textContent='FAIL '+e.stack);
+</script>

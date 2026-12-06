@@ -1,0 +1,29 @@
+#!/bin/sh
+# Optional bridge for an existing host AVS+/DRA runtime. ARIB composition uses
+# the separately built, source-tracked libaribcaption FFmpeg. Never download a
+# decoder, alter arguments, or replace the installed host tools here.
+set -eu
+legacy=${TAOHUB_LEGACY_FFMPEG:-/opt/system-ffmpeg/ffmpeg}
+arib=${TAOHUB_ARIB_FFMPEG:-/opt/taohub-media/bin/ffmpeg}
+for argument in "$@"; do
+    if [ "$argument" = '-decoders' ]; then
+        "$legacy" "$@"
+        # Advertise the additional decoder only when that executable works.
+        # Keep all original AVS+/DRA capabilities and avoid duplicate entries.
+        if listing=$("$arib" -hide_banner -decoders 2>/dev/null); then
+            printf '%s\n' "$listing" | awk '$2 == "libaribcaption" { print }'
+        fi
+        exit 0
+    fi
+done
+for argument in "$@"; do
+    case "$argument" in
+        libaribcaption|decoder=libaribcaption)
+            # The new binary links to container libraries, not the host loader.
+            LIBVA_DRIVERS_PATH=${TAOHUB_ARIB_VAAPI_DRIVERS:-/usr/lib/x86_64-linux-gnu/dri}
+            export LIBVA_DRIVERS_PATH
+            exec "$arib" "$@"
+            ;;
+    esac
+done
+exec "$legacy" "$@"

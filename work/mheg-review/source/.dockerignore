@@ -1,0 +1,38 @@
+.env
+.env.*
+!.env.example
+__pycache__
+tests
+*.zip
+data
+
+# Keep local TLS private material out of source/build contexts.
+certs/
+*.key
+*.pem
+
+**/node_modules/
+
+# The independent Android client is not part of the server image.
+android-client/
+
+receiver-settings.json
+cc-settings.json
+
+# Private account receiver state and revocable saved sign-ins.
+remembered-sessions.json
+receiver-accounts.json
+bml-storage.json
+
+# Account and server interface font preferences.
+interface-fonts.json
+
+# Local Synology installation configuration and private TVH profiles.
+compose.synology.yaml
+tvh-servers.json
+tvh-profiles/
+
+# Private host Serve state is not an image input.
+compose.tailscale.yaml
+tailscale-https.state.json
+*.tmp

@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><header></header><!--SIDEBAR--><script>
+const SECOND='1234567890abcdef1234567890abcdef';
+let fixtureName='Secondary',fixtureAdmin=false,renameRequest=null;window.closeNavigation=()=>{document.body.classList.remove('drawer-open');document.getElementById('sidebar').inert=true;};
+window.fetch=async(path,options)=>{if(options?.body){renameRequest=JSON.parse(options.body);if(renameRequest.action==='rename')fixtureName=renameRequest.name;}return {ok:true,json:async()=>({revision:1,can_edit:fixtureAdmin,all_servers:[],servers:[{id:'default',name:'Primary'},{id:SECOND,name:fixtureName}]})};};
+window.HarbourAccess={beforeInterfaceReload:async()=>{sessionStorage.setItem('fixture-release','yes');}};
+</script><script src="/tvh-servers.js"></script><script>
+(async()=>{
+ const phase=sessionStorage.getItem('fixture-phase');
+ if(!phase){sessionStorage.removeItem('taohub-tvh-current');localStorage.removeItem('taohub-tvh-selection:fixture-user');sessionStorage.setItem('fixture-phase','initial');location.reload();return;}
+ if(phase==='switched')localStorage.setItem('taohub-tvh-selection:fixture-user','default');
+ await TaoServers.bootstrap({username:'fixture-user',role:'viewer'});
+ if(phase==='initial'){
+  sessionStorage.setItem('fixture-phase','switched');await TaoServers.choose(SECOND);return;
+ }
+ const checks=[],check=(pass,name)=>checks.push({pass:!!pass,name});
+ check(TaoServers.active===SECOND,'Tab source survives another tab changing the saved preference');check(sessionStorage.getItem('fixture-release')==='yes','Old playback released before changing source');
+ check(TaoServers.url('/api/channels')==='/tvh/'+SECOND+'/api/channels','Catalogue is scoped to selected source');
+ check(TaoServers.url('/api/me')==='/api/me','Authentication remains shared');check(TaoServers.url('/tvh/'+SECOND+'/api/channels')==='/tvh/'+SECOND+'/api/channels','Scoped URLs are never doubled');
+ check(TaoServers.key('harbour-favourites').endsWith(SECOND),'Favourites use source namespace');
+ check(document.getElementById('tvh-server-picker').value===SECOND,'Picker displays selected source');
+ check(document.getElementById('manage-tvh-servers').hidden,'Viewer cannot manage sources');
+ check(document.getElementById('sidebar').contains(document.getElementById('tvh-server-picker')),'Picker lives inside sidebar');check(!document.querySelector('header .tvh-server-switch'),'Header has no TVH controls');check(document.getElementById('rename-tvh-server').hidden,'Viewer has no rename control');
+ fixtureAdmin=true;await TaoServers.bootstrap({username:'fixture-user',role:'admin'});const sidebar=document.getElementById('sidebar');sidebar.inert=false;sidebar.classList.add('open');document.body.classList.add('drawer-open');
+ document.getElementById('rename-tvh-server').click();await new Promise(r=>setTimeout(r,20));const renameDialog=document.getElementById('tvh-rename-dialog');check(renameDialog.open,'Administrator can open rename');check(!document.body.classList.contains('drawer-open'),'Drawer closes before modal opens');
+ document.getElementById('tvh-display-name').value='Home TVH · 日本';renameDialog.querySelector('form').requestSubmit();await new Promise(r=>setTimeout(r,20));check(renameRequest?.action==='rename'&&renameRequest.id===SECOND&&!Object.hasOwn(renameRequest,'password')&&!Object.hasOwn(renameRequest,'url'),'Rename sends only metadata and revision');check(!renameDialog.open&&document.getElementById('tvh-server-picker').selectedOptions[0].textContent==='Home TVH · 日本','Saved name immediately appears in picker');check(TaoServers.active===SECOND,'Rename retains selected source');
+ const style=document.createElement('style');style.textContent='#sidebar{position:relative;inset:auto;transform:none!important;width:100%;max-width:100%;padding:12px}';document.head.append(style);
+ for(const width of [320,390,768]){document.documentElement.style.width=width+'px';document.body.style.width=width+'px';fixtureName='Long TVH server name 日本家中伺服器 '.repeat(2);await TaoServers.bootstrap({username:'fixture-user',role:'admin'});sidebar.inert=false;sidebar.classList.add('open');check(sidebar.scrollWidth<=sidebar.clientWidth,'Sidebar controls fit '+width+'px with a long name');const rect=document.getElementById('tvh-server-picker').getBoundingClientRect();check(rect.width>0&&rect.right<=sidebar.getBoundingClientRect().right,'Picker stays within '+width+'px sidebar');}
+ const p=document.createElement('pre');p.id='result';p.textContent=JSON.stringify(checks);document.body.append(p);
+})().catch(error=>{const p=document.createElement('pre');p.id='result';p.textContent=JSON.stringify([{pass:false,name:String(error)}]);document.body.append(p);});
+</script>

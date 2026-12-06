@@ -1,0 +1,173 @@
+--- a/src/lib_ccx/ccx_encoders_srt.c
++++ b/src/lib_ccx/ccx_encoders_srt.c
+@@ -193,8 +193,36 @@
+ 	return ret;
+ }
+ 
++
++/* TaoHub opt-in screen export. Original SRT output remains unchanged. */
++static int tao_screen_json(struct eia608_screen *data, struct encoder_ctx *context)
++{
++    static const char *colors[]={"ffffff","00ff00","0000ff","00ffff","ff0000","ffff00","ff00ff","ffffff","000000","ffffff"};
++    char buf[256];
++    int n=snprintf(buf,sizeof(buf),"{\"tao_cc\":1,\"start\":%lld,\"end\":%lld,\"rows\":15,\"cols\":32,\"cells\":[",(long long)data->start_time,(long long)data->end_time);
++    write_wrapped(context->out->fh,buf,n);
++    int first=1;
++    for(int r=0;r<15;r++) for(int c=0;c<32;c++) {
++        unsigned char ch=data->characters[r][c], utf[8];
++        int color=data->colors[r][c];
++        if(!data->row_used[r] || color==COL_TRANSPARENT || !ch || ch==' ' || ch==0x89) continue;
++        int len=get_char_in_utf_8(utf,ch);
++        n=snprintf(buf,sizeof(buf),"%s[%d,%d,\"",first?"":",",r,c);first=0;
++        write_wrapped(context->out->fh,buf,n);
++        for(int j=0;j<len;j++) {
++            if(utf[j]=='"' || utf[j]=='\\') write_wrapped(context->out->fh,"\\",1);
++            if(utf[j]>=32) write_wrapped(context->out->fh,utf+j,1);
++        }
++        n=snprintf(buf,sizeof(buf),"\",\"%s\",%d,%d]",colors[color>=0&&color<10?color:0],!!(data->fonts[r][c]&FONT_ITALICS),!!(data->fonts[r][c]&FONT_UNDERLINED));
++        write_wrapped(context->out->fh,buf,n);
++    }
++    write_wrapped(context->out->fh,"]}\n",3);
++    return 1;
++}
++
+ int write_cc_buffer_as_srt(struct eia608_screen *data, struct encoder_ctx *context)
+ {
++	if (getenv("TAOHUB_CC_JSON")) return tao_screen_json(data,context);
+ 	int used;
+ 	unsigned h1, m1, s1, ms1;
+ 	unsigned h2, m2, s2, ms2;
+--- a/src/rust/src/decoder/tv_screen.rs
++++ b/src/rust/src/decoder/tv_screen.rs
+@@ -291,6 +291,21 @@
+ 
+     /// Write captions in SRT format
+     pub fn write_srt(&self, writer: &mut Writer) -> Result<(), String> {
++        if std::env::var_os("TAOHUB_CC_JSON").is_some() {
++            let mut out = format!("{{\"tao_cc\":1,\"start\":{},\"end\":{},\"rows\":75,\"cols\":210,\"cells\":[", self.time_ms_show, self.time_ms_hide);
++            let mut first=true;
++            for r in 0..75 { for c in 0..210 {
++                let s=self.chars[r][c];
++                if !s.is_set() || s.sym==0 || s.sym==32 { continue; }
++                let p=self.pen_colors[r][c]; let a=self.pen_attribs[r][c];
++                let rgb=|v:i32| -> u32 { (((v as u32>>4)&3)*85<<16) | (((v as u32>>2)&3)*85<<8) | ((v as u32&3)*85) };
++                out.push_str(&format!("{}[{},{},\"\\u{:04x}\",\"{:06x}\",{},{}]",if first{""}else{","},r,c,s.sym,rgb(p.fg_color),a.italic,a.underline));
++                first=false;
++            }}
++            out.push_str("]}\n");
++            return writer.write_to_file(out.as_bytes());
++        }
++
+         if self.is_screen_empty(writer) {
+             return Ok(());
+         }
+--- a/src/rust/src/decoder/service_decoder.rs
++++ b/src/rust/src/decoder/service_decoder.rs
+@@ -587,6 +587,13 @@
+         debug!("Pen style: [{pen_style}]");
+         debug!("Win style: [{win_style}]");
+ 
++        if std::env::var_os("TAOHUB_CC_JSON").is_some() {
++            // CEA-708 anchors use percentages or 0..74 / 0..209 units.
++            if relative_pos != 0 {
++                anchor_vertical=((anchor_vertical.min(99) as u16)*74/99) as u8;
++                anchor_horizontal=((anchor_horizontal.min(99) as u16)*209/99) as u8;
++            }
++        } else {
+         // Korean samples have "anchor_vertical" and "anchor_horizontal" mixed up,
+         // this seems to be an encoder issue, but we can workaround it
+         if anchor_vertical > CCX_DTVCC_SCREENGRID_ROWS - row_count {
+@@ -594,6 +601,8 @@
+         }
+         if anchor_horizontal > CCX_DTVCC_SCREENGRID_COLUMNS - col_count {
+             anchor_horizontal = CCX_DTVCC_SCREENGRID_COLUMNS - col_count;
++        }
++
+         }
+ 
+         window.priority = priority as i32;
+@@ -903,41 +912,44 @@
+                 return;
+             }
+         };
++        let tao_json=std::env::var_os("TAOHUB_CC_JSON").is_some();
++        let row_span=window.row_count * if tao_json {5} else {1};
++        let col_span=window.col_count * if tao_json {5} else {1};
+         let (mut top, mut left) = match anchor {
+             dtvcc_pen_anchor_point::DTVCC_ANCHOR_POINT_TOP_LEFT => {
+                 (window.anchor_vertical, window.anchor_horizontal)
+             }
+             dtvcc_pen_anchor_point::DTVCC_ANCHOR_POINT_TOP_CENTER => (
+                 window.anchor_vertical,
+-                window.anchor_horizontal - window.col_count / 2,
++                window.anchor_horizontal - col_span / 2,
+             ),
+             dtvcc_pen_anchor_point::DTVCC_ANCHOR_POINT_TOP_RIGHT => (
+                 window.anchor_vertical,
+-                window.anchor_horizontal - window.col_count,
++                window.anchor_horizontal - col_span,
+             ),
+             dtvcc_pen_anchor_point::DTVCC_ANCHOR_POINT_MIDDLE_LEFT => (
+-                window.anchor_vertical - window.row_count / 2,
++                window.anchor_vertical - row_span / 2,
+                 window.anchor_horizontal,
+             ),
+             dtvcc_pen_anchor_point::DTVCC_ANCHOR_POINT_MIDDLE_CENTER => (
+-                window.anchor_vertical - window.row_count / 2,
+-                window.anchor_horizontal - window.col_count / 2,
++                window.anchor_vertical - row_span / 2,
++                window.anchor_horizontal - col_span / 2,
+             ),
+             dtvcc_pen_anchor_point::DTVCC_ANCHOR_POINT_MIDDLE_RIGHT => (
+-                window.anchor_vertical - window.row_count / 2,
+-                window.anchor_horizontal - window.col_count,
++                window.anchor_vertical - row_span / 2,
++                window.anchor_horizontal - col_span,
+             ),
+             dtvcc_pen_anchor_point::DTVCC_ANCHOR_POINT_BOTTOM_LEFT => (
+-                window.anchor_vertical - window.row_count,
++                window.anchor_vertical - row_span,
+                 window.anchor_horizontal,
+             ),
+             dtvcc_pen_anchor_point::DTVCC_ANCHOR_POINT_BOTTOM_CENTER => (
+-                window.anchor_vertical - window.row_count,
+-                window.anchor_horizontal - window.col_count / 2,
++                window.anchor_vertical - row_span,
++                window.anchor_horizontal - col_span / 2,
+             ),
+             dtvcc_pen_anchor_point::DTVCC_ANCHOR_POINT_BOTTOM_RIGHT => (
+-                window.anchor_vertical - window.row_count,
+-                window.anchor_horizontal - window.col_count,
++                window.anchor_vertical - row_span,
++                window.anchor_horizontal - col_span,
+             ),
+         };
+         debug!(
+@@ -950,6 +962,27 @@
+         }
+         if left < 0 {
+             left = 0
++        }
++        if tao_json {
++            unsafe {
++                let tv=&mut *self.tv;
++                for r in 0..window.row_count.min(15) as usize {
++                    let count=window.col_count.min(42) as usize;
++                    let last=(0..count).rev().find(|&c| window.rows[r].add(c).read().is_set()).map(|c|c+1).unwrap_or(0);
++                    let gap=count.saturating_sub(last);
++                    let offset=match window.attribs.justify {1=>gap,2=>gap/2,_=>0};
++                    for c in 0..count {
++                        let y=top as usize+r*5; let x=left as usize+(c+offset)*5;
++                        if y>=75 || x>=210 {continue;}
++                        tv.chars[y][x]=window.rows[r].add(c).read();
++                        tv.pen_attribs[y][x]=window.pen_attribs[r][c];
++                        tv.pen_colors[y][x]=window.pen_colors[r][c];
++                    }
++                }
++                tv.update_time_show(window.time_ms_show);
++                tv.update_time_hide(window.time_ms_hide);
++            }
++            return;
+         }
+         let copy_rows = if top + window.row_count >= CCX_DTVCC_SCREENGRID_ROWS as i32 {
+             CCX_DTVCC_SCREENGRID_ROWS as i32 - top

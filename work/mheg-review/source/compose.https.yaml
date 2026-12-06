@@ -1,0 +1,16 @@
+# Optional: docker compose -f compose.yaml -f compose.https.yaml up -d --build
+# Certificates must already be trusted by your browsers and cover the host name / IP.
+services:
+  harbour-tv:
+    environment:
+      TLS_CERT: /certs/server.crt
+      TLS_KEY: /certs/server.key
+    volumes:
+      - type: bind
+        source: "${TLS_CERT_PATH:?Set TLS_CERT_PATH to your certificate chain file}"
+        target: /certs/server.crt
+        read_only: true
+      - type: bind
+        source: "${TLS_KEY_PATH:?Set TLS_KEY_PATH to your private key file}"
+        target: /certs/server.key
+        read_only: true

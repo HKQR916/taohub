@@ -1,0 +1,19 @@
+# Upgrade an existing Debian trixie TaoHub media image, retaining its FFmpeg.
+# Build the ordinary/system-ffmpeg image first to supply the native MHEG binary.
+ARG BASE_IMAGE=taohub-second-harbour-tv:latest
+ARG ENGINE_IMAGE=harbour-tv-harbour-tv:latest
+FROM ${ENGINE_IMAGE} AS mheg-engine
+FROM ${BASE_IMAGE}
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends libqt6gui6 qt6-qpa-plugins \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=mheg-engine /usr/local/bin/taohub-mheg /usr/local/bin/taohub-mheg
+COPY --from=mheg-engine /usr/local/bin/ccextractor /usr/local/bin/ccextractor
+COPY --from=mheg-engine /usr/local/lib/libgpac.so* /usr/local/lib/
+COPY --from=mheg-engine /usr/local/share/taohub-cc-source /usr/local/share/taohub-cc-source
+RUN ldconfig && ccextractor --version
+COPY mheg-build /usr/local/share/taohub-mheg-source
+COPY server.py tv_settings.py bml_network.py atsc.py access.py epg.py translation.py benchmark.py datacast.py mheg5.py hls_captions.py recordings.py logos.py bml-decoder.cjs /app/
+COPY licenses /app/licenses
+COPY web /app/web
+USER 10001:10001

@@ -1,0 +1,15 @@
+# NAS media-only upgrade: retain the exact existing application and helpers.
+ARG RUNTIME_IMAGE=taohub-nas:v0.31.1
+FROM ${RUNTIME_IMAGE} AS media
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential cmake pkg-config nasm curl ca-certificates xz-utils patch \
+    libfreetype-dev libfontconfig-dev libx264-dev libx265-dev libva-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY build-media.sh /build-media.sh
+COPY patches /patches
+RUN ENABLE_AVS2=1 ENABLE_AVS_PLUS=1 sh /build-media.sh
+FROM ${RUNTIME_IMAGE}
+COPY --from=media /opt/harbour-media/bin/ /usr/local/bin/
+COPY --from=media /opt/harbour-media/share/licenses/ /usr/local/share/licenses/harbour-media/
+COPY --from=media /build/ffmpeg.tar.xz /build/caption.tar.gz /build-media.sh /usr/local/share/licenses/harbour-media/
