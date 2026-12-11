@@ -8,7 +8,22 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 REMOTE='https://github.com/HKQR916/taohub.git'
 SOURCE='work/mheg-review/source/'
-ROOT_FILES={'.gitignore','AGENTS.md','README.md','HANDOFF.md','GITHUB-SYNC.md','tools/github_sync.py','tools/tests/test_github_sync.py'}
+ROOT_FILES={'.gitignore','AGENTS.md','README.md','README.zh-HK.md','HANDOFF.md','GITHUB-SYNC.md','tools/github_sync.py','tools/tests/test_github_sync.py'}
+SCREENSHOT_FILES={
+ 'docs/screenshots/01-live-tv.png',
+ 'docs/screenshots/02-playback-settings.png',
+ 'docs/screenshots/03-mheg-stock.png',
+ 'docs/screenshots/04-mheg-tvbar.png',
+ 'docs/screenshots/05-channel-home.png',
+ 'docs/screenshots/06-bml-ntv.png',
+ 'docs/screenshots/07-arib-captions.png',
+ 'docs/screenshots/08-arib-background.png',
+ 'docs/screenshots/09-bilingual-captions.png',
+ 'docs/screenshots/10-bml-nhk.png',
+ 'docs/screenshots/11-radio.png',
+ 'docs/screenshots/12-avs-playback.png',
+ 'docs/screenshots/README.md',
+}
 PRIVATE_NAMES={'connection.json','access.json','subtitle-translation.json','translation-usage.json','channel-visibility.json','playback-preferences.json','playback-defaults.json','transcoding-defaults.json','receiver-settings.json','cc-settings.json','remembered-sessions.json','receiver-accounts.json','bml-storage.json','interface-fonts.json','tvh-servers.json','credentials.json','secrets.json','token.json','tokens.json','compose.synology.yaml','compose.tailscale.yaml','tailscale-https.state.json'}
 PRIVATE_PARTS={'node_modules','__pycache__','.build','build','.git','.cache','.venv','venv','data','captures','certs','tvh-profiles','recordings-private','fixtures-private'}
 PRIVATE_SUFFIX={'.pem','.key','.p12','.pfx','.jks','.keystore','.sqlite','.sqlite3','.db','.log','.zip','.gz','.xz','.tgz','.7z','.apk','.mp4','.mkv','.wav','.aac','.m4s','.tmp','.bak','.pyc','.sock'}
@@ -27,7 +42,7 @@ def allowed(name):
  if p.is_absolute() or '..' in p.parts or any(x in PRIVATE_PARTS for x in p.parts):return False
  if p.name in PRIVATE_NAMES or p.name.startswith('.env') and p.name!='.env.example' or p.name.endswith('.local.json'):return False
  if p.suffix.lower() in PRIVATE_SUFFIX:return False
- return name in ROOT_FILES or name.startswith(SOURCE)
+ return name in ROOT_FILES or name in SCREENSHOT_FILES or name.startswith(SOURCE)
 def issues(name,data,symlink=False):
  out=[]
  if not allowed(name):out.append('path outside publication boundary')

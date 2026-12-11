@@ -10,6 +10,11 @@ class Review(unittest.TestCase):
  def test_runtime_and_private_paths_rejected(self):
   for p in ['work/archive/test.py','Photo.zip','work/mheg-review/source/.env','work/mheg-review/source/access.json','work/mheg-review/source/tvh-profiles/a/server.py','work/mheg-review/source/certs/a.crt','work/mheg-review/source/build/a.py','work/mheg-review/source/node_modules/a.js','work/mheg-review/source/credentials.local.json','work/mheg-review/source/capture.mp4']:
    self.assertFalse(m.allowed(p),p)
+ def test_public_readme_assets_are_explicitly_bounded(self):
+  for path in ['README.zh-HK.md','docs/screenshots/README.md',*m.SCREENSHOT_FILES]:
+   self.assertTrue(m.allowed(path),path)
+  for path in ['docs/screenshots/unknown.png','docs/screenshots/access.json','docs/private.md','docs/screenshots/nested/01-live-tv.png']:
+   self.assertFalse(m.allowed(path),path)
  def test_sensitive_patterns_and_synthetic_fixture_distinction(self):
   path='work/mheg-review/source/server.py'
   self.assertIn('github-token',m.issues(path,('ghp_'+'a'*36).encode()))

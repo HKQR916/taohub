@@ -62,3 +62,28 @@ not this repository. The connector can write small blobs, but the first large
 font transfer did not complete or move main. Check Git refs/log and the local
 `.git/taohub-sync/receipt.json` for actual publication status; preparation is not
 a successful push. No credential helper secrets are stored in source.
+
+## GitHub introduction — 2026-12-11
+
+Root README.md now introduces the v0.32.7 application in English; README.zh-HK.md
+provides Traditional Chinese (Hong Kong), with reciprocal language links.
+Both cover live TV/radio, recordings, captions/translation, BML/MHEG, playback,
+accounts/multiple sources, client choices and Ubuntu/Synology setup. Claims remain
+bounded by current source and existing validation; no new runtime capability or
+production deployment is implied. KonomiTV's feature-led introduction was a layout
+reference only, with original TaoHub text and owner-supplied screenshots.
+
+Twelve screenshots are under docs/screenshots, with desktop title bars cropped,
+metadata removed and the settings account name covered. The asset README records
+preparation, final hashes and third-party content boundaries. No original desktop
+captures, private settings or topology are published. Root ignore and the sync
+guard explicitly admit only the two language READMEs and named screenshot files;
+a regression check rejects arbitrary adjacent documentation/assets.
+
+Verification: both READMEs' local links/images and section anchors resolve; all
+12 PNGs decode with the expected crop dimensions and no EXIF/GPS. Pixel comparison
+against each original crop matches, except the documented account-name rectangle.
+The sync guard suite has 5 passing tests; publication audit and task diff whitespace
+checks pass. Application runtime, dependencies, vendor and existing resources are
+unchanged, so the media suite was not rerun for this documentation-only update.
+Publication status must be checked from Git refs/receipt, not this preparation note.
