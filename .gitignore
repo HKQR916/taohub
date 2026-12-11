@@ -9,6 +9,7 @@
 !/README.ja.md
 !/docs/
 /docs/*
+!/docs/RELEASING.md
 !/docs/screenshots/
 /docs/screenshots/*
 !/docs/screenshots/README.md
@@ -32,9 +33,12 @@
 !/tools/
 /tools/*
 !/tools/github_sync.py
+!/tools/build_release.py
+!/tools/release-install.sh
 !/tools/tests/
 /tools/tests/*
 !/tools/tests/test_github_sync.py
+!/tools/tests/test_release.py
 !/.env.example
 !/work/
 

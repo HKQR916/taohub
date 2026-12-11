@@ -12,6 +12,8 @@
 
 </div>
 
+### テレビのライブ視聴
+
 ![TaoHub のライブ視聴画面とチャンネル一覧](docs/screenshots/01-live-tv.png)
 
 自分の Tvheadend サーバーに、パソコン・スマートフォン・タブレットのブラウザーから接続。放送中の番組を探し、チャンネルを切り替え、ラジオや録画番組を楽しめます。リモコン操作向けの独立した Android／Android TV クライアントもあります。
@@ -20,17 +22,19 @@ TaoHub は**ご自身で用意した Tvheadend に接続するクライアント
 
 ## 開発のきっかけ
 
-最初の目標は、**「Tvheadend 向けの KonomiTV のような視聴体験」**を作ることでした。
+最初は、**「Tvheadend でも KonomiTV のようにテレビを見たい」**という気持ちからでした。
 
-Tvheadend でパソコンやスマートフォンにテレビを配信するのは便利です。ただ、インターレース放送を滑らかに表示するには、プレーヤーごとに調整が必要なことがあり、作者は VLC のデインターレース設定を何度も試すことに疲れていました。一方、日本のテレビを KonomiTV で視聴すると、サーバー側の GPU にデインターレースを任せる快適さがありました。
+私は Tvheadend を使ってパソコンやスマートフォンでテレビを見ていましたが、インターレース放送を滑らかに表示するために、VLC の設定を何度も調整するのが面倒になっていました。一方、KonomiTV で日本のテレビを見ると、サーバー側の GPU がデインターレースを処理してくれるので、とても快適でした。
 
-Tvheadend を動かしている NUC にも Intel GPU が入っている。それならサーバーで処理して、放送の動きを保った 50／59.94／60 fps のプログレッシブ映像を届ければよいのでは？ その発想が TaoHub になりました。対応環境でインターレース放送のフィールドごとの動きを保つことが目的で、元が 30 fps の映像に新しいフレームを補間する機能ではありません。
+そこで、自分の Tvheadend サーバーを見直しました。NUC の中には Intel GPU がある。それなら、これを使えばいいのでは？ サーバーで処理して、50／59.94／60 fps の滑らかな映像を端末に届ける。そんな発想から TaoHub ができました。放送が持っているフィールドごとの動きを保つためのもので、もともと 30 fps の映像をフレーム補間する機能ではありません。
 
-**TaoHub は「Hu Tao's Hub」、胡桃（フータオ）の居場所という意味です。** 名前や遊び心のある文面には胡桃へのファンとしての思いを込めています。あのヒルチャールの歌にも、少しだけ触れています。
+もう一つ、**中国の DTMB 放送など、AVS+ のテレビチャンネルを普段の端末でも気軽に見たい**という思いもありました。
+
+**TaoHub は「Hu Tao's Hub」、胡桃（フータオ）の居場所という意味です。** 私は胡桃が好きなので、名前や文面にも少し遊び心を入れました。あのヒルチャールの歌も、少しだけ。
 
 > 大丘丘病了，二丘丘瞧……
 
-着想を与えてくださった [KonomiTV](https://github.com/tsukumijima/KonomiTV) と開発者の皆さまに感謝します。TaoHub は Tvheadend を中心に独自の UI と連携機能を実装した独立プロジェクトです。胡桃に関する表現は非公式のファンによるものです。
+ヒントをくれた [KonomiTV](https://github.com/tsukumijima/KonomiTV) と開発者の皆さん、本当にありがとうございます。TaoHub は私が作っている Tvheadend 向けの独立したプロジェクトです。胡桃に関する表現は非公式のファンによるものです。
 
 ## 主な機能
 
@@ -40,7 +44,7 @@ Tvheadend を動かしている NUC にも Intel GPU が入っている。それ
 - **二言語字幕**：日本語 ARIB／英語 ATSC の原文と翻訳を一緒に表示。中国リージョンの Qwen-MT（Qwen-MT-Flash を含む）で、簡体字中国語・繁体字中国語・広東語を選べます。ご自身の API 認証情報が必要で、提供元の料金が発生する場合があります。
 - **データ放送**：日本の BML と香港の MHEG-5 に部分対応。色ボタン、方向キー、数字、OK、戻るで操作できます。BML の一部オンライン機能は、制御されたサーバー側ブリッジ経由で接続確認や HTTP(S) 通信を行います。管理者は **Always Allow** を設定して確認の繰り返しを省略できます。MHEG-5 のネットワーク対話機能は未実装です。
 - **画質・音声設定**：H.264／HEVC 出力、ビットレート、解像度、フレームレート、音声トラック、音声のみの再生。Intel GPU 処理と CPU フォールバックに対応し、対応するデインターレース経路で 50／59.94／60 fps を維持します。ハードウェア能力とアカウント制限は適用されます。
-- **AVS+ 再生**：任意の `--avs-plus` メディアビルドで対応。作者の中山 DTMB 554 MHz の受信環境を例として紹介しています。
+- **AVS+ 再生**：任意の `--avs-plus` メディアビルドで対応。私の中山 DTMB 554 MHz の受信環境を例として紹介しています。
 - **日常の視聴に便利な操作**：指定時間以上の停止で自動再接続、任意のスリープタイマー、ローカルにインストールした VLC への HLS 引き継ぎ。
 - **表示のカスタマイズ**：クラシック／テレビ風テーマ、中国語・日本語・英語それぞれのフォント、サーバー既定値と個人設定。Noto、霞鶩文楷、Liberation などのオープンライセンスフォントを同梱。
 - **複数の Tvheadend**：サーバーに名前を付け、サイドメニューで切り替え、ユーザーごとに利用可能なサーバー／チャンネルを指定。視聴者ごとに独立して切り替わり、別サーバーのチャンネル一覧は混ざりません。
@@ -55,15 +59,19 @@ Tvheadend を動かしている NUC にも Intel GPU が入っている。それ
 
 ![チャンネルタグと放送中の番組を表示するホーム画面](docs/screenshots/05-channel-home.png)
 
-### 番組表と録画
+### 番組表
 
 チャンネルタグ、日付、時刻で番組表を絞り込み、表示中の時間帯を検索できます。お気に入りだけを表示したり、**Now** で現在の時間帯に戻ることもできます。番組表は海外チャンネルも含め、現在は香港時間（UTC+8）で表示します。
 
 ![時間軸とチャンネルタグで閲覧する番組表](docs/screenshots/13-programme-guide.png)
 
+### 録画ライブラリー
+
 **Recordings** は Tvheadend で完了した録画を表示する読み取り専用の一覧です。番組名やチャンネルで検索し、録画日時と長さを確認して再生できます。権限があれば元ファイルをダウンロードすることも可能です。録画ファイル自体は Tvheadend 側に保存されたままです。
 
 ![録画一覧、検索、元ファイルのダウンロード](docs/screenshots/14-recordings.png)
+
+### 録画の再生
 
 録画プレーヤーにはタイムライン、30 秒送り／戻し、再生位置の保存があります。シーク、再開、設定変更時には選択位置から新しいストリームを準備します。画質、音声、字幕、アカウント上限はライブ視聴と共通です。VLC への引き継ぎもできますが、TaoHub が保存する Web の再生位置と VLC の再生位置は別です。録画予約や削除は Tvheadend で行います。
 
@@ -73,42 +81,57 @@ Tvheadend を動かしている NUC にも Intel GPU が入っている。それ
 
 番組と一緒に放送アプリケーションを開き、画面上のリモコンで操作できます。以下は TVB の株価照会と TVBar の例です。
 
-| 株価照会 | TVBar |
-| --- | --- |
-| ![MHEG-5 株価照会](docs/screenshots/03-mheg-stock.png) | ![MHEG-5 TVBar](docs/screenshots/04-mheg-tvbar.png) |
+#### 株価照会
+
+番組を見ながら、放送の株価情報を調べられます。
+
+![MHEG-5 株価照会](docs/screenshots/03-mheg-stock.png)
+
+#### TVBar
+
+天気、市況、ニュースを TVBar で確認できます。
+
+![MHEG-5 TVBar](docs/screenshots/04-mheg-tvbar.png)
 
 ### 日本の BML データ放送・オンライン機能
 
 放送局のメニューや天気情報を表示し、放送アプリケーションに合わせて映像の表示領域も変更します。地域設定やオンライン機能は、放送サービスと受信機設定に応じて動作します。
 
-| 日本テレビ | NHK |
-| --- | --- |
-| ![日本テレビの BML メニューと天気情報](docs/screenshots/06-bml-ntv.png) | ![NHK の通信機能についての BML ページ](docs/screenshots/10-bml-nhk.png) |
+#### 日本テレビ：メニューと天気
+
+![日本テレビの BML メニューと天気情報](docs/screenshots/06-bml-ntv.png)
+
+#### NHK：オンライン機能
+
+![NHK の通信機能についての BML ページ](docs/screenshots/10-bml-nhk.png)
 
 BML はサンドボックスから直接通信せず、サーバーの制御されたブリッジを利用します。ネットワーク利用と **Always Allow** は管理者が設定します。すべての放送局のサービス、外部アプリ、ネットワーク対話機能を保証するものではありません。
 
 BML／MHEG-5 は部分的な実装であり、認証済みテレビ受信機の代替ではありません。チャンネルをまたぐ操作など、利用できない機能があります。動画のネイティブ全画面や外部プレーヤーには、Web のデータ放送 UI は含まれません。
 
-### 読みやすい字幕
+### 二言語字幕
 
 二言語モードでは原文と訳文を一緒に表示します。フォント、文字サイズ、背景の不透明度、翻訳字幕の位置を調整でき、既定位置へのリセットもできます。元の放送字幕の描画は別の選択肢として残しています。
 
 ![背景付きの日本語原文と広東語翻訳字幕](docs/screenshots/09-bilingual-captions.png)
 
-<details>
-<summary>日本語字幕の表示例をもっと見る</summary>
+#### オリジナルの日本語字幕
+
+放送そのままの ARIB 字幕を選ぶこともできます。
 
 ![日本語 ARIB 放送字幕](docs/screenshots/07-arib-captions.png)
 
-![半透明の暗い背景を付けた日本語字幕](docs/screenshots/08-arib-background.png)
+#### 日本語字幕の背景
 
-</details>
+暗い半透明の背景を付けて、文字を読みやすくできます。
+
+![半透明の暗い背景を付けた日本語字幕](docs/screenshots/08-arib-background.png)
 
 ### ラジオと、トロントの風景
 
 写真の背景を眺めながらラジオを聴き、横の番組表で放送予定を確認できます。テレビチャンネルにも音声のみの再生があります。
 
-ラジオや読み込み画面の写真の多くは、作者が**トロント市内（City of Toronto、416／647 エリア）**で撮影したものです。音を楽しむ時間やチャンネルを待つ時間に、トロントの日常の風景を添えています。
+ラジオや読み込み画面の写真の多くは、**私が住んでいるトロント（Toronto, where I live）**で撮りました。主に City of Toronto、**416／647** エリアの風景です。ラジオを聴いたり、チャンネルを待ったりする時間に、私の暮らす街の景色も楽しんでもらえたらうれしいです。
 
 ![写真の背景と番組予定を表示するラジオ再生](docs/screenshots/11-radio.png)
 
@@ -118,59 +141,45 @@ BML／MHEG-5 は部分的な実装であり、認証済みテレビ受信機の�
 
 ![画質、再接続、音声、字幕の設定](docs/screenshots/02-playback-settings.png)
 
-<details>
-<summary>AVS+ 再生 — 中山 DTMB の例</summary>
+### AVS+ 再生 — 中山 DTMB
 
-![作者の中山 DTMB 環境での CCTV-2 再生](docs/screenshots/12-avs-playback.png)
+![私の中山 DTMB 環境での CCTV-2 再生](docs/screenshots/12-avs-playback.png)
 
-**AVS+ 再生に対応しています。** 任意の `--avs-plus` メディアビルドでデコーダーを追加できます。上の例は作者による**中山 DTMB 554 MHz** の受信環境です。作者提供の再生例であり、今回新たに受信試験を行ったものではありません。
+**AVS+ 再生に対応しています。** 任意の `--avs-plus` メディアビルドでデコーダーを追加できます。上の例は私の**中山 DTMB 554 MHz** の受信環境での再生例です。
 
 AVS+ 入力はソフトウェアデコーダーで処理し、対応環境では出力処理／エンコードに Intel GPU を利用できます。AVS2 は別の実験的 CPU overlay です。標準ビルドは AVS3／DRA を提供せず、GPU エンコードが入力形式のハードウェアデコードを意味するわけではありません。[メディア機能の説明](work/mheg-review/source/AVS-DRA.md)も参照してください。
 
-</details>
-
 ## インストール
 
-### 必要なもの
+[GitHub Releases](https://github.com/HKQR916/taohub/releases/latest) に、すぐダウンロードできる**ソースインストールパッケージ**を用意しました。Ubuntu と Synology で同じものを使えます。リポジトリを clone する必要はありません。
 
-チャンネル設定が完了し、ネットワーク経由で接続できる **Tvheadend サーバー**と、必要なアクセス認証情報を用意してください。TaoHub は別に動作し、FFmpeg などでブラウザー向けのストリームを生成します。
+アプリ、フォント、背景写真、デコーダーのソース、ライセンス文書を含みます。Docker イメージはサーバー上でビルドするので、初回はインターネット接続、ディスク容量、少し時間が必要です。ご自身の設定済み **Tvheadend サーバー**も用意してください。
 
-ソースインストーラーは Ubuntu 22.04+ と、Container Manager／Docker を導入済みの Synology DSM に対応します。x86-64／ARM64 は CPU モードを利用でき、Intel モードには対応する Intel render デバイスへのアクセスが必要です。実時間で処理できるかは入力、CPU、ドライバー、設定に依存します。
+インストールするサーバーに SSH で入り、TaoHub を保存したいフォルダーに移動して、下のコマンドを実行します。ダウンローダーには Bash、curl、tar、sha256sum が必要です。アーカイブは Release のスクリプトに埋め込まれた SHA256 と照合してから展開します。
 
-### Ubuntu／Linux
+### Ubuntu 22.04+
 
-リポジトリ全体を取得し、アプリケーションディレクトリへ移動します。
-
-```bash
-git clone https://github.com/HKQR916/taohub.git
-cd taohub/work/mheg-review/source
-sudo bash install.sh
-```
-
-Intel／CPU モードは自動検出します。明示的に指定することもできます。
+このコマンドでダウンロードからインストールまで進められます。
 
 ```bash
-sudo bash install.sh --intel
-# 対応する Intel GPU がない場合：
-sudo bash install.sh --cpu
+curl --fail --location --proto '=https' --tlsv1.2 https://github.com/HKQR916/taohub/releases/latest/download/install-taohub.sh -o install-taohub.sh && sudo bash install-taohub.sh --platform ubuntu --avs-plus
 ```
 
-任意の AVS+ デコーダーを含める場合は `--avs-plus` を追加します。例：`sudo bash install.sh --intel --avs-plus`。AVS2／AVS3／DRA はこのオプションでは追加されません。
+### Synology DSM
 
-初回ビルドでは依存関係の取得とメディアツールのコンパイルが必要です。時間とディスク容量に余裕を持って実行してください。ほかの Linux、詳細な要件、既存環境の更新は[アプリケーション README](work/mheg-review/source/README.md)を参照してください。
-
-### Synology DSM — 新規インストール
-
-DSM のパッケージセンターで Container Manager（または Docker）を先にインストールします。**リポジトリ全体**を NAS にコピーまたは clone し、セットアップ用に SSH を有効にして、アプリケーションディレクトリで実行します。
+先に DSM のパッケージセンターで **Container Manager**（または Docker）をインストールし、SSH を有効にします。TaoHub を置きたいフォルダーで実行してください。
 
 ```bash
-cd taohub/work/mheg-review/source
-sudo bash install-synology.sh
+curl --fail --location --proto '=https' --tlsv1.2 https://github.com/HKQR916/taohub/releases/latest/download/install-taohub.sh -o install-taohub.sh && sudo bash install-taohub.sh --platform synology --avs-plus
 ```
 
-対応する Intel render デバイスがある NAS では `--intel`、ARM64／CPU のみの機種では `--cpu` を選べます。`--avs-plus` も任意で追加できます。
+どちらも **AVS+ 対応込み**で、Intel GPU／CPU モードは自動検出します。明示的に選ぶ場合は `--intel` または `--cpu` を追加してください。x86-64／ARM64 に対応しますが、ハードウェア処理や実時間の性能は機種によって異なります。root で実行する場合は `sudo` を省略できます。
 
-Synology スクリプトは**新規インストール用**で、既存の project／設定は上書きしません。既存 NAS の更新時は、元の Compose、overlays、データを維持してください。
+既定の展開先は現在のフォルダー内の `./harbour-tv` です。別の場所にする場合は `--directory /path/to/harbour-tv` を追加してください。親フォルダーは事前に作成しておきます。`--download-only` なら、取得・検証・展開だけで、インストーラーは起動しません。
+
+既存のディレクトリは上書きしません。更新する場合は、元の設定、Compose、overlays、データを維持して[更新手順](work/mheg-review/source/README.md)に従ってください。既存環境の置き換えに新規インストールコマンドを使わないでください。
+
+手動なら Release から `taohub-v0.32.7.tar.gz` と `SHA256SUMS` をダウンロードし、`grep -F '  taohub-v0.32.7.tar.gz' SHA256SUMS | sha256sum -c -` で検証して展開します。`cd harbour-tv` のあと、Ubuntu は `sudo bash install.sh --avs-plus`、Synology の新規環境は `sudo bash install-synology.sh --avs-plus` を実行してください。アーカイブ内ではアプリが直接 `harbour-tv/` に入っています。Git の `work/mheg-review/source/` とは配置が異なります。
 
 ### 初回起動
 
@@ -179,7 +188,7 @@ Synology スクリプトは**新規インストール用**で、既存の projec
 3. 公開する前に管理者とアクセス規則を設定します。
 4. チャンネルを選び、必要なら **Playback settings** を調整します。
 
-接続済みの Tailscale があり要件を満たす場合、インストーラーは任意の HTTPS／PWA 入口を準備できます。HTTP も維持します。直接公開する HTTPS は独立したホスト設定で、標準インストーラーが自動作成するものではありません。
+接続済みの Tailscale があり条件を満たす場合は、任意の HTTPS／PWA 入口も使えます。HTTP はそのまま残ります。直接公開する HTTPS は、下の専用ガイドを参照してください。
 
 ## クライアントと互換性
 
@@ -209,6 +218,6 @@ Synology スクリプトは**新規インストール用**で、既存の projec
 
 Tvheadend、FFmpeg、libaribcaption、web-bml、MythTV FreeMHEG、Hls.js、CCExtractor などのオープンソースプロジェクトを利用しています。再配布時にはソースと各ライセンス表記を維持してください。[THIRD_PARTY.md](work/mheg-review/source/THIRD_PARTY.md)と[ライセンス文書](work/mheg-review/source/licenses/)を参照してください。
 
-スクリーンショットは作者が本紹介向けに提供したものです。放送番組、放送局ロゴ、データ放送の内容はそれぞれの権利者に帰属し、アプリケーションコンポーネントのライセンス対象ではありません。[スクリーンショットの説明](docs/screenshots/README.md)も参照してください。
+スクリーンショットは私の環境で撮ったものです。放送番組、放送局ロゴ、データ放送の内容はそれぞれの権利者に帰属し、アプリケーションコンポーネントのライセンス対象ではありません。[スクリーンショットの説明](docs/screenshots/README.md)も参照してください。
 
 本ページは [KonomiTV README](https://github.com/tsukumijima/KonomiTV) の機能と画面を中心に紹介する構成にも着想を得ています。文章とスクリーンショットは TaoHub のもので、KonomiTV の素材や機能の説明を流用したものではありません。

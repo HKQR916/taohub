@@ -9,9 +9,11 @@ with broadcast subtitles and interactive data services in the same player.
 
 **English** · [繁體中文（香港）](README.zh-HK.md) · [日本語](README.ja.md)
 
-[Features](#features) · [Screenshots](#screenshots) · [Installation](#installation) · [Documentation](#documentation)
+[Features](#features) · [Screenshots](#screenshots) · [Installation](#download-and-install) · [Documentation](#documentation)
 
 </div>
+
+### Live TV
 
 ![TaoHub playing live television with a channel sidebar](docs/screenshots/01-live-tv.png)
 
@@ -26,29 +28,30 @@ screenshots illustrate an existing setup; they are not included with TaoHub.
 
 ## Why TaoHub?
 
-TaoHub started with a simple wish: **a KonomiTV-like experience for Tvheadend**.
+I started TaoHub because I wanted **something like KonomiTV, but for Tvheadend**.
 
-Streaming TV from Tvheadend to a computer or phone was already convenient, but
-getting smooth interlaced broadcasts to look right in different players was not.
-The creator was tired of adjusting VLC's deinterlacing settings. KonomiTV's
-Japanese TV experience showed a more appealing approach: let the server's GPU
-do the deinterlacing and deliver smooth video to the viewer.
+I already used Tvheadend to watch TV on my computer and phone, but interlaced
+channels could be a hassle. I got tired of fiddling with VLC's deinterlacing
+settings just to get smooth playback. I loved using KonomiTV for Japanese TV:
+it let the server's GPU handle deinterlacing, and the result looked great.
 
-There was already an Intel GPU inside the NUC running Tvheadend. Why not use it?
-That question became TaoHub: process interlaced video on the server and preserve
-its field-rate motion in 50 / 59.94 / 60 fps progressive output, where supported,
-so the viewing device does not have to handle deinterlacing itself. This is
-about preserving broadcast motion, rather than inventing frames for 30 fps video.
+Then I looked at the NUC running my Tvheadend server. It already had an Intel
+GPU inside — why not put it to work? Let the server do the deinterlacing and send
+smooth 50 / 59.94 / 60 fps video to whatever device I'm watching on. That's how
+TaoHub started. The idea is to keep the motion already in an interlaced broadcast;
+it isn't frame interpolation for video that was originally 30 fps.
 
-**TaoHub means “Hu Tao's Hub.”** The name and playful personality are a fan tribute
-to Hu Tao, including a little nod to her Hilichurl song:
+I also wanted an easier way to watch **Chinese AVS+ TV channels**, such as
+**DTMB broadcasts from China**, on my everyday devices.
+
+**TaoHub means “Hu Tao's Hub.”** I like Hu Tao, so I gave the project a little
+of her personality — including a nod to her Hilichurl song:
 
 > 大丘丘病了，二丘丘瞧……
 
-Many thanks to [KonomiTV](https://github.com/tsukumijima/KonomiTV) and its developers
-for the inspiration and for showing how comfortable web-based TV can be. TaoHub
-is an independent project centered on Tvheadend, with its own interface and
-integration work. The Hu Tao references are unofficial fan references.
+A big thank-you to [KonomiTV](https://github.com/tsukumijima/KonomiTV) and its
+developers for the inspiration. TaoHub is my own Tvheadend-focused project;
+the Hu Tao references are an unofficial fan tribute.
 
 ## Features
 
@@ -73,7 +76,7 @@ integration work. The Hu Tao references are unofficial fan references.
   processing with CPU fallback. Compatible deinterlacing paths retain 50 / 59.94 /
   60 fps output; hardware capabilities and account limits still apply.
 - **AVS+ playback:** available through the optional `--avs-plus` media build;
-  the creator’s 554 MHz Zhongshan DTMB setup is one example.
+  my 554 MHz Zhongshan DTMB setup is one example.
 - **Everyday controls:** automatic reconnect after a configurable stall timeout,
   an optional sleep timer and HLS handoff to a locally installed VLC player.
 - **Your own interface:** classic and TV-style themes, separate Chinese/Japanese/
@@ -97,7 +100,7 @@ and channel list together, or use the program guide to look ahead.
 
 ![Channel home with tags, favorites and current programs](docs/screenshots/05-channel-home.png)
 
-### Program guide and recordings
+### Program guide
 
 Browse the guide by channel tag, date and time, search the selected time window,
 or show only favorites. Use **Now** to return to the current schedule. The guide
@@ -105,12 +108,16 @@ currently displays Hong Kong time (UTC+8), including for overseas channels.
 
 ![Program guide with channel tags and a time-based grid](docs/screenshots/13-programme-guide.png)
 
+### Recording library
+
 The **Recordings** page is a read-only view of completed recordings on your
 Tvheadend server. Search by program or channel, see the recording time and
 duration, then play it in TaoHub or download its original file when your access
 permissions allow it. The recordings remain stored on Tvheadend.
 
 ![Completed recordings with search and original-file downloads](docs/screenshots/14-recordings.png)
+
+### Recording playback
 
 The recording player includes a timeline, 30-second skip buttons and resume
 support. Seeking, resuming or changing playback settings prepares a new stream
@@ -124,11 +131,20 @@ recordings remains in Tvheadend.
 ### Hong Kong MHEG-5 data broadcast
 
 Open broadcast applications alongside the program and operate them with the
-on-screen remote. These examples show TVB stock quotations and TVBar.
+on-screen remote.
 
-| Stock quotations | TVBar |
-| --- | --- |
-| ![MHEG-5 stock quotation application](docs/screenshots/03-mheg-stock.png) | ![MHEG-5 TVBar application](docs/screenshots/04-mheg-tvbar.png) |
+#### Stock quotations
+
+Look up stock information while the program keeps playing.
+
+![MHEG-5 stock quotation application](docs/screenshots/03-mheg-stock.png)
+
+#### TVBar
+
+Open TVBar for weather, market information and news.
+
+![MHEG-5 TVBar application](docs/screenshots/04-mheg-tvbar.png)
+
 
 ### Japanese BML data broadcast and online functions
 
@@ -136,16 +152,23 @@ Japanese data pages can resize the video plane and show the broadcaster's menus,
 weather and other information. Receiver region settings and optional, controlled
 broadcaster communication depend on the service and your configuration.
 
-| Nippon TV | NHK |
-| --- | --- |
-| ![Nippon TV BML page with weather and a smaller video plane](docs/screenshots/06-bml-ntv.png) | ![NHK BML communication information page](docs/screenshots/10-bml-nhk.png) |
+#### Nippon TV: menus and weather
+
+![Nippon TV BML page with weather and a smaller video plane](docs/screenshots/06-bml-ntv.png)
+
+#### NHK: online functions
+
+Use supported online services through the controlled BML bridge. Enable networking
+in Receiver settings; **Always Allow** can save you from approving each request.
+
+![NHK BML communication information page](docs/screenshots/10-bml-nhk.png)
 
 BML and MHEG-5 are partial receiver implementations, not certified replacements
 for a television receiver. Some network services, cross-channel actions or
 broadcaster applications may remain unavailable. Native video fullscreen and
 external players do not include the web data-broadcast interface.
 
-### Subtitles you can read comfortably
+### Bilingual subtitles
 
 Bilingual mode places the original and translated text together. Font, size,
 background opacity and translated-subtitle position are configurable, with a
@@ -154,23 +177,26 @@ option.
 
 ![Japanese and Cantonese bilingual subtitles with dark backgrounds](docs/screenshots/09-bilingual-captions.png)
 
-<details>
-<summary>More Japanese subtitle examples</summary>
+#### Original Japanese subtitles
+
+Keep the original ARIB broadcast captions when that is how you prefer to watch.
 
 ![Japanese ARIB broadcast subtitles](docs/screenshots/07-arib-captions.png)
 
-![Japanese subtitles on a dark translucent background](docs/screenshots/08-arib-background.png)
+#### Japanese subtitle backgrounds
 
-</details>
+Add a dark, translucent background to make the text easier to read.
+
+![Japanese subtitles on a dark translucent background](docs/screenshots/08-arib-background.png)
 
 ### Radio, with a view
 
 Listen with photographic backgrounds and keep the program schedule beside the
 player. Audio-only mode is also available for television channels.
 
-Most photos used on the radio and loading screens were taken by the creator
-within the **City of Toronto**, in the familiar **416 / 647** area. They bring a
-little of Toronto to the player while you listen or wait for a channel to load.
+I took most of the radio and loading-screen photos in **Toronto, where I live**
+— within the City of Toronto, in the **416 / 647** area. I wanted to bring a little
+of home into the player while you listen or wait for a channel to load.
 
 ![Radio playback with a photographic background and program schedule](docs/screenshots/11-radio.png)
 
@@ -181,86 +207,79 @@ defaults. Available processing modes depend on your server and media build.
 
 ![Playback quality, reconnect, audio and subtitle settings](docs/screenshots/02-playback-settings.png)
 
-<details>
-<summary>AVS+ playback — Zhongshan DTMB example</summary>
+### AVS+ playback — Zhongshan DTMB
 
-![CCTV-2 playback from the creator’s Zhongshan DTMB setup](docs/screenshots/12-avs-playback.png)
+![CCTV-2 playback from my Zhongshan DTMB setup](docs/screenshots/12-avs-playback.png)
 
 **AVS+ playback is supported** with the optional `--avs-plus` media build.
-The creator's **554 MHz Zhongshan DTMB** reception setup is one example, shown
-above. This is an owner-supplied playback example, not a new reception test.
+The screenshot above is from my **554 MHz Zhongshan DTMB** setup.
 AVS+ input decoding uses the optional software decoder; compatible Intel GPU
 output processing/encoding can still be used. AVS2 has a separate experimental
 CPU overlay. The standard build does not provide AVS3 or DRA, and GPU encoding
 does not imply hardware decoding of those input codecs. See
 [media capabilities](work/mheg-review/source/AVS-DRA.md).
 
-</details>
+## Download and install
 
-## Installation
+Grab the ready-to-download **source installation package** from
+[GitHub Releases](https://github.com/HKQR916/taohub/releases/latest). The same
+package works on Ubuntu and Synology; you don't need to clone the repository.
+It includes the application, fonts, photo backgrounds, decoder source and license
+notices. It builds the Docker image on your server, so the first install needs
+internet access, disk space and some patience.
 
-### Before you start
+You still need your own working **Tvheadend server**. Run these commands over SSH
+on the server where you want to install TaoHub, from the folder where you want to
+keep it. The downloader needs Bash, curl, tar and sha256sum. It checks the archive
+against the SHA256 embedded in the release installer before extracting anything.
 
-You need a reachable, configured **Tvheadend server** with your channels and any
-required access credentials. TaoHub runs separately and uses FFmpeg/media tools
-for browser-compatible playback.
+### Ubuntu 22.04+
 
-The source installers support Ubuntu 22.04+ and Synology DSM with Container
-Manager / Docker already installed. CPU mode is available for x86-64 and ARM64;
-Intel mode needs an exposed, supported Intel render device. Real-time transcoding
-capacity depends on the source, processor, drivers and selected settings.
-
-### Ubuntu / Linux
-
-Clone the complete repository, then enter the application directory:
-
-```bash
-git clone https://github.com/HKQR916/taohub.git
-cd taohub/work/mheg-review/source
-sudo bash install.sh
-```
-
-The installer detects Intel or CPU mode. You can explicitly select one:
+Copy and paste this one command:
 
 ```bash
-sudo bash install.sh --intel
-# Or, on a machine without a supported Intel GPU:
-sudo bash install.sh --cpu
+curl --fail --location --proto '=https' --tlsv1.2 https://github.com/HKQR916/taohub/releases/latest/download/install-taohub.sh -o install-taohub.sh && sudo bash install-taohub.sh --platform ubuntu --avs-plus
 ```
 
-To include the optional bundled AVS+ decoder, add `--avs-plus`, for example
-`sudo bash install.sh --intel --avs-plus`. This does not add AVS2, AVS3 or DRA.
-The first source build downloads dependencies and compiles media tools; allow
-sufficient time and disk space. See the [application README](work/mheg-review/source/README.md)
-for prerequisites, other Linux distributions and existing-installation upgrades.
+### Synology DSM
 
-### Synology DSM — new installation
-
-Install Container Manager (or Docker) in DSM Package Center first. Copy or clone
-the **complete repository** onto the NAS, enable SSH for setup, then run from the
-application directory:
+Install **Container Manager** (or Docker) in DSM Package Center first, enable SSH,
+and open a terminal in the folder where you want to keep TaoHub. Then run:
 
 ```bash
-cd taohub/work/mheg-review/source
-sudo bash install-synology.sh
+curl --fail --location --proto '=https' --tlsv1.2 https://github.com/HKQR916/taohub/releases/latest/download/install-taohub.sh -o install-taohub.sh && sudo bash install-taohub.sh --platform synology --avs-plus
 ```
 
-Use `--intel` for a supported Intel NAS with a render device, or `--cpu` for
-ARM64 / CPU-only systems. `--avs-plus` is optional here too. The Synology installer
-is for **new installations** and refuses existing projects/configs; upgrade an
-existing NAS while retaining its original Compose files, overlays and data.
+Both commands include **AVS+ support** and automatically choose Intel GPU or CPU
+mode. Add `--intel` or `--cpu` if you want to choose explicitly. x86-64 and ARM64
+are supported, but available hardware acceleration and real-time performance vary.
+If you're already root, leave out `sudo`.
+
+The default destination is `./harbour-tv`. To choose another new folder, add
+`--directory /path/to/harbour-tv` (its parent folder must already exist).
+Use `--download-only` to download, verify and extract without starting installation.
+The downloader refuses existing directories. For an upgrade, keep your existing
+settings, Compose files, overlays and data, and follow the
+[upgrade instructions](work/mheg-review/source/README.md). Don't use the new-install
+command to replace an existing setup.
+
+Prefer doing it yourself? Download `taohub-v0.32.7.tar.gz` and `SHA256SUMS` from the
+release, verify with `grep -F '  taohub-v0.32.7.tar.gz' SHA256SUMS | sha256sum -c -`, extract the archive,
+`cd harbour-tv`, then run `sudo bash install.sh --avs-plus` on Ubuntu or
+`sudo bash install-synology.sh --avs-plus` on a new Synology install. The archive
+contains the application directly under `harbour-tv/`; the Git repository keeps
+it under `work/mheg-review/source/`.
 
 ### First launch
 
 1. Open `http://<server-address>:8787` on your private network.
 2. In **Connection settings**, enter your Tvheadend address and credentials.
-3. Configure an administrator and access rules before exposing TaoHub publicly.
-4. Choose a channel, then adjust **Playback settings** if needed.
+3. Set up an administrator and access rules before making TaoHub public.
+4. Pick a channel and adjust **Playback settings** if you need to.
 
-The installer can detect an existing connected Tailscale setup and prepare an
-optional HTTPS/PWA entry when the prerequisites are met. HTTP remains available.
-Direct public HTTPS is a separate host configuration; it is not silently created
-by the standard installer. See the HTTPS guides below.
+An existing, connected Tailscale setup can also provide an optional HTTPS/PWA
+entry when its requirements are met. HTTP stays available. Direct public HTTPS
+has its own setup guide below.
 
 ## Clients and compatibility
 
@@ -289,8 +308,7 @@ remaining physical-device checks.
 
 Application source, tests and Docker builds live in `work/mheg-review/source/`.
 The directory layout is intentional. This introduction describes the v0.32.7
-source snapshot; screenshots are user-supplied examples, not a compatibility
-certification for every channel or device.
+source snapshot; screenshots show my setup, so your available channels and device support may differ.
 
 ## Credits and notices
 
@@ -300,7 +318,7 @@ sources and individual license notices when redistributing; see
 [THIRD_PARTY.md](work/mheg-review/source/THIRD_PARTY.md) and the
 [license notices](work/mheg-review/source/licenses/).
 
-Screenshots were supplied by the project owner for this introduction. Broadcast
+These screenshots show my setup. Broadcast
 programs, station logos and data-page content belong to their respective
 rights holders and are not covered by the application's component licenses.
 See [screenshot notes](docs/screenshots/README.md).

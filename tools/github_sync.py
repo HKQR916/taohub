@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 REMOTE='https://github.com/HKQR916/taohub.git'
 SOURCE='work/mheg-review/source/'
-ROOT_FILES={'.gitignore','AGENTS.md','README.md','README.zh-HK.md','README.ja.md','HANDOFF.md','GITHUB-SYNC.md','tools/github_sync.py','tools/tests/test_github_sync.py'}
+ROOT_FILES={'.gitignore','AGENTS.md','README.md','README.zh-HK.md','README.ja.md','docs/RELEASING.md','HANDOFF.md','GITHUB-SYNC.md','tools/github_sync.py','tools/tests/test_github_sync.py','tools/build_release.py','tools/release-install.sh','tools/tests/test_release.py'}
 SCREENSHOT_FILES={
  'docs/screenshots/01-live-tv.png',
  'docs/screenshots/02-playback-settings.png',

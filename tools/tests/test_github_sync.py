@@ -11,7 +11,7 @@ class Review(unittest.TestCase):
   for p in ['work/archive/test.py','Photo.zip','work/mheg-review/source/.env','work/mheg-review/source/access.json','work/mheg-review/source/tvh-profiles/a/server.py','work/mheg-review/source/certs/a.crt','work/mheg-review/source/build/a.py','work/mheg-review/source/node_modules/a.js','work/mheg-review/source/credentials.local.json','work/mheg-review/source/capture.mp4']:
    self.assertFalse(m.allowed(p),p)
  def test_public_readme_assets_are_explicitly_bounded(self):
-  for path in ['README.zh-HK.md','README.ja.md','docs/screenshots/README.md',*m.SCREENSHOT_FILES]:
+  for path in ['README.zh-HK.md','README.ja.md','docs/RELEASING.md','tools/build_release.py','tools/release-install.sh','tools/tests/test_release.py','docs/screenshots/README.md',*m.SCREENSHOT_FILES]:
    self.assertTrue(m.allowed(path),path)
   for path in ['docs/screenshots/unknown.png','docs/screenshots/access.json','docs/private.md','docs/screenshots/nested/01-live-tv.png']:
    self.assertFalse(m.allowed(path),path)

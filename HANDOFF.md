@@ -117,3 +117,32 @@ no EXIF/GPS; all 15 manifest hashes match. Sync guard 5 tests, publication audit
 and task diff whitespace check pass. No runtime/vendor/dependency changes, live
 TVH/translation requests, host deployment or restart; full media suite not rerun.
 Git refs and the sync receipt identify actual publication status.
+
+## Release packaging and install shortcuts — 2026-12-11
+
+The three introduction READMEs now use first-person, more conversational prose;
+English remains American English. They explicitly mention Chinese AVS+ channels
+(such as DTMB from China), Toronto as where the author lives, and separate feature
+subsections for the provided examples. Ubuntu/Synology quick commands download
+the latest release installer with --avs-plus; source-build requirements, existing
+installation boundaries and the package/repository layout difference are explained.
+
+New tools/build_release.py exports only an immutable committed application subtree
+under harbour-tv/, with gzip-9 compression, a version/hash-pinned downloader,
+SHA256SUMS and source metadata. tools/release-install.sh is the downloader template;
+it validates HTTPS downloads, checksum and tar paths/types, refuses existing paths,
+forwards installer arguments and supports --download-only. docs/RELEASING.md records
+build/publication/verification. Root ignore/sync allowlists include only these
+reviewed additions. Release archives remain outside Git in ignored work/.
+
+Prepublication checks: tools suite 12 pass, including both platform dispatch paths,
+checksum failure, traversal, existing directory/symlink preservation, download-only,
+immutable source export, required artifacts and deterministic compression. Existing
+Ubuntu/Synology installer suite: 40 pass, run from the application directory after
+correcting an initial discovery invocation from repository root. All three shell
+scripts pass bash -n; README local links, anchors, 15 image refs and six matching
+one-command examples checked; diff/publication checks pass. No app runtime/media,
+vendor, dependency or host configuration changes. No physical DSM/GPU install or
+full media compilation is implied. Package/public release results must be verified
+from release assets/metadata and Git refs; the preparation note alone is not proof
+of publication. See the next release verification entry for actual results.
