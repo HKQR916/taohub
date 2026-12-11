@@ -164,3 +164,30 @@ Tar member timestamps are explicitly pinned to the selected source commit, rathe
 than Git's default current time for subtree-tree archives. The packaging fixture
 uses a historical commit time and asserts every member timestamp, in addition to
 comparing repeated compressed hashes. Application version remains unchanged.
+
+### Release publication verification — completed 2026-12-11
+
+Published https://github.com/HKQR916/taohub/releases/tag/v0.32.7.1 as latest,
+with four assets: source tar.gz, install-taohub.sh, SHA256SUMS and release.json.
+The tag resolves to source commit c3540f5e0966b2cf2995c33d7ea69de2da1fee05.
+Archive size: 143848283 bytes; SHA256: 72e129244e7861051f3597cdb33e7d753ffcca40a1d4db83ec9ba3800ee9afe3.
+The application subtree remains unchanged (v0.32.7); this is an installer/package
+revision. All 465 committed application file blobs/modes and every tar timestamp
+match the selected source commit. Required vendor, fonts, photos, notices and
+prebuilt web assets remain; runtime settings/secrets/caches are absent.
+
+Before publication, draft asset sizes and GitHub-provided SHA256 digests matched
+all four local outputs. After publication, the unauthenticated public latest
+installer download matched the generated script byte-for-byte. Its --platform
+synology --download-only path downloaded the versioned archive, passed SHA256 and
+extracted successfully without starting an installer/service. All 465 extracted
+files match the committed application bytes; no .env was created. Ubuntu and
+Synology dispatch/argument preservation are covered by isolated shell fixtures;
+40 existing installer tests also passed from the initial extracted application
+(the application tree is identical). Physical DSM/GPU installation and full Docker
+media compilation were not performed. No existing host was contacted or restarted.
+
+The original v0.32.7 release is retained with a superseded notice for the initial
+directory-entry validation failure; its tag/assets were not overwritten. Latest
+now resolves to the corrected v0.32.7.1 release. README one-command links use the
+stable latest downloader; each downloaded script pins its own release and hash.
