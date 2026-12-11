@@ -11,6 +11,8 @@ class Bootstrap(unittest.TestCase):
   self.env={**os.environ,'PATH':str(self.fake)+':'+os.environ['PATH'],'FIXTURE_ARCHIVE':str(self.archive),'TRACE':str(self.trace)}
  def archive_with(self,extra=None):
   with tarfile.open(self.archive,'w:gz') as a:
+   for directory in ['harbour-tv/','harbour-tv/subdir/']:
+    m=tarfile.TarInfo(directory);m.type=tarfile.DIRTYPE;m.mode=0o755;a.addfile(m)
    for name in ['install.sh','install-synology.sh','server.py','.env.example']:
     data=("#!/bin/bash\nprintf '%s\\n' \"${0##*/}\" \"$@\" > \"$TRACE\"\n" if name.endswith('.sh') else 'fixture').encode();m=tarfile.TarInfo('harbour-tv/'+name);m.size=len(data);m.mode=0o644;a.addfile(m,io.BytesIO(data))
    if extra:
@@ -37,7 +39,8 @@ class Packaging(unittest.TestCase):
    required=['install.sh','install-synology.sh','server.py','.env.example','build-media.sh','mheg-build/SOURCE.json','mheg-build/vendor/LICENSE','bml-build/package-lock.json','web/bml-frame.html','web/vendor/hls.LICENSE','THIRD_PARTY.md']
    for name in required:p=src/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text('synthetic fixture')
    def git(*args):return subprocess.check_output(['git',*args],cwd=root,stderr=subprocess.DEVNULL)
-   git('init','-b','main');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');git('add','.');git('commit','-m','Synthetic release')
+   git('init','-b','main');git('config','user.name','Fixture');git('config','user.email','fixture@example.invalid');git('add','.')
+   with patch.dict(os.environ,{'GIT_AUTHOR_DATE':'2001-01-01T00:00:00+00:00','GIT_COMMITTER_DATE':'2001-01-01T00:00:00+00:00'}):git('commit','-m','Synthetic release')
    (src/'server.py').write_text('uncommitted edit');(src/'.env').write_text('private fixture')
    with patch.object(release,'ROOT',root):
     meta=release.build('HEAD','v0.32.7',root/'out');other=release.build('HEAD','v0.32.7',root/'out2')
@@ -45,7 +48,7 @@ class Packaging(unittest.TestCase):
    self.assertEqual(meta['archive_sha256'],other['archive_sha256'])
    archive=root/'out'/meta['archive']
    with tarfile.open(archive) as a:
-    self.assertNotIn('harbour-tv/.env',a.getnames());self.assertEqual(a.extractfile('harbour-tv/server.py').read(),b'synthetic fixture')
+    self.assertTrue(all(m.mtime==978307200 for m in a.getmembers()));self.assertNotIn('harbour-tv/.env',a.getnames());self.assertEqual(a.extractfile('harbour-tv/server.py').read(),b'synthetic fixture')
    installer=(root/'out/install-taohub.sh').read_text();self.assertIn(meta['archive_sha256'],installer);self.assertNotIn('@RELEASE_TAG@',installer)
    subprocess.run(['bash','-n',str(root/'out/install-taohub.sh')],check=True)
 if __name__=='__main__':unittest.main()

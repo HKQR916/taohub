@@ -146,3 +146,21 @@ vendor, dependency or host configuration changes. No physical DSM/GPU install or
 full media compilation is implied. Package/public release results must be verified
 from release assets/metadata and Git refs; the preparation note alone is not proof
 of publication. See the next release verification entry for actual results.
+
+### Release downloader directory-entry correction
+
+The first published v0.32.7 package's public --download-only test downloaded and
+verified the archive but safely stopped at path validation: a trailing slash on
+normal directory entries became a double slash in the validator's wrapper.
+No installer/service started. The earlier miniature fixture had only regular files;
+adding real root/nested directory entries reproduced three positive-path failures.
+The fix removes one directory trailing slash before the same traversal checks;
+malicious traversal remains rejected. The corrected tool suite passes all 12 tests.
+A new packaging revision v0.32.7.1 replaces the latest download (app stays v0.32.7);
+the initial tag/assets are retained, with a superseded notice instead of overwrite.
+README manual asset names and the release procedure now use that packaging revision.
+
+Tar member timestamps are explicitly pinned to the selected source commit, rather
+than Git's default current time for subtree-tree archives. The packaging fixture
+uses a historical commit time and asserts every member timestamp, in addition to
+comparing repeated compressed hashes. Application version remains unchanged.

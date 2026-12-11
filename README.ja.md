@@ -179,7 +179,7 @@ curl --fail --location --proto '=https' --tlsv1.2 https://github.com/HKQR916/tao
 
 既存のディレクトリは上書きしません。更新する場合は、元の設定、Compose、overlays、データを維持して[更新手順](work/mheg-review/source/README.md)に従ってください。既存環境の置き換えに新規インストールコマンドを使わないでください。
 
-手動なら Release から `taohub-v0.32.7.tar.gz` と `SHA256SUMS` をダウンロードし、`grep -F '  taohub-v0.32.7.tar.gz' SHA256SUMS | sha256sum -c -` で検証して展開します。`cd harbour-tv` のあと、Ubuntu は `sudo bash install.sh --avs-plus`、Synology の新規環境は `sudo bash install-synology.sh --avs-plus` を実行してください。アーカイブ内ではアプリが直接 `harbour-tv/` に入っています。Git の `work/mheg-review/source/` とは配置が異なります。
+手動なら Release から `taohub-v0.32.7.1.tar.gz` と `SHA256SUMS` をダウンロードし、`grep -F '  taohub-v0.32.7.1.tar.gz' SHA256SUMS | sha256sum -c -` で検証して展開します。`cd harbour-tv` のあと、Ubuntu は `sudo bash install.sh --avs-plus`、Synology の新規環境は `sudo bash install-synology.sh --avs-plus` を実行してください。アーカイブ内ではアプリが直接 `harbour-tv/` に入っています。Git の `work/mheg-review/source/` とは配置が異なります。
 
 ### 初回起動
 

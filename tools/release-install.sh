@@ -60,7 +60,7 @@ main() {
  tar -tzf "$staging/$archive" > "$staging/members"
  while IFS= read -r entry;do
   case "$entry" in harbour-tv/|harbour-tv/*) :;;*) die 'Unexpected archive root.';;esac
-  case "/$entry/" in *'/../'*|*'/./'*|*'//'*) die 'Unsafe archive path.';;esac
+  case "/${entry%/}/" in *'/../'*|*'/./'*|*'//'*) die 'Unsafe archive path.';;esac
  done < "$staging/members"
  tar -tvzf "$staging/$archive" | awk 'substr($0,1,1)!="-" && substr($0,1,1)!="d" {bad=1} END {exit bad}' || die 'Archive contains unsupported links or special files.'
  tar -xzf "$staging/$archive" -C "$staging"

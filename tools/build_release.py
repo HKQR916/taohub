@@ -10,7 +10,8 @@ def build(ref,tag,out):
  if not re.fullmatch(r'v\d+\.\d+\.\d+(?:[.-][A-Za-z0-9.-]+)?',tag):raise ValueError('Invalid release tag')
  commit=git('rev-parse','--verify',ref+'^{commit}').decode().strip()
  tree=git('rev-parse',commit+':'+SOURCE).decode().strip()
- source=git('archive','--format=tar','--prefix=harbour-tv/',commit+':'+SOURCE)
+ epoch=git('show','-s','--format=%ct',commit).decode().strip()
+ source=git('archive','--format=tar','--mtime=@'+epoch,'--prefix=harbour-tv/',commit+':'+SOURCE)
  # git archive includes only committed source. No working tree/runtime files.
  with tarfile.open(fileobj=io.BytesIO(source)) as archive:
   names=set()

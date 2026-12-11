@@ -263,8 +263,8 @@ settings, Compose files, overlays and data, and follow the
 [upgrade instructions](work/mheg-review/source/README.md). Don't use the new-install
 command to replace an existing setup.
 
-Prefer doing it yourself? Download `taohub-v0.32.7.tar.gz` and `SHA256SUMS` from the
-release, verify with `grep -F '  taohub-v0.32.7.tar.gz' SHA256SUMS | sha256sum -c -`, extract the archive,
+Prefer doing it yourself? Download `taohub-v0.32.7.1.tar.gz` and `SHA256SUMS` from the
+release, verify with `grep -F '  taohub-v0.32.7.1.tar.gz' SHA256SUMS | sha256sum -c -`, extract the archive,
 `cd harbour-tv`, then run `sudo bash install.sh --avs-plus` on Ubuntu or
 `sudo bash install-synology.sh --avs-plus` on a new Synology install. The archive
 contains the application directly under `harbour-tv/`; the Git repository keeps

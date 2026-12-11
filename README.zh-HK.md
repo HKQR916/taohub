@@ -175,7 +175,7 @@ curl --fail --location --proto '=https' --tlsv1.2 https://github.com/HKQR916/tao
 
 下載腳本唔會覆蓋已有目錄。舊安裝升級請保留原本設定、Compose、overlays 同資料，跟[升級說明](work/mheg-review/source/README.md)做，唔好用新裝指令蓋過現有環境。
 
-想手動裝亦得：喺 Release 下載 `taohub-v0.32.7.tar.gz` 同 `SHA256SUMS`，用 `grep -F '  taohub-v0.32.7.tar.gz' SHA256SUMS | sha256sum -c -` 校驗，解壓後 `cd harbour-tv`。Ubuntu 執行 `sudo bash install.sh --avs-plus`；全新 Synology 安裝用 `sudo bash install-synology.sh --avs-plus`。壓縮包直接將應用放喺 `harbour-tv/`，Git repository 入面先係 `work/mheg-review/source/`。
+想手動裝亦得：喺 Release 下載 `taohub-v0.32.7.1.tar.gz` 同 `SHA256SUMS`，用 `grep -F '  taohub-v0.32.7.1.tar.gz' SHA256SUMS | sha256sum -c -` 校驗，解壓後 `cd harbour-tv`。Ubuntu 執行 `sudo bash install.sh --avs-plus`；全新 Synology 安裝用 `sudo bash install-synology.sh --avs-plus`。壓縮包直接將應用放喺 `harbour-tv/`，Git repository 入面先係 `work/mheg-review/source/`。
 
 ### 第一次開啟
 

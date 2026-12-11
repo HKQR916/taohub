@@ -12,7 +12,7 @@ and commit the intended batch first. Build from that immutable commit:
 
 ```bash
 python3 -m unittest discover -s tools/tests
-python3 tools/build_release.py --ref HEAD --tag v0.32.7 --out work/release-output
+python3 tools/build_release.py --ref HEAD --tag v0.32.7.1 --out work/release-output
 ```
 
 Use a new output directory. The builder refuses to replace existing assets.
@@ -22,7 +22,7 @@ The package layout is `harbour-tv/`, suitable for `cd harbour-tv` and the existi
 
 Outputs:
 
-- `taohub-v0.32.7.tar.gz`: gzip level 9, deterministic gzip header, application source.
+- `taohub-v0.32.7.1.tar.gz`: gzip level 9, commit-timestamp tar entries and a deterministic gzip header, application source.
 - `install-taohub.sh`: version-pinned downloader with the archive SHA256 embedded.
 - `SHA256SUMS`: SHA256 for the archive, downloader and release metadata.
 - `release.json`: source commit, application tree, release tag, archive hash and count.
