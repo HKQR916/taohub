@@ -11,7 +11,7 @@ class Review(unittest.TestCase):
   for p in ['work/archive/test.py','Photo.zip','work/mheg-review/source/.env','work/mheg-review/source/access.json','work/mheg-review/source/tvh-profiles/a/server.py','work/mheg-review/source/certs/a.crt','work/mheg-review/source/build/a.py','work/mheg-review/source/node_modules/a.js','work/mheg-review/source/credentials.local.json','work/mheg-review/source/capture.mp4']:
    self.assertFalse(m.allowed(p),p)
  def test_public_readme_assets_are_explicitly_bounded(self):
-  for path in ['README.zh-HK.md','README.ja.md','docs/RELEASING.md','tools/build_release.py','tools/release-install.sh','tools/tests/test_release.py','docs/screenshots/README.md',*m.SCREENSHOT_FILES]:
+  for path in ['README.zh-HK.md','README.ja.md','docs/RELEASING.md','tools/build_release.py','tools/publish_release.py','tools/tests/test_publish_release.py','tools/release-install.sh','tools/tests/test_release.py','docs/screenshots/README.md',*m.SCREENSHOT_FILES]:
    self.assertTrue(m.allowed(path),path)
   for path in ['docs/screenshots/unknown.png','docs/screenshots/access.json','docs/private.md','docs/screenshots/nested/01-live-tv.png']:
    self.assertFalse(m.allowed(path),path)
@@ -34,10 +34,20 @@ class Review(unittest.TestCase):
     with self.assertRaisesRegex(RuntimeError,'outside this batch'):m.prepare(SimpleNamespace(paths=[str(a.relative_to(repo))],all_reviewed=False))
    # Only the test's own staged beta is restored; the worktree edit must survive.
    run('restore','--staged',str(b.relative_to(repo)))
-   with patch.object(m,'ROOT',repo),patch.object(m,'REMOTE',str(remote)):
+   with patch.object(m,'ROOT',repo),patch.object(m,'REMOTE',str(remote)),patch.object(m,'publish_release',return_value={'tag':'synthetic'}) as publisher:
     result=m.publish(SimpleNamespace(paths=[str(a.relative_to(repo))],all_reviewed=False,message='Synthetic reviewed alpha'))
+   publisher.assert_called_once_with(result['commit_sha'])
+   self.assertEqual(result['release'],{'tag':'synthetic'})
    self.assertEqual(result['commit_sha'],result['remote_sha'])
    self.assertEqual(run('show','origin/main:'+str(a.relative_to(repo))).decode(),'new alpha')
    self.assertEqual(run('show','origin/main:'+str(b.relative_to(repo))).decode(),'old beta')
    self.assertEqual(b.read_text(),'unrelated beta edit');self.assertIn('beta.py',run('status','--short').decode())
+   args=SimpleNamespace(paths=[str(a.relative_to(repo))],all_reviewed=False,message='Retry release')
+   with patch.object(m,'ROOT',repo),patch.object(m,'REMOTE',str(remote)),patch.object(m,'publish_release',side_effect=RuntimeError('release failed')):
+    with self.assertRaisesRegex(RuntimeError,'release failed'):m.publish(args)
+   self.assertEqual(run('rev-parse','HEAD').decode().strip(),result['commit_sha'])
+   self.assertEqual(b.read_text(),'unrelated beta edit')
+   with patch.object(m,'ROOT',repo),patch.object(m,'REMOTE',str(remote)),patch.object(m,'publish_release',return_value={'tag':'resumed'}) as retry:
+    self.assertEqual(m.publish(args),{'unchanged':True,'release':{'tag':'resumed'}})
+   retry.assert_called_once_with(result['commit_sha'])
 if __name__=='__main__':unittest.main()

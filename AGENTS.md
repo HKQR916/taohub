@@ -40,6 +40,15 @@
 - 發布前再次讀取 main。遇到新遠端變更先核對並整合，禁止覆蓋／force push；遇到檢查或同步失敗，保留本地工作並明確回報，不宣稱已同步。
 - 這是 Codex 完成工作時的流程，不安裝檔案監視 daemon、不對每次儲存即時發布，也不自動提交不屬於當前授權任務的他人變更。
 
+### GitHub Release 自動發佈（2026-12-11 使用者持續授權）
+
+- 每批已授權修改完成並通過相應驗證後（包括文件／資源更新），除 commit／push 外，亦自動建立 GitHub Release 及 Ubuntu／Synology 共用來源安裝包，不需每次再問。這不增加正式部署或暴露私人資料的權限。
+- 使用 tools/github_sync.py publish：推送成功後必須執行 tools/publish_release.py。後者按已提交應用 README 的版本系列分配新包修訂號，從同一個 immutable commit 打包，先核對草稿附件，再發佈及測試公開 latest 下載／校驗／解壓。不要覆寫舊 tag／Release 附件，不使用 force 或 clobber。
+- 三語 README 的 Ubuntu／Synology 一鍵指令一律保留 /releases/latest/download/install-taohub.sh；下載器本身固定至相配的版本包及 SHA256，不能將不同版本混搭。手動說明不固定到過時的包名。
+- 遇到失敗要分開回報「來源已同步」與「Release 未完成」，保留來源及草稿。重試工具會接續同 commit 的 Release，不能重複發佈或偷偷覆蓋不符的附件。
+- 一批只發一個 Release；測試／發佈結果記錄在 .git/taohub-sync/release.json 及 final 回覆，不為新增完成紀錄而遞迴產生無限 Release。交接先寫清楚流程及驗證範圍，實際發佈狀態以 Git／GitHub 和本機 receipt 核實。
+- 這是已完成工作時的流程，不是定時工作或檔案監視服務。若改用 GitHub connector 提交，仍需對該完成 commit 執行相同 Release 流程。
+
 ## 3. 必須保留的行為與信任邊界
 
 - 直播與錄影共用參數解析、轉碼與帳戶上限；未允許頻道在 UI 隱藏，後端播放／字幕／logo／下載／資料廣播仍需拒絕。持有舊工作階段 Token 不應繞過撤銷後的權限。

@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 REMOTE='https://github.com/HKQR916/taohub.git'
 SOURCE='work/mheg-review/source/'
-ROOT_FILES={'.gitignore','AGENTS.md','README.md','README.zh-HK.md','README.ja.md','docs/RELEASING.md','HANDOFF.md','GITHUB-SYNC.md','tools/github_sync.py','tools/tests/test_github_sync.py','tools/build_release.py','tools/release-install.sh','tools/tests/test_release.py'}
+ROOT_FILES={'.gitignore','AGENTS.md','README.md','README.zh-HK.md','README.ja.md','docs/RELEASING.md','HANDOFF.md','GITHUB-SYNC.md','tools/github_sync.py','tools/tests/test_github_sync.py','tools/build_release.py','tools/publish_release.py','tools/tests/test_publish_release.py','tools/release-install.sh','tools/tests/test_release.py'}
 SCREENSHOT_FILES={
  'docs/screenshots/01-live-tv.png',
  'docs/screenshots/02-playback-settings.png',
@@ -25,6 +25,11 @@ SCREENSHOT_FILES={
  'docs/screenshots/13-programme-guide.png',
  'docs/screenshots/14-recordings.png',
  'docs/screenshots/15-recording-player.png',
+ 'docs/screenshots/16-atsc-closed-captions.png',
+ 'docs/screenshots/17-atsc-live.png',
+ 'docs/screenshots/18-atsc-bilingual.png',
+ 'docs/screenshots/19-atsc-nbc.png',
+ 'docs/screenshots/20-closed-caption-settings.png',
  'docs/screenshots/README.md',
 }
 PRIVATE_NAMES={'connection.json','access.json','subtitle-translation.json','translation-usage.json','channel-visibility.json','playback-preferences.json','playback-defaults.json','transcoding-defaults.json','receiver-settings.json','cc-settings.json','remembered-sessions.json','receiver-accounts.json','bml-storage.json','interface-fonts.json','tvh-servers.json','credentials.json','secrets.json','token.json','tokens.json','compose.synology.yaml','compose.tailscale.yaml','tailscale-https.state.json'}
@@ -99,10 +104,21 @@ def prepare(args):
  for i in range(0,len(selected),100):git('add','-A','--',*selected[i:i+100])
  plan=index_plan();out=ROOT/'.git/taohub-sync';out.mkdir(exist_ok=True);(out/'plan.json').write_text(json.dumps(plan,indent=2)+'\n');return plan
 
+def publish_release(commit):
+ script=ROOT/'tools/publish_release.py'
+ if not script.is_file():raise RuntimeError('Source pushed, but release publisher is missing')
+ expected=git('show',commit+':tools/publish_release.py')
+ if script.read_bytes()!=expected:raise RuntimeError('Release publisher differs from the committed source')
+ log_path=ROOT/'.git/taohub-sync/release-publish.log'
+ with log_path.open('w') as log:
+  result=subprocess.run([sys.executable,str(script),'--commit',commit],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT)
+ if result.returncode:raise RuntimeError('Source is synchronized; Release incomplete. See '+str(log_path)+' and retry tools/publish_release.py; no existing release was overwritten')
+ return json.loads((ROOT/'.git/taohub-sync/release.json').read_text())
+
 def publish(args):
  if not args.message or any(p.search(args.message.encode()) for p in PATTERNS.values()):raise RuntimeError('Provide a reviewed commit message without credentials')
  plan=prepare(args)
- if plan['tree_sha']==git('rev-parse','HEAD^{tree}').decode().strip():return {'unchanged':True}
+ if plan['tree_sha']==git('rev-parse','HEAD^{tree}').decode().strip():return {'unchanged':True,'release':publish_release(plan['base_sha'])}
  # Check native authentication before creating a local commit. No force flag is used.
  git('push','--dry-run','origin','main')
  git('commit','-m',args.message)
@@ -113,6 +129,8 @@ def publish(args):
  receipt=dict(commit_sha=commit,remote_sha=remote,tree_sha=plan['tree_sha'],repository=plan['repository'],branch='main')
  (ROOT/'.git/taohub-sync/receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
  if remote!=commit:raise RuntimeError('Push accepted, but remote advanced afterwards; preserve local work and reconcile')
+ receipt['release']=publish_release(commit)
+ (ROOT/'.git/taohub-sync/receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
  return receipt
 
 def main():

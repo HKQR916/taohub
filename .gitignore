@@ -28,17 +28,24 @@
 !/docs/screenshots/13-programme-guide.png
 !/docs/screenshots/14-recordings.png
 !/docs/screenshots/15-recording-player.png
+!/docs/screenshots/16-atsc-closed-captions.png
+!/docs/screenshots/17-atsc-live.png
+!/docs/screenshots/18-atsc-bilingual.png
+!/docs/screenshots/19-atsc-nbc.png
+!/docs/screenshots/20-closed-caption-settings.png
 !/AGENTS.md
 !/GITHUB-SYNC.md
 !/tools/
 /tools/*
 !/tools/github_sync.py
 !/tools/build_release.py
+!/tools/publish_release.py
 !/tools/release-install.sh
 !/tools/tests/
 /tools/tests/*
 !/tools/tests/test_github_sync.py
 !/tools/tests/test_release.py
+!/tools/tests/test_publish_release.py
 !/.env.example
 !/work/
 

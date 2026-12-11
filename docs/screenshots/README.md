@@ -1,17 +1,19 @@
 # README screenshots
 
-Fifteen screenshots supplied by the project owner on 2026-12-11, explicitly
+Twenty screenshots supplied by the project owner on 2026-12-11, explicitly
 selected for the English, Traditional Chinese (Hong Kong) and Japanese GitHub introductions.
 These are static interface examples, not streams, credentials or broadcast captures.
 
 ## Preparation
 
-Each source is 1881 pixels wide. Deterministic ImageMagick cropping removes the
+The first nineteen sources are 1881 pixels wide. Deterministic ImageMagick cropping removes the
 50-pixel desktop/PWA title bar, plus 2 pixels at each side and the bottom window
 border. Output dimensions are 1877 × (source height − 52). There is no resizing,
 generative editing or change to programme/subtitle pixels. PNG encoding is lossless;
 metadata is stripped. The displayed account name in 02-playback-settings.png is
 covered with the surrounding panel colour (output rectangle x254–329, y872–895).
+The twentieth image is already a tightly framed settings dialog: its original
+canvas is retained and metadata stripped, with no title-bar crop.
 No original desktop screenshot is committed. Originals remain outside Git.
 
 ## Content rights
@@ -24,7 +26,7 @@ background uses an existing owner-supplied TaoHub background asset.
 
 ## Export manifest
 
-The numbers preserve the order of the attachments (12 initial examples, then 3 guide/recording examples). SHA256 values identify
+The numbers preserve the order of the attachments (12 initial examples, 3 guide/recording examples, then 5 ATSC/CC examples). SHA256 values identify
 the final cropped, metadata-stripped PNGs used across the three language versions.
 
 | File | Original dimensions | Export SHA256 |
@@ -44,3 +46,8 @@ the final cropped, metadata-stripped PNGs used across the three language version
 | `13-programme-guide.png` | 1881 × 1372 | `f1da08decff9942a84d5f041e4a5efeaa242e4c73723e7203cd1bc9308848ae0` |
 | `14-recordings.png` | 1881 × 1372 | `71582bf9f2531c06d26333d0a09b7c2cafa102d9cf83d0203c82827a91cf7146` |
 | `15-recording-player.png` | 1881 × 1372 | `96d4574055419ae77cb40711a2cbba48d65690c7aeeb93803a1e7e9e9b356455` |
+| `16-atsc-closed-captions.png` | 1881 × 1372 | `d2691d6c53f8b127834efa300335cb4cb28edbdd6c39f2a84579972091a04b7c` |
+| `17-atsc-live.png` | 1881 × 1372 | `c62b9b7bd04212ddd6d68098ffa4f8df8abeb0b42c488c9691d143452faba0d6` |
+| `18-atsc-bilingual.png` | 1881 × 1372 | `8a218f5bd7f2d3a334a08f7e44654ee17a28055271c7009fe69546a3e60db66f` |
+| `19-atsc-nbc.png` | 1881 × 1372 | `3b68c6b1d538488ab1db62583b3baa7dac75d587186281fde63bce750664816d` |
+| `20-closed-caption-settings.png` | 1051 × 952 | `2cd36cba995e710c5dbcf7c3451cc49e7d7691e447d0e9602925afe55393a00f` |

@@ -52,3 +52,19 @@ GPU support, or full source compilation on every supported architecture.
 
 GitHub's link format is documented in
 [Linking to releases](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases).
+
+## Automatic publication
+
+After a completed verified batch, tools/github_sync.py publish now runs
+`python3 tools/publish_release.py --commit HEAD` automatically. This derives a
+package revision from the application README's current version, preserving draft
+and orphan-tag reservations. It builds from the pushed main commit and verifies
+all source blobs, modes and timestamps before uploading a draft's missing assets.
+Existing mismatching assets are an error, never an overwrite. A retry resumes the
+same commit's draft or verifies its published Release, without creating duplicates.
+
+Before publication main is checked again. After publication the helper checks the
+tag's exact commit, latest Release, unauthenticated latest installer bytes, its
+hash-checked versioned download and every extracted application file. No installer
+is started. Receipts/evidence stay in .git, not the source archive. Source push
+success with a failed Release is reported as partial completion. See GITHUB-SYNC.md.

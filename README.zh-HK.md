@@ -127,6 +127,44 @@ BML 及 MHEG-5 只實作部分接收機功能，並非經認證的電視接收�
 
 ![配有深色半透明背景的日文字幕](docs/screenshots/08-arib-background.png)
 
+### ATSC／北美電視
+
+我亦會用 TaoHub 睇北美電視。Tvheadend 收到嘅 CITY HD、NBC 等頻道，都可以同其他台一樣喺呢個介面播。接收廣播由 Tvheadend 負責，TaoHub 就處理瀏覽器播放。
+
+#### CITY HD
+
+![CITY HD 直播，畫面顯示多倫多](docs/screenshots/17-atsc-live.png)
+
+#### NBC
+
+![喺 TaoHub 播放 NBC](docs/screenshots/19-atsc-nbc.png)
+
+#### 原有英文 Closed Captions
+
+內置 CCExtractor 支援 **CEA-608／CEA-708 隱藏字幕**。去 **Playback settings → Subtitles** 揀 CC 字幕軌或 708 service，亦可以按 **Detect tracks** 搵有內容嘅服務。來源串流本身要保留字幕資料；冇資料嘅台就唔會無中生有。
+
+![CITY HD 英文隱藏字幕](docs/screenshots/16-atsc-closed-captions.png)
+
+#### ATSC 字幕翻譯
+
+設定好翻譯供應商之後，我可以一齊睇英文原文同中文或粵語翻譯。呢個功能係翻譯現有字幕文字，唔係聽聲辨識或者自動抄稿；仍然需要自己嘅 API 憑證，亦會受用量上限同供應商收費影響。
+
+![英文隱藏字幕及中文翻譯](docs/screenshots/18-atsc-bilingual.png)
+
+#### Closed Caption 設定
+
+喺側邊選單開 **Closed captions**，就可以調整 CEA-608／CEA-708 字幕外觀。管理員保存後，全台伺服器嘅使用者都會用同一組設定：
+
+- 跟廣播原本嘅位置，或者選 **Bottom centre** 放喺底部中間。
+- 揀等寬、無襯線或襯線字體，文字大小由 75% 到 200%。
+- 文字顏色跟廣播，或者自己揀，背景顏色亦可以設定。
+- 背景透明度由全透明到實色都得；字與字之間嘅空格會保留背景，唔會每個字中間穿窿。
+- 文字邊緣可以唔加效果、加陰影或者描邊，下面即時有預覽。
+
+![全站 CEA-608／CEA-708 字幕設定](docs/screenshots/20-closed-caption-settings.png)
+
+呢組係全站 CC 設定，唔會改到 ARIB／DVB 字幕嘅外觀。用原生影片全螢幕時，裝置可能會改用自己嘅字幕偏好。
+
 ### 聽電台，也有風景相伴
 
 電台播放配上攝影背景，旁邊可查看節目時間表。電視頻道亦可切換至純聲音模式。
@@ -175,7 +213,7 @@ curl --fail --location --proto '=https' --tlsv1.2 https://github.com/HKQR916/tao
 
 下載腳本唔會覆蓋已有目錄。舊安裝升級請保留原本設定、Compose、overlays 同資料，跟[升級說明](work/mheg-review/source/README.md)做，唔好用新裝指令蓋過現有環境。
 
-想手動裝亦得：喺 Release 下載 `taohub-v0.32.7.1.tar.gz` 同 `SHA256SUMS`，用 `grep -F '  taohub-v0.32.7.1.tar.gz' SHA256SUMS | sha256sum -c -` 校驗，解壓後 `cd harbour-tv`。Ubuntu 執行 `sudo bash install.sh --avs-plus`；全新 Synology 安裝用 `sudo bash install-synology.sh --avs-plus`。壓縮包直接將應用放喺 `harbour-tv/`，Git repository 入面先係 `work/mheg-review/source/`。
+想先解壓再自己裝？喺上面其中一條指令加 `--download-only`，就會下載同校驗最新版，唔會開始安裝。之後 `cd harbour-tv`，Ubuntu 用 `sudo bash install.sh --avs-plus`；全新 Synology 安裝用 `sudo bash install-synology.sh --avs-plus`。亦可以直接喺最新 Release 揀版本壓縮包同 SHA256SUMS。壓縮包嘅應用放喺 `harbour-tv/`；Git repository 入面先係 `work/mheg-review/source/`。
 
 ### 第一次開啟
 

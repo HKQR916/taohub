@@ -127,6 +127,44 @@ BML／MHEG-5 は部分的な実装であり、認証済みテレビ受信機の�
 
 ![半透明の暗い背景を付けた日本語字幕](docs/screenshots/08-arib-background.png)
 
+### ATSC／北米のテレビ
+
+私は北米のテレビにも TaoHub を使っています。Tvheadend で受信した CITY HD や NBC も、ほかのチャンネルと同じ画面で見られます。放送の受信は Tvheadend、ブラウザー向けの再生処理は TaoHub が担当します。
+
+#### CITY HD
+
+![トロントの映像を表示する CITY HD のライブ再生](docs/screenshots/17-atsc-live.png)
+
+#### NBC
+
+![TaoHub での NBC ライブ再生](docs/screenshots/19-atsc-nbc.png)
+
+#### オリジナルの英語クローズドキャプション
+
+同梱の CCExtractor で、埋め込まれた **CEA-608／CEA-708 クローズドキャプション**に対応しています。**Playback settings → Subtitles** で CC トラックや 708 サービスを選び、**Detect tracks** で有効なサービスを探せます。元のストリームに字幕データが残っていることが必要です。
+
+![CITY HD の英語クローズドキャプション](docs/screenshots/16-atsc-closed-captions.png)
+
+#### ATSC 字幕の翻訳
+
+翻訳サービスを設定すれば、英語の原文と中国語・広東語の訳文を一緒に見られます。音声認識や文字起こしではなく、すでにある字幕の文字を翻訳します。ご自身の API 認証情報が必要で、利用上限や提供元の料金が適用されます。
+
+![英語クローズドキャプションと中国語翻訳](docs/screenshots/18-atsc-bilingual.png)
+
+#### Closed Caption の設定
+
+サイドメニューの **Closed captions** から、CEA-608／CEA-708 字幕の見た目を調整できます。管理者が保存すると、サーバーを使う全員に共通の設定になります。
+
+- 放送の位置に従うか、**Bottom centre** で画面下部の中央に表示。
+- 等幅・サンセリフ・セリフのフォントと、75～200% の文字サイズ。
+- 放送の文字色を使うか、文字色・背景色を自分で指定。
+- 背景の不透明度は透明から不透明まで調整でき、単語間の空白にも背景が付きます。
+- 文字の縁は、なし・影・輪郭から選べます。その場でプレビューを確認できます。
+
+![サーバー共通の CEA-608／CEA-708 字幕設定](docs/screenshots/20-closed-caption-settings.png)
+
+この設定は CC 用で、ARIB／DVB 字幕の見た目は変わりません。動画のネイティブ全画面では、端末側の字幕設定が使われる場合があります。
+
 ### ラジオと、トロントの風景
 
 写真の背景を眺めながらラジオを聴き、横の番組表で放送予定を確認できます。テレビチャンネルにも音声のみの再生があります。
@@ -179,7 +217,7 @@ curl --fail --location --proto '=https' --tlsv1.2 https://github.com/HKQR916/tao
 
 既存のディレクトリは上書きしません。更新する場合は、元の設定、Compose、overlays、データを維持して[更新手順](work/mheg-review/source/README.md)に従ってください。既存環境の置き換えに新規インストールコマンドを使わないでください。
 
-手動なら Release から `taohub-v0.32.7.1.tar.gz` と `SHA256SUMS` をダウンロードし、`grep -F '  taohub-v0.32.7.1.tar.gz' SHA256SUMS | sha256sum -c -` で検証して展開します。`cd harbour-tv` のあと、Ubuntu は `sudo bash install.sh --avs-plus`、Synology の新規環境は `sudo bash install-synology.sh --avs-plus` を実行してください。アーカイブ内ではアプリが直接 `harbour-tv/` に入っています。Git の `work/mheg-review/source/` とは配置が異なります。
+先に展開だけしたい場合は、上のコマンドに `--download-only` を追加してください。最新版の取得と検証まで行い、インストールは始めません。その後 `cd harbour-tv` で移動し、Ubuntu は `sudo bash install.sh --avs-plus`、Synology の新規環境は `sudo bash install-synology.sh --avs-plus` を実行します。最新 Release からバージョン付きアーカイブと SHA256SUMS を直接選ぶこともできます。アーカイブ内は `harbour-tv/`、Git 内は `work/mheg-review/source/` という配置です。
 
 ### 初回起動
 

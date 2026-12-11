@@ -189,6 +189,55 @@ Add a dark, translucent background to make the text easier to read.
 
 ![Japanese subtitles on a dark translucent background](docs/screenshots/08-arib-background.png)
 
+### ATSC / North American TV
+
+I also use TaoHub for North American TV. Channels that my Tvheadend receives,
+such as CITY HD and NBC, play in the same interface as my other channels.
+Reception stays with Tvheadend; TaoHub handles the browser playback.
+
+#### CITY HD
+
+![CITY HD live playback showing Toronto](docs/screenshots/17-atsc-live.png)
+
+#### NBC
+
+![NBC live playback in TaoHub](docs/screenshots/19-atsc-nbc.png)
+
+#### Original English closed captions
+
+TaoHub supports embedded **CEA-608 and CEA-708 closed captions** through the
+bundled CCExtractor engine. In **Playback settings → Subtitles**, select a CC
+track or 708 service. **Detect tracks** can help find active services. The source
+needs to retain its caption data; a channel without that data has nothing to show.
+
+![English closed captions on CITY HD](docs/screenshots/16-atsc-closed-captions.png)
+
+#### Translated ATSC captions
+
+With my translation provider configured, I can watch the English captions with
+a Chinese or Cantonese translation. It uses the existing caption text, rather
+than listening to the audio or generating a transcript. Translation credentials,
+usage limits and provider fees still apply.
+
+![English closed captions with a Chinese translation](docs/screenshots/18-atsc-bilingual.png)
+
+#### Closed Caption settings
+
+Open **Closed captions** in the sidebar to adjust how CEA-608 / CEA-708 captions
+look. An administrator can save these settings for everyone on the server:
+
+- Follow the broadcast positions, or use **Bottom centre**.
+- Pick monospaced, sans-serif or serif text, and a text size from 75% to 200%.
+- Follow the broadcast text color or choose your own; set a background color too.
+- Adjust background opacity from transparent to solid. Spaces between words keep
+  the same background, so a black caption box stays continuous.
+- Choose no text edge, a drop shadow or an outline, with a live preview.
+
+![Server-wide CEA-608 and CEA-708 closed-caption settings](docs/screenshots/20-closed-caption-settings.png)
+
+These are shared CC settings, separate from ARIB / DVB subtitle appearance.
+Native video fullscreen may use the viewing device's own caption preferences.
+
 ### Radio, with a view
 
 Listen with photographic backgrounds and keep the program schedule beside the
@@ -263,12 +312,13 @@ settings, Compose files, overlays and data, and follow the
 [upgrade instructions](work/mheg-review/source/README.md). Don't use the new-install
 command to replace an existing setup.
 
-Prefer doing it yourself? Download `taohub-v0.32.7.1.tar.gz` and `SHA256SUMS` from the
-release, verify with `grep -F '  taohub-v0.32.7.1.tar.gz' SHA256SUMS | sha256sum -c -`, extract the archive,
-`cd harbour-tv`, then run `sudo bash install.sh --avs-plus` on Ubuntu or
-`sudo bash install-synology.sh --avs-plus` on a new Synology install. The archive
-contains the application directly under `harbour-tv/`; the Git repository keeps
-it under `work/mheg-review/source/`.
+Want to unpack it first? Add `--download-only` to either command above. You'll
+get the latest verified package without starting installation. Then `cd harbour-tv`
+and run `sudo bash install.sh --avs-plus` on Ubuntu or
+`sudo bash install-synology.sh --avs-plus` on a new Synology install. You can also
+pick the versioned archive and SHA256SUMS directly from the latest Release.
+The archive puts the application directly in `harbour-tv/`; the Git repository
+keeps it under `work/mheg-review/source/`.
 
 ### First launch
 

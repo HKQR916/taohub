@@ -191,3 +191,46 @@ The original v0.32.7 release is retained with a superseded notice for the initia
 directory-entry validation failure; its tag/assets were not overwritten. Latest
 now resolves to the corrected v0.32.7.1 release. README one-command links use the
 stable latest downloader; each downloaded script pins its own release and hash.
+
+## Automatic Releases and ATSC introduction — 2026-12-11
+
+The user now authorizes a source package and GitHub Release after each completed,
+verified update batch, including documentation. AGENTS.md, GITHUB-SYNC.md and
+RELEASING.md record this standing scope without expanding deployment authority.
+tools/github_sync.py publish now invokes tools/publish_release.py after source push.
+The publisher derives the current application series from the committed README,
+reserves existing release/draft/orphan-tag revisions, and builds the same immutable
+main commit. It validates every archived source blob/mode/timestamp and all four
+GitHub asset sizes/SHA256 digests before publication. Published tag/latest URL,
+public installer bytes, hash-checked download-only extraction and extracted source
+are checked afterward. No existing tag/asset is forced or clobbered.
+
+Retries reuse the same commit's draft/published release and upload only missing
+assets; mismatches stop for review. Source-push success and Release failure remain
+separate states. Source and drafts are retained after failure. Receipts/evidence
+stay under .git/taohub-sync and .git/taohub-releases; final reports use those actual
+results rather than creating a recursive stream of completion-only doc releases.
+This is a completed-batch workflow, with no watcher, scheduled monitor or host task.
+
+The three READMEs retain stable latest-download commands for Ubuntu and Synology;
+manual instructions no longer pin an old package filename. New first-person ATSC
+sections introduce CITY/NBC playback, embedded CEA-608/708, track detection,
+existing-provider translation, and administrator-saved shared CC appearance
+(position, font/size, foreground/background/opacity and text edge). Native full-
+screen appearance and retained source-caption data requirements are described.
+This documents existing runtime capabilities, not new ATSC/receiver code.
+
+Five owner-supplied screenshots are added to the explicit publication allowlist:
+four desktop title-bar crops and an already-framed CC dialog kept on its original
+canvas. Exact source pixels are preserved, metadata stripped, and final hashes
+recorded in docs/screenshots/README.md. All 20 assets' manifest hashes and all
+three READMEs' links/anchors/20 image refs/two latest commands pass local checks.
+
+Tool tests: 18 pass, including automatic release invocation, post-push failure and
+same-commit retry without losing unrelated edits, tag allocation/reservation,
+asset mismatch/duplicate rejection, and refusing to execute a mismatched public
+installer. Shell syntax and publication diff checks pass. App/media/vendor/assets
+already in the application subtree are unchanged; full media/physical TV/DSM/GPU
+installation testing is not rerun. No TVH/paid translation or production deployment
+is part of this task. The first actual automated publication of this batch must
+be checked from GitHub and .git/taohub-sync/release.json before claiming completion.

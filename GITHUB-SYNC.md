@@ -72,3 +72,36 @@ If authenticated CLI Git is available, a normal reviewed commit and fast-forward
 `git push origin main` is also allowed. There is no forced update. On an error,
 keep local work and report the real state. Do not call a failed or partial upload
 successful. Publication receipts/plans belong in `.git/`, not committed source.
+
+## Automatic Release after each completed batch
+
+The user's 2026-12-11 standing authorization includes a GitHub Release and shared
+Ubuntu/Synology source package for every completed, verified batch, including docs.
+`publish` now calls tools/publish_release.py after the source push. Source success
+and Release success are separate; a failed Release must not be reported complete.
+
+The publisher reads the current application version from the committed application
+README. It allocates a new package revision (for example v0.32.7.2), reserves draft
+and orphan-tag numbers, and packages that same immutable main commit. It checks
+all source blobs/modes/timestamps, all four asset hashes/sizes, the public latest
+installer, the versioned archive checksum and the extracted files. It uses only
+`--download-only`, never installs or restarts services during publication checks.
+
+Interrupted runs retain their draft. Retry after resolving the actual error:
+
+```bash
+python3 tools/publish_release.py --commit HEAD
+```
+
+A retry reuses the same commit's release, uploads only missing assets and refuses
+mismatching existing assets. It does not force tags or clobber published files.
+Receipts/evidence are under .git/taohub-sync and .git/taohub-releases (not source).
+The authenticated GitHub CLI is used for attachments; credentials stay outside Git.
+The helper finds gh on PATH or the previously configured workstation CLI path.
+
+All three public READMEs keep the stable latest downloader URL, whose generated
+script pins the matching archive tag/hash. No per-release README filename rewrite
+is needed. Manual Git/connector publication still requires running this publisher.
+Do not add a new completion-only documentation commit just to record a receipt:
+that would be another release batch. Report the actual result in final and use
+local receipts for the current publication audit. No watcher/cron is installed.
