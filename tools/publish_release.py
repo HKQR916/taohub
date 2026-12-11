@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Publish/verify one source release for a reviewed, pushed main commit. No deployment."""
-import argparse,hashlib,json,re,shutil,subprocess,sys,tarfile,tempfile
+import argparse,hashlib,json,re,shutil,subprocess,sys,tarfile,tempfile,time
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import build_release
@@ -35,23 +35,23 @@ class GitHub:
   if not self.cli and config.exists():self.cli=json.loads(config.read_text()).get('executable')
   if not self.cli or not Path(self.cli).is_file():raise RuntimeError('Authenticated GitHub CLI is required for release assets')
  def run(self,*args):return subprocess.check_output([self.cli,*args],cwd=ROOT)
- def api(self,path,data=None):
+ def api(self,path,data=None,method=None):
   args=[self.cli,'api','repos/'+REPO+'/'+path]
-  if data is not None:args+=['--method','PATCH','--input','-']
+  if data is not None:args+=['--method',method or 'PATCH','--input','-']
   return json.loads(subprocess.check_output(args,cwd=ROOT,input=None if data is None else json.dumps(data).encode()))
  def releases(self):
   pages=json.loads(self.run('api','repos/'+REPO+'/releases?per_page=100','--paginate','--slurp'))
   return [r for page in pages for r in page]
  def create(self,tag,commit,notes):
-  self.run('release','create',tag,'--repo',REPO,'--target',commit,'--draft','--title','TaoHub '+tag+' — Ubuntu & Synology installer','--notes-file',str(notes))
-  return next(r for r in self.releases() if r['tag_name']==tag)
+  # POST returns the new resource; a list read immediately afterward may be stale.
+  return self.api('releases',{'tag_name':tag,'target_commitish':commit,'name':'TaoHub '+tag+' — Ubuntu & Synology installer','draft':True,'body':notes.read_text()},method='POST')
  def upload(self,tag,paths):self.run('release','upload',tag,*map(str,paths),'--repo',REPO)
  def get(self,ident):return self.api('releases/'+str(ident))
  def publish(self,ident):return self.api('releases/'+str(ident),{'draft':False,'make_latest':'true'})
  def latest(self):return self.api('releases/latest')
 
 def verify_assets(release,out,complete=True):
- expected={p.name:p for p in Path(out).iterdir() if p.is_file()}
+ expected={p.name:p for p in sorted(Path(out).iterdir()) if p.is_file()}
  seen=set()
  for asset in release['assets']:
   name=asset['name']
@@ -60,6 +60,20 @@ def verify_assets(release,out,complete=True):
   if asset['state']!='uploaded' or asset['size']!=p.stat().st_size or asset.get('digest')!='sha256:'+hashlib.sha256(p.read_bytes()).hexdigest():raise RuntimeError('Release asset mismatch; existing assets will not be overwritten: '+name)
  if complete and seen!=set(expected):raise RuntimeError('Incomplete release assets')
  return [p for name,p in expected.items() if name not in seen]
+
+def upload_missing(client,release,out):
+ for attempt in range(3):
+  missing=verify_assets(release,out,complete=False)
+  if not missing:return release
+  if not release['draft']:raise RuntimeError('Published release is missing assets; refusing to overwrite')
+  try:client.upload(release['tag_name'],missing)
+  except subprocess.CalledProcessError:
+   if attempt==2:raise
+   time.sleep(2)
+  # Re-read by ID, uploading only still-missing files after a partial failure.
+  release=client.get(release['id'])
+ verify_assets(release,out)
+ return release
 
 def verify_archive(out,meta,commit):
  entries={}
@@ -113,11 +127,7 @@ def publish(commit=None,client=None):
  notes.write_text('# TaoHub '+tag+'\n\n'+git('log','-1','--format=%s',commit)+'\n\nApplication series: '+base+'. Source commit: `'+commit+'`.\n\nOne source package for Ubuntu 22.04+ and Synology DSM. Quick installation commands\ninclude AVS+; Intel GPU / CPU mode is detected by the existing installers.\nThis is a source package: the first install builds media tools locally.\nSynology needs Container Manager / Docker installed first.\n\n[English README](https://github.com/'+REPO+'#readme) · [繁體中文（香港）](https://github.com/'+REPO+'/blob/main/README.zh-HK.md) · [日本語](https://github.com/'+REPO+'/blob/main/README.ja.md)\n\nAssets: versioned source tar.gz, install-taohub.sh, SHA256SUMS and release.json.\nThe downloader verifies its pinned archive hash and refuses existing folders.\nKeep existing configuration, Compose projects/overlays and data when upgrading.\nNo production deployment or hardware compatibility test is implied.\n')
  if release is None:release=client.create(tag,commit,notes)
  if release.get('target_commitish')!=commit:raise RuntimeError('Release target mismatch')
- missing=verify_assets(release,out,complete=False)
- if missing:
-  if not release['draft']:raise RuntimeError('Published release is missing assets; refusing to overwrite')
-  client.upload(tag,missing)
- release=client.get(release['id']);verify_assets(release,out)
+ release=upload_missing(client,release,out);verify_assets(release,out)
  ensure_main(commit)
  if release['draft']:release=client.publish(release['id'])
  if release['draft'] or client.latest()['tag_name']!=tag:raise RuntimeError('Correct release is not published/latest')

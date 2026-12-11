@@ -234,3 +234,19 @@ already in the application subtree are unchanged; full media/physical TV/DSM/GPU
 installation testing is not rerun. No TVH/paid translation or production deployment
 is part of this task. The first actual automated publication of this batch must
 be checked from GitHub and .git/taohub-sync/release.json before claiming completion.
+
+### First automatic-publication consistency fix
+
+The first source push succeeded, but the initial gh release create followed by
+an immediate paginated release-list read did not yet see the newly created draft.
+It stopped before uploading assets. The draft v0.32.7.2 (target 7272fc9) is retained;
+no published Release or tag was overwritten. The publisher now uses the REST POST
+creation response directly, without depending on immediate list consistency. A
+regression test enforces that no list read follows create; all 19 tool tests pass.
+This correction is included in the same user task; the next package number reserves
+the retained draft. Actual final publication remains subject to receipt verification.
+
+Asset upload also has three bounded attempts, re-reading the draft by ID and
+resending only missing files after a partial upload. A synthetic first-file-success /
+remaining-upload-failure test confirms an existing file is not re-uploaded. All 20
+tool tests pass after this resilience change; old draft reservations are preserved.
