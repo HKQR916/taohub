@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 REMOTE='https://github.com/HKQR916/taohub.git'
 SOURCE='work/mheg-review/source/'
-ROOT_FILES={'.gitignore','AGENTS.md','README.md','README.zh-HK.md','HANDOFF.md','GITHUB-SYNC.md','tools/github_sync.py','tools/tests/test_github_sync.py'}
+ROOT_FILES={'.gitignore','AGENTS.md','README.md','README.zh-HK.md','README.ja.md','HANDOFF.md','GITHUB-SYNC.md','tools/github_sync.py','tools/tests/test_github_sync.py'}
 SCREENSHOT_FILES={
  'docs/screenshots/01-live-tv.png',
  'docs/screenshots/02-playback-settings.png',
@@ -22,6 +22,9 @@ SCREENSHOT_FILES={
  'docs/screenshots/10-bml-nhk.png',
  'docs/screenshots/11-radio.png',
  'docs/screenshots/12-avs-playback.png',
+ 'docs/screenshots/13-programme-guide.png',
+ 'docs/screenshots/14-recordings.png',
+ 'docs/screenshots/15-recording-player.png',
  'docs/screenshots/README.md',
 }
 PRIVATE_NAMES={'connection.json','access.json','subtitle-translation.json','translation-usage.json','channel-visibility.json','playback-preferences.json','playback-defaults.json','transcoding-defaults.json','receiver-settings.json','cc-settings.json','remembered-sessions.json','receiver-accounts.json','bml-storage.json','interface-fonts.json','tvh-servers.json','credentials.json','secrets.json','token.json','tokens.json','compose.synology.yaml','compose.tailscale.yaml','tailscale-https.state.json'}

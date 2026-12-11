@@ -6,6 +6,7 @@
 !/HANDOFF.md
 !/README.md
 !/README.zh-HK.md
+!/README.ja.md
 !/docs/
 /docs/*
 !/docs/screenshots/
@@ -23,6 +24,9 @@
 !/docs/screenshots/10-bml-nhk.png
 !/docs/screenshots/11-radio.png
 !/docs/screenshots/12-avs-playback.png
+!/docs/screenshots/13-programme-guide.png
+!/docs/screenshots/14-recordings.png
+!/docs/screenshots/15-recording-player.png
 !/AGENTS.md
 !/GITHUB-SYNC.md
 !/tools/

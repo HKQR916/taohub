@@ -1,7 +1,7 @@
 # README screenshots
 
-Twelve screenshots supplied by the project owner on 2026-12-11, explicitly
-selected for the English and Traditional Chinese (Hong Kong) GitHub introduction.
+Fifteen screenshots supplied by the project owner on 2026-12-11, explicitly
+selected for the English, Traditional Chinese (Hong Kong) and Japanese GitHub introductions.
 These are static interface examples, not streams, credentials or broadcast captures.
 
 ## Preparation
@@ -24,8 +24,8 @@ background uses an existing owner-supplied TaoHub background asset.
 
 ## Export manifest
 
-The numbers preserve the order of the twelve attachments. SHA256 values identify
-the final cropped, metadata-stripped PNGs used in both language versions.
+The numbers preserve the order of the attachments (12 initial examples, then 3 guide/recording examples). SHA256 values identify
+the final cropped, metadata-stripped PNGs used across the three language versions.
 
 | File | Original dimensions | Export SHA256 |
 | --- | --- | --- |
@@ -41,3 +41,6 @@ the final cropped, metadata-stripped PNGs used in both language versions.
 | `10-bml-nhk.png` | 1881 × 1372 | `e41fd504b39a5dc1120f5d80ecdde38ce710225b22eb4729c7a3f98444a02320` |
 | `11-radio.png` | 1881 × 1372 | `c748cc0ec9aae02387ae507ed25c35a88267f9986efaf18f39f4efa7c685ca6f` |
 | `12-avs-playback.png` | 1881 × 1372 | `ba6f648b9caede2aef9a3caeedf425f288c42cabe3c2da3ea6cb264bdb22eb08` |
+| `13-programme-guide.png` | 1881 × 1372 | `f1da08decff9942a84d5f041e4a5efeaa242e4c73723e7203cd1bc9308848ae0` |
+| `14-recordings.png` | 1881 × 1372 | `71582bf9f2531c06d26333d0a09b7c2cafa102d9cf83d0203c82827a91cf7146` |
+| `15-recording-player.png` | 1881 × 1372 | `96d4574055419ae77cb40711a2cbba48d65690c7aeeb93803a1e7e9e9b356455` |

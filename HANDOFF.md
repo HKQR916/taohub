@@ -87,3 +87,33 @@ The sync guard suite has 5 passing tests; publication audit and task diff whites
 checks pass. Application runtime, dependencies, vendor and existing resources are
 unchanged, so the media suite was not rerun for this documentation-only update.
 Publication status must be checked from Git refs/receipt, not this preparation note.
+
+## Introduction expansion / Japanese — 2026-12-11
+
+All three root READMEs now include the creator's stated origin: a KonomiTV-like
+experience for Tvheadend, motivated by VLC deinterlacing setup and the Intel GPU
+in the Tvheadend NUC. The name means Hu Tao's Hub, with a short song excerpt and
+explicit thanks to KonomiTV. This expands the initial layout-only acknowledgment
+with the creator's newly supplied development history. English prose now uses
+American English; actual UI labels and existing filenames are preserved.
+
+Creator-provided facts are attributed as examples: most radio/loading photos are
+from the City of Toronto (416/647 area), and the AVS+ example uses Zhongshan DTMB
+554 MHz. These are not newly executed location/reception tests. Documentation
+now explicitly describes implemented controlled BML online functions and Always
+Allow, while retaining the MHEG network limitation and optional decoder bounds.
+Read-only completed-recording search/playback, seek/30-second skip/resume and
+original download are described; scheduling/deletion remain in Tvheadend.
+
+README.ja.md is a complete Japanese introduction with reciprocal language links.
+Three additional owner-supplied screenshots show the guide, completed recordings
+and recording player. The same lossless title-bar crop and metadata removal are
+used; the asset manifest now covers 15 images. Ignore/sync allowlists explicitly
+admit the Japanese README and those three assets.
+
+Validation for this follow-up: all three READMEs' local targets, anchors and 15
+image references checked; three new PNGs match exact source crop pixels and have
+no EXIF/GPS; all 15 manifest hashes match. Sync guard 5 tests, publication audit
+and task diff whitespace check pass. No runtime/vendor/dependency changes, live
+TVH/translation requests, host deployment or restart; full media suite not rerun.
+Git refs and the sync receipt identify actual publication status.
