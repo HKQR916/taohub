@@ -38,15 +38,16 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
   return bottom.length?Math.max(5,Math.min(...bottom)-8*ccStyle(settings).size/100):88;
  }
  function cueSpecs(event,data){
-  if(Array.isArray(event.screen)&&data.cc_settings?.position!=='bottom'){
+  if(data.translated!==true&&Array.isArray(event.screen)&&data.cc_settings?.position!=='bottom'){
    const cues=event.screen.map(row=>({text:row.text.replace(/ /g,'\u00a0'),x:row.x,y:row.y,width:row.width}));
    if(event.chinese)cues.push({text:event.chinese,x:5,y:translationY(event,data.cc_settings),width:90});
    return cues;
   }
-  return [{text:lines(event,data.layout,data.translated).join('\n'),x:5,y:85,width:90,bottom:true}];
+  const appearance=data.translated===true?aribStyle(data.translation_style):null;
+  return [{text:lines(event,data.layout,data.translated).join('\n'),x:appearance?.x??5,y:appearance?100-appearance.y:85,width:90,bottom:true,bilingual:!!appearance}];
  }
  function create({video,api,path,note,warning,overlay,mediaUrl,sourceLanguage='ja',translated=true}){
-  const label=taoText(sourceLanguage==='en'?(translated?'English + Chinese':'English CC'):'Japanese + Chinese');
+  const label=taoText(translated?'Bilingual':sourceLanguage==='en'?'English CC':'Original subtitles');
   const track=video._taoCaptionTrack?.label===label?video._taoCaptionTrack:(video._taoCaptionTrack=video.addTextTrack('subtitles',label,sourceLanguage));
   track.mode=overlay?'disabled':'showing';
   const entries=new Map();let stopped=false,busy=false,latest={events:[]},nativeSource=null,pendingSource=null,sourceVersion='',sourceRevision=0,renderVersion='';
@@ -64,11 +65,13 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
    if(video._taoNativeFullscreen){overlay.hidden=true;renderVersion='';return;}
    let active=null;
    for(const event of latest.events||[])if(event.start<=video.currentTime&&video.currentTime<event.end)active=event;
-   const positioned=active&&sourceLanguage==='en'&&Array.isArray(active.screen)&&latest.cc_settings?.position!=='bottom';
+   const bilingual=latest.translated??translated;
+   const positioned=active&&!bilingual&&sourceLanguage==='en'&&Array.isArray(active.screen)&&latest.cc_settings?.position!=='bottom';
    const version=JSON.stringify([active,latest.cc_settings,latest.layout,latest.translated,latest.translation_style]);
    if(version===renderVersion)return;renderVersion=version;
    overlay.classList.toggle('cc-screen',!!positioned);
-   overlay.classList.toggle('arib-stack',sourceLanguage==='ja');
+   overlay.classList.toggle('arib-stack',!!bilingual);
+   if(bilingual)for(const key of ['font-family','font-size','color','background-color','text-shadow'])overlay.style.removeProperty?.(key);
    const style=ccStyle(latest.cc_settings);
    if(positioned){
     overlay.replaceChildren();
@@ -82,12 +85,12 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
    }else{
     const content=active?lines(active,latest.layout,latest.translated??translated).join('\n'):'';
     overlay.replaceChildren();overlay.hidden=!content;
-    if(sourceLanguage==='ja'&&active){
+    if(bilingual&&active){
      const original=active.original??active.japanese,appearance=aribStyle(latest.translation_style);
      const rows=[{value:original,translated:false},{value:active.chinese,translated:true}];if(latest.layout==='zh-ja')rows.reverse();
      for(const row of rows){const value=(row.value||'').replace(/\s*[\r\n\u2028\u2029]+\s*/g,' ').trim();if(!value)continue;
       const span=document.createElement('span');span.className=row.translated?'arib-translation':'arib-original';span.textContent=value;
-      span.lang=row.translated?(latest.language||'zh-Hant'):'ja';
+      span.lang=row.translated?(latest.language||'zh-Hant'):sourceLanguage;
       if(!row.translated)span.style.fontFamily='Tao-noto-jp-latin,Tao-noto-jp-japanese,Tao-noto-jp-kana,sans-serif';
       span.style.backgroundColor=appearance.background;
       if(row.translated){span.style.fontFamily=appearance.font;span.style.fontSize=(appearance.size/100)+'em';}
@@ -95,7 +98,7 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
      }
      placeArib(overlay,appearance);
     }else overlay.textContent=content;
-    if(sourceLanguage==='en')Object.assign(overlay.style,{fontFamily:style.font,color:style.foreground||'#fff',fontSize:(2.8*style.size/100)+'cqw',backgroundColor:style.background,textShadow:style.shadow});
+    if(sourceLanguage==='en'&&!bilingual)Object.assign(overlay.style,{fontFamily:style.font,color:style.foreground||'#fff',fontSize:(2.8*style.size/100)+'cqw',backgroundColor:style.background,textShadow:style.shadow});
    }
 
   }
@@ -111,7 +114,7 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
   for(const event of mediaEvents)video.addEventListener?.(event,mediaChanged);
   video.textTracks?.addEventListener?.('addtrack',mediaChanged);
   const renderTimer=overlay?setInterval(render,100):null;
-  const resizeObserver=overlay&&sourceLanguage==='ja'&&typeof ResizeObserver==='function'?new ResizeObserver(()=>placeArib(overlay,aribStyle(latest.translation_style))):null;
+  const resizeObserver=overlay&&translated&&typeof ResizeObserver==='function'?new ResizeObserver(()=>placeArib(overlay,aribStyle(latest.translation_style))):null;
   if(resizeObserver){resizeObserver.observe(overlay);if(overlay.parentElement)resizeObserver.observe(overlay.parentElement);}
   function apply(data){
    latest=data;nativeFile(data);
@@ -126,13 +129,13 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
      if(previous?._signature===signature)continue;
      if(previous)track.removeCue(previous);
      const cue=new VTTCue(event.start,event.end,content);cue._signature=signature;
-     cue.align=spec.bottom?'center':'start';cue.snapToLines=false;cue.line=spec.y;cue.position=spec.bottom?50:spec.x;cue.positionAlign=spec.bottom?'center':'line-left';cue.size=Math.max(1,Math.min(100-spec.x,spec.width));cue.id=id;
+     cue.align=spec.bottom?'center':'start';cue.snapToLines=false;cue.line=spec.y;cue.position=spec.bilingual?spec.x:spec.bottom?50:spec.x;cue.positionAlign=spec.bilingual?'auto':spec.bottom?'center':'line-left';cue.lineAlign=spec.bilingual?'end':'start';cue.size=Math.max(1,Math.min(100-(spec.bilingual?0:spec.x),spec.width));cue.id=id;
      track.addCue(cue);entries.set(id,cue);
     }
    }
    for(const [id,cue] of entries)if(!expected.has(id)){track.removeCue(cue);entries.delete(id);}
    if(warning){warning.hidden=!data.error;warning.textContent=data.error||'';}
-   if(note)note.textContent=data.error||(sourceLanguage==='en'?taoText(translated?'ATSC English + Chinese · Synchronized text captions':'ATSC English CC · Original captions · Translation off'):taoText('ARIB Japanese + Chinese · Synchronized text captions · No captions, no translation requests'));
+   if(note)note.textContent=data.error||taoText((data.translated??translated)?'Bilingual · Synchronized text captions · Source language detected from subtitle track':'Original subtitles · Translation off');
    mediaChanged();
   }
   async function poll(){

@@ -289,7 +289,7 @@ $('#playback-defaults-form').onsubmit=async event=>{
  }catch(e){text($('#defaults-message'),e.message);}
  finally{$('#save-playback-defaults').disabled=!globalDefaults?.can_edit;}
 };
-const translationUI=TaoTranslation.create({api,closeNavigation});
+const translationUI=TaoTranslation.create({api,closeNavigation,sourceLanguage:()=>{const tracks=sourceInfo?.subtitles||[],value=$('#subtitle').value;const chosen=/^\d+$/.test(value)?tracks.find(t=>t.index===Number(value)):tracks.find(t=>['arib_caption','eia_608','cea_708'].includes(t.codec));return chosen?.codec==='arib_caption'?'ja':['eia_608','cea_708'].includes(chosen?.codec)?'en':'auto';}});
 const preferenceSelectors={mode:'#mode',codec:'#codec',audio_bitrate_kbps:'#audio-bitrate',bitrate_kbps:'#bitrate',max_height:'#resolution',frame_rate:'#frame-rate',audio:'#audio',subtitle:'#subtitle',compatibility:'#compatibility',deinterlacer:'#deinterlacer',subtitle_translation:'#subtitle-translation'};
 function currentPreferences(){const out={};for(const [key,selector] of Object.entries(preferenceSelectors)){const value=$(selector).value;out[key]=key==='subtitle'?(value==='off'?null:value==='default'?'default':Number(value)):['audio_bitrate_kbps','bitrate_kbps','max_height','audio'].includes(key)?Number(value):value;}return out;}
 function preferenceKey(channel){if(channel.recording)return 'taohub-recording-settings:'+(identity?.username||'device')+':'+(visibilityState?.scope||'')+':'+channel.id;return 'harbour-playback-v1:'+(visibilityState?.scope||'')+':'+channel.id;}

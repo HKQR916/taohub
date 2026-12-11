@@ -1,3 +1,51 @@
+# Bilingual captions and recording pitch — 2026-12-11 (v0.32.8)
+
+- ARIB and ATSC bilingual text use the same font/size/background/position renderer
+  and native WebVTT appearance. Original-only ATSC retains broadcast placement and
+  CC settings. Auto detection follows the selected track, not the translation
+  target; legacy configuration keys and saved preferences remain compatible.
+- Workspace Python: 386 tests, OK with 8 optional dependency/media skips. All 23
+  Node suites, web JavaScript syntax, and both installer shell syntax checks pass.
+  The new service-worker test verifies current locale cache selection, legacy
+  cache cleanup, and exclusion of API/private HLS requests.
+- Chromium 152 renders synthetic English and Japanese bilingual captions using
+  the bundled fonts, with equal 18.24px translated text and 65% dark backgrounds
+  at the tested 960px player width; both remain inside the player. This is not a
+  physical TV/iPhone/native-fullscreen validation.
+- A 1,000Hz synthetic tone with timestamps drifting by 2% measures about 980.4Hz
+  with the previous soft compensation, versus 1,000.03Hz during non-silent periods
+  with recording-only fill/trim compensation. The recording integration test uses
+  the actual encoder command's audio filter, exercises seek/finish/Range access,
+  and checks pitch. Live audio compensation is unchanged. FFmpeg documents these
+  modes in https://www.ffmpeg.org/ffmpeg-resampler.html#Resampler-Options.
+- Authorized live home-host CITY check after deployment: CEA captions detected,
+  HLS ready without a playback error, English passed to an in-memory deterministic
+  translator, translated event emitted, and event deadlines preserved. No paid
+  translation API was called. This was a bounded check, not a long-run stream test.
+- Authorized home-host recording checks at offsets 0 and 81 seconds: startup about
+  6.5s, three 2s segments, H.264 1920x1080 at 50fps and AAC 48kHz; the new audio
+  filter is active. Existing source H.264 decoding errors remain. A direct TVH
+  original-download sample and the Range bridge sample were byte-identical; both
+  bundled FFmpeg 7.1.5 and independent host FFmpeg 6.1.1 reproduce source H.264/MP2
+  errors before TaoHub transcoding. This does not establish why TVH's source is
+  damaged, nor restore missing media. Long playback and the reported corruption
+  are not claimed fixed; source/recording-path investigation remains open.
+- Current C, home B and NAS 8787 instances were backed up, prepared individually,
+  and updated with layers based on their own existing images. Runtime environment,
+  mounts/security settings, media binary hashes and persistent settings were
+  compared and retained; other containers, including the second instance, did
+  not restart. Each candidate passes 95 affected tests with 5 skips (including two
+  lavfi-dependent fixtures). An attempted full production-image suite was not
+  runnable: it lacks source/build test inputs and the production FFmpeg omits
+  lavfi. The complete source suite above is the workspace result, not a claim
+  that those production-image checks passed.
+- Post-deploy HTTP returns 200; unauthenticated identity returns 401, public locale
+  and service-worker assets return 200, and 55 runtime source/asset hashes match
+  this workspace on all three hosts. C/home HTTPS verifies strictly from their
+  runtime; NAS HTTPS verifies strictly from another host. NAS's self-request from
+  its application container times out during TLS; external HTTPS returned 200.
+  Original HTTP and HTTPS entry configuration is unchanged.
+
 # Direct public HTTPS host deployment — 2026-12-06
 
 Network identifiers in this public document are anonymized examples; technical

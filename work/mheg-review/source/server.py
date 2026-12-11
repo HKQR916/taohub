@@ -912,7 +912,7 @@ def playback_options(body, info, principal, headers):
     if (subtitle is not None and (subtitle_codec == 'arib_caption' or closed_caption) and mode not in ('copy', 'audio')
             and TRANSLATION.snapshot()['active'] and choice != 'off'
             and (choice == 'bilingual' or translation_settings['default_mode'] == 'bilingual')):
-        translation = (revision, {**translation_settings, 'source_language':'en'} if closed_caption else translation_settings)
+        translation = (revision, {**translation_settings, 'source_language':'en' if closed_caption else 'ja'})
     if mode=='vaapi' and deinterlacer=='vaapi_bob' and subtitle is not None and subtitle_codec=='dvb_subtitle':
         intel_dvb_overlay_available()  # Warm the bounded probe before taking the playback lock.
     return dict(mode=mode,audio=audio,frame_rate=frame_rate,subtitle=subtitle,canvas=canvas,
@@ -1268,7 +1268,7 @@ class Playback:
                 raise
         elif translation:
             revision, settings = translation
-            self.captions = CaptionSession(self.folder / 'captions.ass', TRANSLATOR, revision, settings)
+            self.captions = CaptionSession(self.folder / 'captions.ass', TRANSLATOR, revision, settings, source_language=settings.get('source_language','ja'))
         self.channel, self.mode = channel, mode
         threading.Thread(target=self.feed, daemon=True).start()
 
@@ -1857,7 +1857,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {'error': 'This playback session has ended.'})
             snapshot=item.captions.snapshot() if item.captions else {'events': []}
             if snapshot.get('source_language')=='en':snapshot['cc_settings']=CC_SETTINGS.snapshot()['settings']
-            else:snapshot['translation_style']=translation_presentation(TRANSLATION.private()[1])
+            snapshot['translation_style']=translation_presentation(TRANSLATION.private()[1])
             return self.send(200,snapshot)
         if path.startswith('/api/session/'):
             with LOCK:

@@ -1,8 +1,8 @@
 'use strict';
 var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
 (function(root){
- function preview(layout,language){
-  const japanese={kind:taoText('Japanese'),text:'今夜も一緒にテレビを見ましょう。'};
+ function preview(layout,language,source='ja'){
+  const japanese=source==='en'?{kind:taoText('English'),text:"Let's watch TV together tonight."}:source==='auto'?{kind:taoText('Original subtitles'),text:'Original captions · Auto detect'}:{kind:taoText('Japanese'),text:'今夜も一緒にテレビを見ましょう。'};
   const chinese={kind:language==='yue'?taoText('Cantonese'):language==='zh-Hans'?taoText('Simplified Chinese'):taoText('Traditional Chinese'),text:language==='yue'?'今晚一齊睇電視啦。':language==='zh-Hans'?'今晚一起看电视。':'今晚一起看電視。'};
   return layout==='zh-ja'?[chinese,japanese]:[japanese,chinese];
  }
@@ -11,7 +11,7 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
   if(cc){
    if(subtitle==='off')return taoText('Subtitles are off. Translation does not enable them.');
    if(choice==='off')return taoText('ATSC translation is off. Original English closed captions remain available.');
-   return taoText('ATSC English + Chinese uses the enabled server translation settings. Original captions remain visible if translation is late or unavailable.');
+   return taoText('Bilingual uses the enabled server translation settings; the source language is detected from the subtitle track. Original captions remain visible if translation is late or unavailable.');
   }
   if(info?.audio_only)return taoText('Translation is for ARIB captions; radio playback is unchanged.');
   if(!info?.subtitles?.some(t=>t.codec==='arib_caption'))return taoText('ARIB translation: no ARIB caption track detected on this channel.');
@@ -19,7 +19,7 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
   if(choice==='off')return taoText('Translation is off for this channel. Original Japanese captions remain available.');
   return taoText('Bilingual ARIB captions require enabled server translation settings. Japanese remains visible when translation is late or unavailable. Changing this option reconnects playback.');
  }
- function create({api,closeNavigation}){
+ function create({api,closeNavigation,sourceLanguage=()=> 'auto'}){
   const $=id=>document.getElementById(id),dialog=$('translation-dialog');
   let state=null;
   const fields={provider:'translation-provider',endpoint:'translation-endpoint',model:'translation-model',target_language:'translation-language',layout:'translation-layout',default_mode:'translation-default-mode',font:'translation-font',size:'translation-size',background_opacity:'translation-background-opacity',position_x:'translation-position-x',position_y:'translation-position-y'};
@@ -27,8 +27,8 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
    const sample=$('translation-preview-lines');sample.replaceChildren();
    const style=window.TaoCaptions.aribStyle({font:$('translation-font').value,size:Number($('translation-size').value),background_opacity:Number($('translation-background-opacity').value),position_x:Number($('translation-position-x').value),position_y:Number($('translation-position-y').value)});
    for(const key of ['background-opacity','position-x','position-y'])$('translation-'+key+'-value').textContent=$('translation-'+key).value+'%';
-   for(const line of preview($('translation-layout').value,$('translation-language').value)){
-    const row=document.createElement('p');row.textContent=line.text;row.lang=line.kind===taoText('Japanese')?'ja':$('translation-language').value;row.setAttribute('aria-label',line.kind+': '+line.text);row.style.backgroundColor=style.background;row.className=line.kind===taoText('Japanese')?'preview-original':'preview-translation';if(line.kind!==taoText('Japanese')){row.style.fontFamily=style.font;row.style.fontSize=(18*style.size/100)+'px';}sample.append(row);
+   for(const line of preview($('translation-layout').value,$('translation-language').value,sourceLanguage())){
+    const row=document.createElement('p');row.textContent=line.text;row.lang=line.kind===taoText('Japanese')?'ja':line.kind===taoText('English')?'en':line.kind===taoText('Original subtitles')?'und':$('translation-language').value;row.setAttribute('aria-label',line.kind+': '+line.text);row.style.backgroundColor=style.background;row.className=[taoText('Japanese'),taoText('English'),taoText('Original subtitles')].includes(line.kind)?'preview-original':'preview-translation';if(![taoText('Japanese'),taoText('English'),taoText('Original subtitles')].includes(line.kind)){row.style.fontFamily=style.font;row.style.fontSize=(18*style.size/100)+'px';}sample.append(row);
    }
    window.TaoCaptions.placeArib(sample,style);
   }

@@ -89,7 +89,7 @@ class QwenTests(unittest.TestCase):
    qwen_translate('今夜もテレビを見よう',settings(target_language='yue'))
    body=json.loads(opener.return_value.open.call_args.args[0].data);self.assertEqual(body['translation_options']['target_lang'],'Cantonese');self.assertEqual(body['model'],'qwen-mt-flash')
   with self.assertRaisesRegex(ValueError,'requires Qwen'):validate_translation(settings(provider='aliyun',target_language='yue'))
-  self.assertIn(b'Japanese + Cantonese',master(b'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\na.m3u8\n',target_language='yue'))
+  self.assertIn(b'Bilingual',master(b'#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\na.m3u8\n',target_language='yue'))
   with tempfile.TemporaryDirectory() as folder,patch('translation.OpenCC') as converter,patch('translation.qwen_translate',return_value='一齐睇电视'):
    converter.return_value.convert.return_value='一齊睇電視';store=TranslationConfig(folder);store.save({'revision':0,'settings':settings(target_language='yue')});runtime=TranslationRuntime(store)
    try:self.assertEqual(runtime.submit('字幕',1).result(2),'一齊睇電視');converter.assert_called_once_with('s2t')

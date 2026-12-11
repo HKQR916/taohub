@@ -277,6 +277,12 @@ def start(app, handler, body):
                 command=app.command(folder,*args)
                 i=command.index('-i');command[i+1]=bridge.url
                 command[i:i]=['-readrate','1','-ss',str(offset)]
+                # Recorded timestamp gaps must not bend the audio pitch. Fill or
+                # trim samples instead of the live pipeline's soft compensation.
+                if '-af' in command:
+                    a=command.index('-af')+1
+                    command[a]=command[a].replace('aresample=48000:async=1000:first_pts=0',
+                                                  'aresample=48000:async=1:first_pts=0')
                 return command
             def feed(self):
                 # FFmpeg reads the seekable local bridge instead of stdin.

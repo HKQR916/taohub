@@ -1,8 +1,8 @@
 # TaoHub — public development handoff
 
-## Current snapshot — 2026-12-06
+## Current snapshot — 2026-12-11
 
-Application: `work/mheg-review/source/`, version v0.32.7. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.8. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,35 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.8 — 2026-12-11
+
+Bilingual ARIB/ATSC captions share appearance and placement; the UI now says
+Bilingual and explains automatic source selection (ARIB Japanese / ATSC English).
+Recording audio fills/trims timestamp gaps to preserve pitch rather than applying
+live soft compensation. Existing config keys, target language, ACL and caption
+clear deadlines are retained. Locale cache rollover also clears the old owned
+playback-engine cache; private responses remain uncached.
+
+Current verification: workspace Python 386 OK /8 optional skips; all23 Node suites,
+web syntax and both installer syntax checks pass. Chromium paired-caption render,
+synthetic drift/pitch, authorized bounded CITY extraction with a fake translator,
+and actual recording start/seek checks pass. Each of the three authorized current
+8787 instances has a retained-image/data/settings backup and passes95 affected
+candidate tests /5 skips; all55 runtime hashes, HTTP/auth entry checks and external
+strict HTTPS checks pass. Existing media binaries, persistent settings and other
+containers remain unchanged. Details and production-image test limitations are in
+application VALIDATION.md; these are current results, not historical baselines.
+
+Open issue: the TVH-served original recording sample already has H.264 and MP2
+decode errors with two independent FFmpeg builds; the Range bridge returns
+identical bytes. Pitch compensation is improved, but the reported picture
+corruption and long-run audio/video behavior are not claimed resolved. Investigate
+the upstream recording/source path; do not delete or rewrite the user's recordings.
+NAS self-HTTPS from inside its app container timed out; externally verified HTTPS
+works. Paid translation and physical native-fullscreen/device playback were not
+tested. Release publication follows the standing automatic workflow; local receipts
+record the actual commit/tag/upload result rather than another completion commit.
 
 ## GitHub synchronization
 

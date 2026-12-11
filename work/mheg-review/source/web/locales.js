@@ -1,6 +1,14 @@
 'use strict';
 // Original interface translations; broadcast content and brand copy remain unchanged.
 window.TaoMessages={
+"Bilingual":{"zh-Hant":"雙語字幕","ja":"二言語字幕"},
+"Original subtitles":{"zh-Hant":"原文字幕","ja":"オリジナル字幕"},
+"Original subtitles only":{"zh-Hant":"只顯示原文字幕","ja":"オリジナル字幕のみ"},
+"English":{"zh-Hant":"英文","ja":"英語"},
+"Source language: Auto detect from subtitle track (ARIB: Japanese; ATSC CC: English).":{"zh-Hant":"來源語言：按字幕軌自動偵測（ARIB：日文；ATSC CC：英文）。","ja":"翻訳元の言語：字幕トラックから自動判定（ARIB：日本語、ATSC CC：英語）。"},
+"Bilingual · Synchronized text captions · Source language detected from subtitle track":{"zh-Hant":"雙語字幕 · 同步文字字幕 · 按字幕軌自動偵測來源語言","ja":"二言語字幕 · 同期テキスト字幕 · 字幕トラックから翻訳元の言語を自動判定"},
+"Original subtitles · Translation off":{"zh-Hant":"原文字幕 · 翻譯已關閉","ja":"オリジナル字幕 · 翻訳オフ"},
+"Bilingual uses the enabled server translation settings; the source language is detected from the subtitle track. Original captions remain visible if translation is late or unavailable.":{"zh-Hant":"雙語字幕使用已啟用的全站翻譯設定，按字幕軌自動偵測來源語言；翻譯未到或暫時不可用時會保留原文。","ja":"二言語字幕はサーバーの翻訳設定を使用し、字幕トラックから翻訳元の言語を自動判定します。翻訳が遅れたり利用できない場合も原文を表示します。"},
 "Subtitle background opacity (%)":{"zh-Hant": "字幕背景透明度（%）", "ja": "字幕背景の不透明度（%）"},
 
 "Cantonese · 廣東話（繁體）":{"zh-Hant": "廣東話（繁體）", "ja": "広東語（繁体字）"},

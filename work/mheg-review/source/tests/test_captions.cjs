@@ -37,7 +37,7 @@ check(overlay.textContent,'<字幕>'); // Plain text, never HTML.
 ios.apply({events:[]});check(overlay.hidden,true);
 ios.stop();check(overlay.textContent,'');check(Object.keys(listeners).length,0);
 console.log(count+' synchronized caption assertions passed');
-const hlsTrack={kind:'subtitles',label:'Japanese + Chinese',mode:'disabled'},otherTrack={kind:'subtitles',label:'Other',mode:'showing'};
+const hlsTrack={kind:'subtitles',label:'Bilingual',mode:'disabled'},otherTrack={kind:'subtitles',label:'Other',mode:'showing'};
 const nativeListeners={};const nativeVideo={currentTime:1,textTracks:[track,hlsTrack,otherTrack],addTextTrack(){return track;},addEventListener(n,f){nativeListeners[n]=f;},removeEventListener(n){delete nativeListeners[n];}};
 const nativeOverlay={...overlayBase(),hidden:true,textContent:''};
 const nativePlayer=captions.create({video:nativeVideo,api:async()=>({events:[]}),path:'/fixture',overlay:nativeOverlay});
@@ -49,7 +49,7 @@ nativeVideo._taoNativeFullscreen=false;nativeListeners.taofullscreenchange();
 assert.equal(hlsTrack.mode,'disabled');assert.equal(nativeOverlay.hidden,false);
 nativePlayer.stop();assert.equal(hlsTrack.mode,'disabled');console.log('9 native HLS caption switching assertions passed');
 const sources=[],urlTracks=[];
-global.document={createTextNode(text){return {textContent:text};},createElement(){const n={style:{},track:{kind:'subtitles',label:'Japanese + Chinese (native)',mode:'disabled'},remove(){this.removed=true;}};sources.push(n);return n;}};
+global.document={createTextNode(text){return {textContent:text};},createElement(){const n={style:{},track:{kind:'subtitles',label:'Bilingual (native)',mode:'disabled'},remove(){this.removed=true;}};sources.push(n);return n;}};
 const urlVideo={currentTime:1,_taoNativeFullscreen:true,textTracks:urlTracks,addTextTrack(){return track;},appendChild(n){urlTracks.push(n.track);},addEventListener(){},removeEventListener(){}};
 const urlOverlay={...overlayBase(),hidden:false,textContent:''};
 const urlPlayer=captions.create({video:urlVideo,api:async()=>({events:[]}),path:'/fixture',overlay:urlOverlay,mediaUrl:'/hls/fixture/token/master.m3u8'});
@@ -86,3 +86,16 @@ assert.equal(captions.aribStyle({font:'wenkai',size:75}).size,75);
 assert.ok(captions.aribStyle({font:'wenkai'}).font.includes('Tao-wenkai-cjk'));
 assert.equal(captions.aribStyle({font:'url(evil)',size:999}).size,100);
 console.log('3 ARIB font/size validation assertions passed');
+// ARIB and ATSC bilingual rendering share appearance; original-only CC stays on its grid.
+for(const sourceLanguage of ['ja','en']){
+ const ownTrack={mode:'disabled',cues:[],addCue(c){this.cues.push(c);},removeCue(c){this.cues.splice(this.cues.indexOf(c),1);}};
+ let label;const ownVideo={currentTime:2.5,addTextTrack(k,l){label=l;return ownTrack;},addEventListener(){},removeEventListener(){}};
+ const ownOverlay={...overlayBase(),hidden:true};
+ const ownPlayer=captions.create({video:ownVideo,api:async()=>({events:[]}),path:'/fixture',overlay:ownOverlay,sourceLanguage,translated:true});
+ ownPlayer.apply({translated:true,source_language:sourceLanguage,layout:'ja-zh',translation_style:{font:'wenkai',size:75,background_opacity:40,position_x:20,position_y:30},events:[{id:99,start:2,end:3,original:'Original',chinese:'譯文',screen:[{text:'Original',x:5,y:80,width:50}]}]});
+ assert.equal(label,'Bilingual');assert.equal(ownOverlay.childNodes[0].className,'arib-original');assert.equal(ownOverlay.childNodes[0].lang,sourceLanguage);
+ const translatedRow=ownOverlay.childNodes.at(-1);assert.equal(translatedRow.className,'arib-translation');assert.match(translatedRow.style.fontFamily,/Tao-wenkai-cjk/);assert.equal(translatedRow.style.fontSize,'0.75em');assert.equal(translatedRow.style.backgroundColor,'rgba(0,0,0,0.4)');
+ assert.equal(ownOverlay.style.left,'20%');assert.equal(ownOverlay.style.bottom,'30%');assert.equal(ownTrack.cues[0].endTime,3);assert.equal(ownTrack.cues[0].position,20);
+ ownVideo.currentTime=3.1;ownPlayer.apply({translated:true,events:[]});assert.equal(ownOverlay.hidden,true);ownPlayer.stop();
+}
+console.log('Shared ARIB/ATSC bilingual appearance, source languages and clear deadlines passed');

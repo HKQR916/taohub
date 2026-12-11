@@ -41,20 +41,21 @@ def media(item, name, cc_settings=None, translation_settings=None):
     snapshot = item.captions.snapshot()
     cues = ['WEBVTT', 'X-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:0', '']
     cc_settings={**CC_DEFAULTS,**(cc_settings or {})}
-    if snapshot.get('source_language')=='en':
+    bilingual=snapshot.get('translated',True)
+    if snapshot.get('source_language')=='en' and not bilingual:
         rules=cc_css(cc_settings)
         if cc_settings['foreground']=='broadcast':
             colours={r['color'] for e in snapshot.get('events',[]) for r in e.get('screen',[])}
             rules[-1:-1]=[f'::cue(.cc{c[1:]}) {{ color:{c}; }}' for c in sorted(colours) if re.fullmatch(r'#[a-f0-9]{6}',c)]
         cues+=rules
-    arib=snapshot.get('source_language','ja')=='ja' and snapshot.get('translated',True)
+    arib=bilingual
     if arib:
         style=presentation(translation_settings or snapshot.get('translation_style',{}))
-        cues+=['STYLE',f"::cue(.tao-original) {{ background-color:rgba(0,0,0,{style['background_opacity']/100}); }}",f"::cue(.tao-translation) {{ font-family:{PRESENTATION_FONTS[style['font']]};font-size:{style['size']}%;background-color:rgba(0,0,0,{style['background_opacity']/100}); }}",'']
+        cues+=['STYLE',f"::cue(.tao-original) {{ font-family:{PRESENTATION_FONTS['noto-jp']};background-color:rgba(0,0,0,{style['background_opacity']/100}); }}",f"::cue(.tao-translation) {{ font-family:{PRESENTATION_FONTS[style['font']]};font-size:{style['size']}%;background-color:rgba(0,0,0,{style['background_opacity']/100}); }}",'']
     for event in snapshot.get('events', []):
         if event['end'] <= event['start']:
             continue
-        if isinstance(event.get('screen'),list) and cc_settings['position']=='broadcast':
+        if not bilingual and isinstance(event.get('screen'),list) and cc_settings['position']=='broadcast':
             for i,row in enumerate(event['screen']):
                 content=html.escape(row['text'].replace(' ','\u00a0'),quote=False)
                 if cc_settings['foreground']=='broadcast':content='<c.cc'+row['color'][1:]+'>'+content+'</c>'
@@ -90,6 +91,6 @@ def media(item, name, cc_settings=None, translation_settings=None):
 def master(data, source_language='ja', translated=True, target_language='zh-Hant'):
     text = data.decode()
     source_language = 'en' if source_language == 'en' else 'ja'
-    label = ('English' if source_language == 'en' else 'Japanese') + (' + Cantonese' if target_language=='yue' else ' + Chinese') if translated else ('English' if source_language=='en' else 'Japanese')+' CC'
+    label = 'Bilingual' if translated else ('English' if source_language=='en' else 'Japanese')+' CC'
     text = text.replace('#EXTM3U\n', f'#EXTM3U\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="tao-captions",NAME="{label}",LANGUAGE="{source_language}",DEFAULT=YES,AUTOSELECT=YES,FORCED=NO,URI="captions.m3u8"\n', 1)
     return re.sub(r'^(#EXT-X-STREAM-INF:.*)$', r'\1,SUBTITLES="tao-captions"', text, flags=re.M).encode()

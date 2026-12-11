@@ -170,7 +170,7 @@ external players do not include the web data-broadcast interface.
 
 ### Bilingual subtitles
 
-Bilingual mode places the original and translated text together. Font, size,
+Bilingual mode places the original and translated text together. The source language is detected from the selected subtitle track: Japanese for ARIB, English for ATSC CC. Both use the same translation appearance settings. Font, size,
 background opacity and translated-subtitle position are configurable, with a
 reset to the default position. Original broadcast rendering remains a separate
 option.
@@ -357,7 +357,7 @@ remaining physical-device checks.
 - [Development rules](AGENTS.md) · [Public handoff](HANDOFF.md) · [GitHub synchronization](GITHUB-SYNC.md)
 
 Application source, tests and Docker builds live in `work/mheg-review/source/`.
-The directory layout is intentional. This introduction describes the v0.32.7
+The directory layout is intentional. This introduction describes the v0.32.8
 source snapshot; screenshots show my setup, so your available channels and device support may differ.
 
 ## Credits and notices

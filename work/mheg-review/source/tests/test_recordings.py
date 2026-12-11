@@ -245,6 +245,18 @@ class RecordingIntegrationTests(unittest.TestCase):
                     result=recordings.start(app,handler,{'recording':RECORDING,'offset':2})
                     item=app.SESSIONS[result['id']]
                     try:
+                        # Exercise the real recording command with drifting timestamps.
+                        import array, statistics
+                        audio_filter=item.proc.args[item.proc.args.index('-af')+1]
+                        self.assertIn('async=1:',audio_filter)
+                        tone=subprocess.check_output(['ffmpeg','-v','error','-f','lavfi','-i',
+                            'sine=frequency=1000:sample_rate=48000:duration=20',
+                            '-af','asetpts=1.02*PTS,'+audio_filter,'-f','s16le','-'],timeout=10)
+                        samples=array.array('h');samples.frombytes(tone)
+                        window=samples[5*48000:15*48000]
+                        crossings=[i for i in range(len(window)-1) if window[i]<=0<window[i+1]]
+                        periods=[b-a for a,b in zip(crossings,crossings[1:]) if b-a<60]
+                        self.assertAlmostEqual(48000/statistics.mean(periods),1000,delta=1)
                         item.proc.wait(timeout=20);status=item.status()
                         self.assertIsNone(status['error']);self.assertTrue(status['ready']);self.assertTrue(status['finished'])
                         self.assertEqual(status['offset'],2);self.assertEqual(status['recording']['id'],RECORDING)
@@ -300,6 +312,11 @@ class RecordingSharedOptionsTests(unittest.TestCase):
                 self.assertEqual(options['codec'],'h265');self.assertEqual(options['bitrate_kbps'],3000)
                 self.assertEqual(options['audio'],1);self.assertEqual(options['subtitle'],0)
                 self.assertEqual(options['frame_rate'],'60000/1001');self.assertEqual(options['deinterlacer'],'yadif')
-                self.assertEqual(options['translation'],(12,{'default_mode':'original'}))
+                self.assertEqual(options['translation'],(12,{'default_mode':'original','source_language':'ja'}))
+                english={**info,'subtitles':[dict(index=0,stream_index=None,language='eng',codec='eia_608',cc_service=1,canvas=None)]}
+                with patch.object(app.atsc,'available',return_value=True):
+                    cc=app.playback_options(body,english,principal,{'User-Agent':'Test'})
+                self.assertEqual(cc['translation'],(12,{'default_mode':'original','source_language':'en'}))
+                self.assertEqual(cc['closed_caption'],{'codec':'eia_608','cc_service':1})
                 for changes in [dict(audio=2),dict(subtitle=4),dict(codec='invalid'),dict(deinterlacer='invalid'),dict(subtitle_translation='invalid')]:
                     with self.assertRaises(ValueError):app.playback_options({**body,**changes},info,principal,{})

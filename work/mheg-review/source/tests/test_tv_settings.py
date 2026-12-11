@@ -188,12 +188,12 @@ class TVSettingsTests(unittest.TestCase):
             folder=Path(folder);(folder/'index.m3u8').write_text('#EXTM3U\n#EXTINF:2,\nseg00000000.m4s\n')
             event.update(id=1,chinese='中文')
             item=SimpleNamespace(folder=folder,captions=Mock())
-            item.captions.snapshot.return_value=dict(source_language='en',events=[event],translated=True)
+            item.captions.snapshot.return_value=dict(source_language='en',events=[event],translated=False)
             vtt=hls_captions.media(item,'captions.vtt').decode()
             self.assertIn('position:10.625%,line-left',vtt)
             self.assertIn('line:5.0%',vtt)
             self.assertIn('A&lt;',vtt)
-            self.assertIn('line:75% align:center',vtt) # Chinese sits above a bottom-row original.
+            self.assertIn('line:75% align:center',vtt) # Legacy supplied translation remains bounded above the original.
             self.assertIn('rgba(0,0,0,1.0)',vtt)
             bottom=hls_captions.media(item,'captions.vtt',{**CC_DEFAULTS,'position':'bottom','background':'transparent'}).decode()
             self.assertNotIn('line-left',bottom)

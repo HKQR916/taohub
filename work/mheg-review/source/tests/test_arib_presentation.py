@@ -23,4 +23,15 @@ class AribPresentationTests(unittest.TestCase):
             root=Path(folder);(root/'index.m3u8').write_text('#EXTM3U\nseg00000001.m4s\n')
             item=SimpleNamespace(folder=root,captions=SimpleNamespace(snapshot=lambda:{'source_language':'ja','events':[{'id':1,'start':1,'end':2,'japanese':'JP','chinese':'ZH'}]}))
             result=hls_captions.media(item,'captions.vtt',translation_settings={'background_opacity':40,'position_x':20,'position_y':30}).decode()
-            self.assertIn('::cue(.tao-original) { background-color:rgba(0,0,0,0.4); }',result);self.assertIn('<c.tao-original>JP</c>',result);self.assertIn('rgba(0,0,0,0.4)',result);self.assertIn('line:70%,end position:20%,auto',result)
+            self.assertIn('::cue(.tao-original) { font-family:Tao-noto-jp-',result);self.assertIn('<c.tao-original>JP</c>',result);self.assertIn('rgba(0,0,0,0.4)',result);self.assertIn('line:70%,end position:20%,auto',result)
+
+    def test_atsc_bilingual_uses_same_font_size_background_position_and_deadline_as_arib(self):
+        for source in ('ja','en'):
+            with self.subTest(source=source),tempfile.TemporaryDirectory() as directory:
+                root=Path(directory);(root/'index.m3u8').write_text('#EXTM3U\nseg00000001.m4s\n')
+                event={'id':1,'start':2,'end':3,'original':'Original <text>','chinese':'譯文','screen':[{'text':'Original <text>','x':5,'y':80,'width':50,'color':'#ffffff'}]}
+                item=SimpleNamespace(folder=root,captions=SimpleNamespace(snapshot=lambda:{'source_language':source,'translated':True,'events':[event]}))
+                result=hls_captions.media(item,'captions.vtt',translation_settings={'font':'wenkai','size':75,'background_opacity':40,'position_x':20,'position_y':30}).decode()
+                self.assertIn('Tao-wenkai-cjk',result);self.assertIn('font-size:75%',result);self.assertIn('rgba(0,0,0,0.4)',result)
+                self.assertIn('line:70%,end position:20%,auto',result);self.assertNotIn('line-left',result)
+                self.assertIn('00:00:02.000 --> 00:00:03.000',result);self.assertIn('<c.tao-original>Original &lt;text&gt;</c>',result);self.assertIn('<c.tao-translation>譯文</c>',result)

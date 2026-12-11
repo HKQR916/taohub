@@ -1,3 +1,17 @@
+### v0.32.8 — shared bilingual captions and recording audio pitch
+
+ARIB and ATSC bilingual captions now share translation font, size, dark background,
+position and reset controls. Original-only ATSC captions retain their broadcast
+layout and Closed Caption settings. The translation choice is **Bilingual**;
+source language is detected from the selected subtitle track (ARIB: Japanese,
+ATSC CC: English), with the saved translation target retained.
+
+Recording playback fills/trims audio timestamp gaps instead of stretching samples,
+so clock correction does not bend the pitch. This does not repair damaged source
+video/audio. The TVH-served original recording sample already contains H.264 and
+MP2 decode errors, reproduced before transcoding with two independent FFmpeg builds.
+See VALIDATION.md for the tested scope and remaining playback checks.
+
 ### v0.32.7 — optional Tailscale HTTPS / PWA entry
 
 Standard and Synology source installers detect an existing connected Tailscale

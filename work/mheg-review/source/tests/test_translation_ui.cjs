@@ -15,10 +15,13 @@ contains(ui.notice(arib,'default','off'),'Translation is off');
 contains(ui.notice({subtitles:[{codec:'dvb_subtitle'}]},'default','bilingual'),'no ARIB');
 contains(ui.notice({audio_only:true},'default','bilingual'),'radio playback is unchanged');
 const cc={subtitles:[{codec:'eia_608'},{codec:'cea_708'}]};
-contains(ui.notice(cc,'default','bilingual'),'English + Chinese');
+contains(ui.notice(cc,'default','bilingual'),'Bilingual');
 contains(ui.notice(cc,'default','off'),'Original English');
 contains(ui.notice(cc,'off','bilingual'),'Subtitles are off');
 equal(defaults.channel({mode:'cpu',deinterlacer:'bwdif'}).subtitle_translation,'default');
 equal(defaults.channel({mode:'cpu',deinterlacer:'bwdif'},{subtitle_translation:'off'}).subtitle_translation,'off');
 equal(defaults.changed({}, {subtitle_translation:'bilingual',codec:'h265'},'subtitle_translation'),{subtitle_translation:'bilingual'});
 console.log(checks+' translation setup assertions passed');
+
+equal(ui.preview('ja-zh','yue','en')[0],{kind:'English',text:"Let's watch TV together tonight."});
+equal(ui.preview('ja-zh','zh-Hant','auto')[0].kind,'Original subtitles');
