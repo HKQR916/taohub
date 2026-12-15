@@ -130,7 +130,7 @@ def inspect_source(app, bridge):
     try:
         result = subprocess.run([app.FFPROBE, '-v', 'error', '-analyzeduration', '4000000', '-probesize', '6000000',
             '-read_intervals', '%+0.6', '-show_frames', '-show_entries',
-            'stream=index,codec_name,profile,codec_type,width,height,field_order,r_frame_rate,avg_frame_rate,closed_captions:stream_tags=language:stream_disposition=attached_pic:frame=media_type,interlaced_frame:frame_side_data=side_data_type',
+            'format=duration:stream=index,codec_name,profile,codec_type,width,height,field_order,r_frame_rate,avg_frame_rate,closed_captions:stream_tags=language:stream_disposition=attached_pic:frame=media_type,interlaced_frame:frame_side_data=side_data_type',
             '-of', 'json', bridge.url], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20)
     except subprocess.TimeoutExpired:
         raise ValueError('Recording detection timed out. Check Tvheadend recording access and try again.') from None
@@ -138,7 +138,13 @@ def inspect_source(app, bridge):
         app.PROBE_LIMIT.release()
     if result.returncode or len(result.stdout)>2*1024*1024:
         raise ValueError('Unable to inspect this recording. Check Tvheadend recording access and file availability.')
-    info = app.describe_tracks(json.loads(result.stdout))
+    metadata = json.loads(result.stdout)
+    info = app.describe_tracks(metadata)
+    raw_duration = metadata.get('format', {}).get('duration', 0)
+    try:duration = float(raw_duration) if not isinstance(raw_duration, bool) else 0
+    except (TypeError, ValueError):duration = 0
+    if math.isfinite(duration) and 0 < duration <= 604800:
+        info['recording_duration'] = duration
     if not info['has_video'] and not info['has_audio']:
         raise ValueError('This recording has no playable video or audio.')
     dvb=[t for t in info['subtitles'] if t['codec']=='dvb_subtitle']
@@ -181,10 +187,19 @@ def source_tracks(app,record,connection,bridge=None,refresh=False):
         TRACKS[key]=(time.monotonic(),info)
     return dict(info)
 
+def resolved_recording(record, info):
+    """Use the seekable file's duration; DVR scheduling metadata can be stale."""
+    value = info.get('recording_duration')
+    if type(value) in (int, float) and math.isfinite(value) and 0 < value <= 604800:
+        return {**record, 'reported_duration': record['duration'], 'duration': value}
+    return dict(record)
+
+
 def tracks(app,handler,identity,refresh=False):
     connection=app.connection_snapshot()
     row=find(app,handler,identity,connection)
-    return source_tracks(app,row,connection,refresh=refresh)
+    info=source_tracks(app,row,connection,refresh=refresh)
+    return {**info,'recording':resolved_recording(row,info)}
 
 
 def download(app, handler, identity):
@@ -259,12 +274,14 @@ def start(app, handler, body):
         raise app.ChannelAccessDenied('This recording is unavailable for your account.')
     try:offset = float(body.get('offset', 0))
     except (TypeError, ValueError):raise ValueError('Invalid recording position.') from None
-    if not math.isfinite(offset) or not 0<=offset<record['duration']:
+    if not math.isfinite(offset) or not 0<=offset<604800:
         raise ValueError('Invalid recording position.')
     source_check=getattr(handler,'source_access_allowed',None)
     bridge = SourceBridge(lambda path, **kwargs: app.upstream(path, connection=connection, **kwargs), identity,allowed=source_check if callable(source_check) else lambda:True)
     try:
         info = source_tracks(app,record,connection,bridge=bridge)
+        record = resolved_recording(record,info)
+        if offset >= record['duration']:raise ValueError('Invalid recording position.')
         options = app.playback_options(body,info,handler.principal,handler.headers)
         policy = handler.principal['limits']
         class RecordingPlayback(app.Playback):

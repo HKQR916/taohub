@@ -1,3 +1,20 @@
+### v0.32.9 — recording playback and optional Retro CRT player
+
+Recording playback now uses the seekable file’s measured duration when available,
+rather than stale DVR schedule metadata. The recording timeline and seek bounds
+follow that duration; Hls.js starts a newly prepared recording stream at its first
+segment and retains normal-speed playback. Recording-only audio gap correction
+from v0.32.8 remains enabled. Damaged bytes in existing recordings cannot be repaired
+by transcoding. See VALIDATION.md for source-relay investigation and playback checks.
+
+Appearance now offers an independent **Retro CRT player** option alongside either
+site layout. It starts off and is saved on this device. Green channel numbers are
+shown on channel changes or interaction; channel names and current program / recording
+titles are optional. Adjust OSD color, size, corner, display duration, rounded TV
+frame and scanline strength, or reset everything. Volume changes show a retro meter.
+These are CSS/DOM effects: no extra server transcoding, video cropping or artificial
+stereo labels. Page full screen includes them; native video full screen and VLC do not.
+
 ### v0.32.8 — shared bilingual captions and recording audio pitch
 
 ARIB and ATSC bilingual captions now share translation font, size, dark background,

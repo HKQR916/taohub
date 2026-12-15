@@ -28,6 +28,12 @@ let subtitleGeneration=0;
 let sourceInfo=null, audioOnly=false;
 let recordingOffset=0,recordingPosition=0,recordingPreparing=false,recordingPaused=false,recordingEditing=false;
 let recordingStop=Promise.resolve();
+function updateRecording(row){
+ if(!row||!selected?.recording||selected.id!==row.id)return;
+ selected.recording={...selected.recording,...row};
+ $('#recording-position').max=String(Math.max(0,row.duration-1));
+ text($('#recording-time'),recordingUI.clock(recordingTime())+' / '+recordingUI.clock(row.duration));
+}
 function recordingTime(){return selected?.recording?Math.min(selected.recording.duration,recordingOffset+(video.currentTime||0)):0;}
 function playRecording(row,reason="watch",seek=null){return play({id:row.id,name:row.title,number:"REC",recording:row},reason,seek);}
 let identity=null, defaultEncoder='cpu', preferenceBusy=false;
@@ -222,6 +228,7 @@ async function loadTracks(channel,refresh=false){
   const data=await api(channel.recording?'/api/recordings/tracks?recording='+channel.id+(refresh?'&refresh=1':''):'/api/tracks?channel='+encodeURIComponent(channel.id)+(refresh?'&refresh=1':''));
   if(token!==subtitleGeneration||epoch!==connectionEpoch||selected?.id!==channel.id)return;
   sourceInfo=data;
+  if(channel.recording)updateRecording(data.recording);
   if(data.audio_tracks){
    const previousAudio=$('#audio').value;
    $('#audio').replaceChildren(...Array.from({length:data.audio_tracks},(_,i)=>new Option(taoText('Track ')+(i+1),String(i))));
@@ -463,6 +470,7 @@ async function play(channel,reason='watch',seek=null) {
     const data=await api(isRecording?'/api/recordings/play':'/api/play',{...(isRecording?{recording:channel.id,offset:recordingOffset}:{channel:channel.id}),subtitle_translation:$('#subtitle-translation').value,mode:$('#mode').value,audio:Number($('#audio').value),frame_rate:$('#frame-rate').value,codec:$('#codec').value,audio_bitrate_kbps:Number($('#audio-bitrate').value)||160,compatibility:$('#compatibility').value,bitrate_kbps:Number($('#bitrate').value),max_height:Number($('#resolution').value),deinterlacer:$('#deinterlacer').value,...subtitleRequest()});
     if(token!==generation){await api('/api/stop',{id:data.id});return;}
     session=data.id;
+    if(isRecording)updateRecording(data.recording);
     if(sleepTimer.check())return;
     await sleepTimer.sync();if(token!==generation)return;
     let stream;
@@ -486,7 +494,7 @@ async function play(channel,reason='watch',seek=null) {
       video.src=stream.url;
       video.load();
     } else if(engine==='hlsjs') {
-      hls=new Hls({liveSyncDurationCount:3,maxBufferLength:20,backBufferLength:30,renderTextTracksNatively:!(stream.output?.translation||stream.output?.text_captions)});
+      hls=new Hls({...(isRecording?{startPosition:0,maxLiveSyncPlaybackRate:1}:{}),liveSyncDurationCount:3,maxBufferLength:20,backBufferLength:30,renderTextTracksNatively:!(stream.output?.translation||stream.output?.text_captions)});
       hls.loadSource(stream.url);hls.attachMedia(video);
       hls.on(Hls.Events.ERROR,(_,error)=>{if(error.fatal)playbackInterrupted(new Error(taoText('Playback was interrupted. If using H.265, try H.264; otherwise select the channel to reconnect.')),token);});
     } else {throw new Error(taoText('Playback is not supported in this browser. Try Safari, Chrome, or Firefox.'));}
@@ -697,7 +705,7 @@ function rememberChannel(){
 }
 function activeEvent(channel){return HarbourCatalog.current(nowEvents[channel.id]);}
 function watchHeading(){
- if(!selected)return;if(selected.recording){text($('#watch-title'),selected.recording.title);text($('#watch-channel'),selected.recording.channel_name+' · '+new Date(selected.recording.start*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong'}));document.title=selected.recording.title+' · TaoHub';return;}const e=activeEvent(selected);text($('#watch-title'),e?.title||selected.name);
+ if(!selected)return;window.TaoRetro?.update({id:selected.id,number:selected.recording?'REC':selected.number,name:selected.recording?.channel_name||selected.name,title:selected.recording?.title||activeEvent(selected)?.title||'',recording:!!selected.recording,schedule:!selected.recording&&activeEvent(selected)?time(activeEvent(selected).start)+' – '+time(activeEvent(selected).stop):''});if(selected.recording){text($('#watch-title'),selected.recording.title);text($('#watch-channel'),selected.recording.channel_name+' · '+new Date(selected.recording.start*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong'}));document.title=selected.recording.title+' · TaoHub';return;}const e=activeEvent(selected);text($('#watch-title'),e?.title||selected.name);
  text($('#watch-channel'),selected.name+(e?' · '+time(e.start)+' – '+time(e.stop):''));
  const fav=favourites.has(selected.id);text($('#watch-favourite'),fav?taoText('★ Favourited'):taoText('☆ Favourite'));$('#watch-favourite').setAttribute('aria-pressed',String(fav));
  document.title=(e?.title||selected.name)+' · TaoHub';

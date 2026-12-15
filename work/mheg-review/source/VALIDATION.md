@@ -1,3 +1,43 @@
+# Recording source diagnosis, playback and Retro CRT — 2026-12-14 (v0.32.9)
+
+- The existing recording's disk bytes, TVH HTTP download and controlled Range
+  bridge return identical32MiB samples. Independent decoders reproduce H.264/MP2
+  errors before TaoHub transcoding. All original recordings were preserved.
+- A simultaneous40s raw RTP/remux comparison finds zero RTP sequence loss,
+  duplication or socket drops. The first30s of raw video/audio decode without
+  errors, while the relay remux has6 interior H.264 errors. End-of-capture truncation
+  was excluded from the comparison. A temporary raw-relay canary also decodes
+  cleanly. Only the affected upstream relay channel was changed from remux to raw;
+  parsed configuration comparison confirms other channels/settings unchanged.
+  This isolates the faulty relay path, not its exact internal loss mechanism.
+- After the switch, a65s TVH stream capture's first55s and a100s isolated TVH
+  recording's first80s decode without video/audio/corrupt-packet errors. This is
+  bounded evidence, not a guarantee for every future broadcast. Private captures,
+  channel configuration backups and temporary DVR state are excluded from Git.
+- The old recording's actual duration is14,287.528s versus4,110s in DVR metadata.
+  Interior byte-position samples confirm a continuous long file. The bounded
+  seekable probe reads about16MiB rather than downloading the whole15GB file.
+  UI timeline and backend seek validation now use the measured duration; invalid
+  positions still reject before the encoder. No stored DVR metadata is rewritten.
+- Workspace Python:389 tests OK /8 optional dependency/media skips; after adding
+  the static-asset access check, all19 affected access tests pass. All25 Node
+  suites, web JavaScript syntax and both installer shell syntax checks pass.
+  Final candidate's99 affected tests passed with5 explicit production-image dependency/
+  media skips; synthetic encoder/pitch fixtures run in the workspace instead.
+- Chromium152 plays a later real recording at1920x1080 with normal playback rate;
+  decoded frames advance by1,753 over35s, then seek60 succeeds. The original long
+  recording resolves its measured duration and seek5,000 succeeds with decoded
+  frames and advancing media time. Local static assets and API/HLS forwarded to
+  an isolated loopback-only candidate were used. Earlier failed browser attempts
+  included slow all-SSH asset delivery and an expired diagnostic recording;
+  those failures are not counted as passing playback evidence.
+- CRT settings tests exercise bounded/safe values, text-only metadata updates,
+  per-device persistence, timeout, volume meter and reset. Desktop1440px and
+  mobile390px screenshots show the optional frame/green REC/title inside the
+  player with no horizontal overflow. No video pixels or broadcast subtitle
+  coordinates are transformed. Native video full screen and VLC do not include
+  these DOM effects; physical phones, TV clients and long-run AV sync are untested.
+
 # Bilingual captions and recording pitch — 2026-12-11 (v0.32.8)
 
 - ARIB and ATSC bilingual text use the same font/size/background/position renderer

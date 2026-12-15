@@ -1,8 +1,8 @@
 # TaoHub — public development handoff
 
-## Current snapshot — 2026-12-11
+## Current snapshot — 2026-12-14
 
-Application: `work/mheg-review/source/`, version v0.32.8. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.9. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -48,6 +48,37 @@ than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
 
+## v0.32.9 — 2026-12-14
+
+Recording playback takes its timeline/seek bounds from the seekable file duration
+when available. Newly prepared recording HLS starts at segment zero at normal
+speed. Existing recording-only audio fill/trim remains; source/channel permission
+checks and account limits are unchanged. Retro CRT is an optional device-only
+player appearance in either site layout: number OSD, optional names/program title,
+color/size/corner/timeout, rounded frame, optional scanlines, volume meter and reset.
+Native video full screen/VLC cannot include DOM styling. No new media dependency.
+
+The prior picture-corruption issue was traced upstream of TVH: simultaneous raw
+RTP capture was clean internally while the relay's remux output had H.264 errors.
+The affected relay channel now passes the original transport stream, with all other
+channel configuration preserved and backed up. A post-change TVH capture and an
+isolated new TVH recording decode cleanly in bounded checks. Old damaged recordings
+are retained; missing source bytes cannot be recovered. Exact remux loss mechanism
+and long-term physical-device playback remain unproven.
+
+Verification: 389-test Python suite OK /8 optional skips, followed by all19 access
+tests including the added authenticated/unauthenticated CRT asset check. All25 Node
+suites, web syntax and installer syntax pass. Chromium 152 real recording playback,
+60-second seek and 5,000-second seek beyond stale DVR metadata pass; the old file
+measures14,287.528s rather than the DVR's4,110s. Desktop and390px CRT checks show no
+horizontal overflow. These are headless-browser checks, not physical TV/iPhone
+verification. Only the requested home8787 app is in this deployment batch; other
+app instances are outside this task. Home8787 deployment passed runtime/mount/device/environment checks, all13 saved
+JSON setting hashes, application payload hashes, HTTP200 and anonymous API401;
+other containers were unchanged. A pinned previous image and consistent stopped
+data backup are retained. Release receipts remain local; see VALIDATION.md for
+test scope.
+
 ## v0.32.8 — 2026-12-11
 
 Bilingual ARIB/ATSC captions share appearance and placement; the UI now says
@@ -67,7 +98,7 @@ strict HTTPS checks pass. Existing media binaries, persistent settings and other
 containers remain unchanged. Details and production-image test limitations are in
 application VALIDATION.md; these are current results, not historical baselines.
 
-Open issue: the TVH-served original recording sample already has H.264 and MP2
+Historical issue (upstream cause isolated in v0.32.9 above): the TVH-served original recording sample already has H.264 and MP2
 decode errors with two independent FFmpeg builds; the Range bridge returns
 identical bytes. Pitch compensation is improved, but the reported picture
 corruption and long-run audio/video behavior are not claimed resolved. Investigate

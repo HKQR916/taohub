@@ -91,6 +91,10 @@ the Hu Tao references are an unofficial fan tribute.
 - **Web, PWA and TV:** browser viewing, an optional HTTPS/PWA entry and an independent
   Android TV interface with remote navigation and channel-tag filtering.
 
+### Retro CRT player
+
+Want an old TV look? Turn on Retro CRT player in Appearance. Pick a rounded frame, optional scanlines and a green channel-number overlay. Change its color, size, corner and timeout, show the channel name or current program if you want, or reset the settings. It is saved on your device and works with either site layout. Native video full screen and VLC use their own display.
+
 ## Screenshots
 
 ### Find something to watch
@@ -357,7 +361,7 @@ remaining physical-device checks.
 - [Development rules](AGENTS.md) · [Public handoff](HANDOFF.md) · [GitHub synchronization](GITHUB-SYNC.md)
 
 Application source, tests and Docker builds live in `work/mheg-review/source/`.
-The directory layout is intentional. This introduction describes the v0.32.8
+The directory layout is intentional. This introduction describes the v0.32.9
 source snapshot; screenshots show my setup, so your available channels and device support may differ.
 
 ## Credits and notices

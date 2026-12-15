@@ -66,12 +66,17 @@ class AccessTests(unittest.TestCase):
         except HTTPError as e:return e.code,e.read(),e.headers
 
     def test_requires_login_but_manifest_login_and_offline_are_public(self):
-        for path in ['/api/me','/api/channels','/api/settings','/app.js','/ghost.js','/player-layout.js','/tao-gags.js','/playback-defaults.js','/translation-ui.js']:
+        for path in ['/api/me','/api/channels','/api/settings','/app.js','/retro-player.js','/retro-player.css','/ghost.js','/player-layout.js','/tao-gags.js','/playback-defaults.js','/translation-ui.js']:
             code,body,headers=self.request(path)
             self.assertEqual(code,401);self.assertIn('Basic',headers['WWW-Authenticate'])
         for path in ['/','/login','/touch-gestures.js','/manifest.webmanifest','/sw.js','/offline.html','/icons/icon-192.png']:
             self.assertEqual(self.request(path)[0],200)
         self.assertIn(b'Sign in to TaoHub',self.request('/')[1])
+
+    def test_retro_assets_are_served_to_authenticated_viewers(self):
+        for path, content_type in [('/retro-player.js','javascript'),('/retro-player.css','text/css')]:
+            code,body,headers=self.request(path,user='viewer')
+            self.assertEqual(code,200);self.assertIn(content_type,headers['Content-Type']);self.assertTrue(body)
 
     def test_login_cookie_and_logout_work_without_persisting_basic_credentials(self):
         code,body,headers=self.request('/api/login',{},user='viewer')

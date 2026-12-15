@@ -320,3 +320,41 @@ class RecordingSharedOptionsTests(unittest.TestCase):
                 self.assertEqual(cc['closed_caption'],{'codec':'eia_608','cc_service':1})
                 for changes in [dict(audio=2),dict(subtitle=4),dict(codec='invalid'),dict(deinterlacer='invalid'),dict(subtitle_translation='invalid')]:
                     with self.assertRaises(ValueError):app.playback_options({**body,**changes},info,principal,{})
+
+class RecordingDurationTests(unittest.TestCase):
+    def test_measured_file_duration_overrides_stale_dvr_duration_without_mutation(self):
+        row={'id':RECORDING,'duration':4110}
+        result=recordings.resolved_recording(row,{'recording_duration':14287.528})
+        self.assertEqual(result['duration'],14287.528)
+        self.assertEqual(result['reported_duration'],4110)
+        self.assertEqual(row,{'id':RECORDING,'duration':4110})
+        for value in (None,True,False,'900',0,-1,float('nan'),float('inf'),604801):
+            with self.subTest(value=value):self.assertEqual(recordings.resolved_recording(row,{'recording_duration':value}),row)
+
+    def test_probe_exposes_only_valid_bounded_format_duration(self):
+        import subprocess
+        metadata={'streams':[{'index':0,'codec_type':'video','codec_name':'h264','width':320,'height':180,'r_frame_rate':'25/1'}]}
+        for value,expected in [('14287.528',14287.528),('NaN',None),('inf',None),('bad',None),('-3',None),('604801',None)]:
+            with self.subTest(value=value),patch.object(recordings.subprocess,'run',return_value=subprocess.CompletedProcess([],0,json.dumps({**metadata,'format':{'duration':value}}).encode())):
+                info=recordings.inspect_source(app,SimpleNamespace(url='http://127.0.0.1/example'))
+                self.assertEqual(info.get('recording_duration'),expected)
+
+    def test_seek_uses_file_duration_and_rejects_out_of_range_before_encoder(self):
+        created=[]
+        class Playback:
+            def __init__(self,*args,**kwargs):self.id='e'*32;created.append(self)
+        with tempfile.TemporaryDirectory() as directory:
+            access=Access(Path(directory));access.config['enabled']=False
+            handler=SimpleNamespace(principal={'owner':'fixture','revision':access.config['revision'],'limits':{'max_sessions':3}},headers={},recording_allowed=lambda row:True,source_access_allowed=lambda:True)
+            with patch.object(app,'ACCESS',access),patch.object(app,'SESSIONS',{}),patch.object(app,'Playback',Playback),patch.object(app,'tvh_json',return_value={'entries':[RAW],'total':1}),patch.object(app,'playback_options',return_value={}),patch.object(recordings,'source_tracks',return_value={'recording_duration':120}),patch.object(recordings,'SourceBridge') as bridge:
+                result=recordings.start(app,handler,{'recording':RECORDING,'offset':90})
+                self.assertEqual(result['offset'],90)
+                self.assertEqual(result['recording']['duration'],120)
+                self.assertEqual(result['recording']['reported_duration'],60)
+                self.assertEqual(len(created),1)
+                with self.assertRaisesRegex(ValueError,'recording position'):recordings.start(app,handler,{'recording':RECORDING,'offset':130})
+                self.assertEqual(len(created),1);bridge.return_value.close.assert_called()
+                calls=bridge.call_count
+                for value in (-1,float('nan'),float('inf'),604800):
+                    with self.assertRaisesRegex(ValueError,'recording position'):recordings.start(app,handler,{'recording':RECORDING,'offset':value})
+                self.assertEqual(bridge.call_count,calls)
