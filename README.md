@@ -30,10 +30,10 @@ screenshots illustrate an existing setup; they are not included with TaoHub.
 
 I started TaoHub because I wanted **something like KonomiTV, but for Tvheadend**.
 
-I already used Tvheadend to watch TV on my computer and phone, but interlaced
-channels could be a hassle. I got tired of fiddling with VLC's deinterlacing
+I enjoyed Tvheadend to watch TV on my computer and phone, but interlaced
+channels could be a hassle. I'm tired of fiddling with VLC's deinterlacing
 settings just to get smooth playback. I loved using KonomiTV for Japanese TV:
-it let the server's GPU handle deinterlacing, and the result looked great.
+let the server's GPU handle deinterlacing, and the result looked great.
 
 Then I looked at the NUC running my Tvheadend server. It already had an Intel
 GPU inside — why not put it to work? Let the server do the deinterlacing and send
@@ -44,14 +44,8 @@ it isn't frame interpolation for video that was originally 30 fps.
 I also wanted an easier way to watch **Chinese AVS+ TV channels**, such as
 **DTMB broadcasts from China**, on my everyday devices.
 
-**TaoHub means “Hu Tao's Hub.”** I like Hu Tao, so I gave the project a little
-of her personality — including a nod to her Hilichurl song:
-
-> 大丘丘病了，二丘丘瞧……
-
 A big thank-you to [KonomiTV](https://github.com/tsukumijima/KonomiTV) and its
 developers for the inspiration. TaoHub is my own Tvheadend-focused project;
-the Hu Tao references are an unofficial fan tribute.
 
 ## Features
 
@@ -169,11 +163,11 @@ Japanese data pages can resize the video plane and show the broadcaster's menus,
 weather and other information. Receiver region settings and optional, controlled
 broadcaster communication depend on the service and your configuration.
 
-#### Nippon TV: menus and weather
+#### Menus and Weather
 
 ![Nippon TV BML page with weather and a smaller video plane](docs/screenshots/06-bml-ntv.png)
 
-#### NHK: online functions
+#### Online Function
 
 Use supported online services through the controlled BML bridge. Enable networking
 in Receiver settings; **Always Allow** can save you from approving each request.
@@ -208,9 +202,8 @@ Add a dark, translucent background to make the text easier to read.
 
 ### ATSC / North American TV
 
-I also use TaoHub for North American TV. Channels that my Tvheadend receives,
-such as CITY HD and NBC, play in the same interface as my other channels.
-Reception stays with Tvheadend; TaoHub handles the browser playback.
+As I live in Toronto, supporting for ATSC broadcast is also necessary, 
+so I made some support for ATSC broadcast such as Closed Caption
 
 #### CITY HD
 
@@ -260,9 +253,9 @@ Native video fullscreen may use the viewing device's own caption preferences.
 Listen with photographic backgrounds and keep the program schedule beside the
 player. Audio-only mode is also available for television channels.
 
-I took most of the radio and loading-screen photos in **Toronto, where I live**
-— within the City of Toronto, in the **416 / 647** area. I wanted to bring a little
-of home into the player while you listen or wait for a channel to load.
+Most photos are taken within **Toronto, where I live** in the **416 / 647** area. 
+(Not the GTA like Markham, btw Markham is never Toronto, it's York Region
+It's confusing when someone says Toronto then actually a 905 area)
 
 ![Radio playback with a photographic background and program schedule](docs/screenshots/11-radio.png)
 
@@ -273,12 +266,12 @@ defaults. Available processing modes depend on your server and media build.
 
 ![Playback quality, reconnect, audio and subtitle settings](docs/screenshots/02-playback-settings.png)
 
-### AVS+ playback — Zhongshan DTMB
+### AVS+ playback (Experimental)
 
 ![CCTV-2 playback from my Zhongshan DTMB setup](docs/screenshots/12-avs-playback.png)
 
 **AVS+ playback is supported** with the optional `--avs-plus` media build.
-The screenshot above is from my **554 MHz Zhongshan DTMB** setup.
+The screenshot above used source from Zhongshan DTMB broadcast.
 AVS+ input decoding uses the optional software decoder; compatible Intel GPU
 output processing/encoding can still be used. AVS2 has a separate experimental
 CPU overlay. The standard build does not provide AVS3 or DRA, and GPU encoding
