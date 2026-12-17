@@ -414,8 +414,10 @@ def upstream(path, params=None, timeout=12, connection=None, headers=None, metho
     manager = HTTPPasswordMgrWithDefaultRealm()
     manager.add_password(None, config['url'], config['username'], config['password'])
     opener = build_opener(DigestAuth(manager), HTTPBasicAuthHandler(manager), NoRedirect())
-    url = config['url'] + path + (('?' + urlencode(params)) if params else '')
-    return opener.open(Request(url, headers={'User-Agent': 'TaoHub/0.27', **(headers or {})}, method=method), timeout=timeout)
+    data = urlencode(params or {}).encode() if method == 'POST' else None
+    url = config['url'] + path + (('?' + urlencode(params)) if params and method != 'POST' else '')
+    request_headers = {'User-Agent': 'TaoHub/0.27', **({'Content-Type':'application/x-www-form-urlencoded'} if data is not None else {}), **(headers or {})}
+    return opener.open(Request(url, data=data, headers=request_headers, method=method), timeout=timeout)
 
 
 def tvh_json(path, params=None, connection=None):
@@ -1619,6 +1621,8 @@ class Handler(BaseHTTPRequestHandler):
             pass
         except PlaybackUnavailable as exc:
             self.send(503, {'error': str(exc)})
+        except recordings.DvrConflict as exc:
+            self.send(409, {'error': str(exc)})
         except ChannelAccessDenied as exc:
             self.send(403, {'error': str(exc)})
         except FileNotFoundError:
@@ -1693,6 +1697,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200,recordings.preferences(sys.modules[__name__],self,query.get('recording',[''])[0]))
         if path == '/api/recordings/tracks':
             return self.send(200,recordings.tracks(sys.modules[__name__],self,query.get('recording',[''])[0],refresh=query.get('refresh',['0'])[0]=='1'))
+        if path == '/api/recordings/manage':
+            return self.send(200,recordings.management(sys.modules[__name__],self))
         if path == '/api/recordings':
             rows=recordings.catalogue(tvh_json,connection_snapshot())
             return self.send(200, {'recordings':[r for r in rows if self.recording_allowed(r)]})
@@ -2096,6 +2102,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {'ok': True})
             if self.path == '/api/recordings/preferences':
                 return self.send(200,recordings.preferences(sys.modules[__name__],self,body.get('recording'),body.get('settings',{})))
+            if self.path == '/api/recordings/manage':
+                return self.send(200,recordings.management(sys.modules[__name__],self,body))
             if self.path == '/api/recordings/play':
                 return self.send(200,recordings.start(sys.modules[__name__],self,body))
             if self.path == '/api/sleep-timer':
@@ -2160,6 +2168,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, {'id': item.id})
         except PlaybackUnavailable as exc:
             self.send(503, {'error': str(exc)})
+        except recordings.DvrConflict as exc:
+            self.send(409, {'error': str(exc)})
         except ChannelAccessDenied as exc:
             self.send(403, {'error': str(exc)})
         except FileNotFoundError:

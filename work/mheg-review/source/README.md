@@ -1,3 +1,26 @@
+### v0.32.10 — Tvheadend recording management
+
+Signed-in administrators can open **Recordings → Manage recordings** on the selected
+TVH server. Search/filter/paginate entries, add or edit upcoming recordings, enable
+or disable schedules/rules, stop a running recording, and delete entries, files,
+Autorec or Time Record rules. Destructive actions ask for confirmation. Canceling
+an upcoming entry differs from deleting a finished entry and its file; deleting
+only its file leaves the removed-recording log as supported by TVH.
+
+Recording Profile and channel are selectable. Autorec supports an editable title
+expression, optional all-channel matching, weekdays, start-time window, duration
+limits, duplicate handling, priority, counts and padding. Time Record uses server
+local clock times, weekdays and overnight intervals. Single recordings use the
+viewer's local datetime and preserve EPG seconds. From EPG details, **Record once**
+opens a one-off form; **Create Autorec…** opens the Autorec editor with an escaped
+exact-title pattern before anything is created.
+
+Management requires a named administrator plus existing TVH recording permissions;
+viewers and network guests retain playback/download access only. Source/profile
+selection, channel ACL, bounded responses, revision conflicts and account-change
+checks apply. Recording files and schedules remain on TVH. Native TV clients do
+not gain a separate native DVR editor in this update. See VALIDATION.md for scope.
+
 ### v0.32.9 — recording playback and optional Retro CRT player
 
 Recording playback now uses the seekable file’s measured duration when available,

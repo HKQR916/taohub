@@ -1,3 +1,41 @@
+# DVR management — 2026-12-17 (v0.32.10)
+
+- Full workspace Python suite:404 tests, OK with8 existing optional dependency/
+  media skips. All26 Node suites, web JavaScript syntax and both installer shell
+  syntax checks pass. New DVR tests cover role/guest denial before upstream,
+  source mismatch, revoked channel grants, malformed input, profile validation,
+  stale revisions, stable playback counters, bounded/paginated catalogue reads,
+  private-field redaction and distinct cancel/file-remove/entry-delete behavior.
+- Live home TVH tests use uniquely named diagnostic objects only: single entry,
+  Autorec and Time Record creation, profile selection, enable/disable, comment
+  edits and deletion round-trip correctly. A dedicated temporary DVR profile and
+  short recording verify Stop and file removal; about13.5MB was captured, and the
+  test file's absence was checked on disk. Existing recordings/profiles/rules were
+  retained. Private capture paths/configuration and diagnostic IDs stay outside Git.
+- TVH class inspection confirms rule times are string-valued. Backend converts
+  editor minute values to HH:MM/Any before form-encoded POST; single recordings use
+  epoch seconds. Time Record has no per-rule padding fields. Cancel is for upcoming
+  entries; deleting a finished entry uses TVH's destructive idnode deletion and
+  explicitly warns that its file is deleted too. File-only removal is a separate
+  action and leaves TVH's removed-recording log. No false promise of retaining a
+  file when deleting a finished entry is made.
+- Chromium152 tests real DVR UI and guide modules against the real HTTP handler
+  with a synthetic upstream: manual scheduling, EPG Autorec edit-before-create,
+  escaped exact-title seed, customization, overnight timer, enable/disable,
+  blocked source switch and viewer control hiding pass. The form fits a390px
+  mobile viewport. The first mobile fixture included uninitialized background
+  markup that widened the viewport; isolating the modal confirms its own bounds.
+  This is not a physical phone/TV-client test. The VM UI test additionally checks
+  that EPG epoch seconds survive the datetime editor and no rule is created until
+  Save. Management is a web feature; native TV-client DVR UI is not added.
+- C source permissions: the configured TVH account reads server/channel metadata
+  successfully but returns403 for all DVR grids. No account privileges were
+  expanded. The manager reports the need for an upstream DVR-capable account.
+- Every candidate retains its host's existing media image/bind mounts and receives
+  only application/source changes. Candidate media-dependent skips are reported
+  separately from workspace synthetic checks. Per-host backup/runtime/settings/
+  payload/media hash verification is required before deployment completion.
+
 # Recording source diagnosis, playback and Retro CRT — 2026-12-14 (v0.32.9)
 
 - The existing recording's disk bytes, TVH HTTP download and controlled Range

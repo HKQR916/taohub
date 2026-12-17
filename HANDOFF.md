@@ -1,8 +1,8 @@
 # TaoHub — public development handoff
 
-## Current snapshot — 2026-12-14
+## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.9. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.10. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,40 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.10 — 2026-12-17
+
+Recording management is restricted to named administrators on the currently
+selected TVH. It adds upcoming-entry creation/editing/enabling/disabling, stopping,
+explicit destructive deletion, and Autorec/Time Record management with profile/
+channel selectors and rule controls. EPG opens either a single-recording form or
+an editable exact-title Autorec form before creation. Existing viewer playback,
+source/channel ACL, account identity and recording transcode limits are retained.
+No new dependency, vendor change, database format or upstream credential exposure.
+TVH schedules/files remain authoritative. See current README and VALIDATION for
+supported fields and deletion/time semantics.
+
+Verification covers404 workspace Python tests /8 optional skips,26 Node suites,
+syntax checks, HTTP authorization/CSRF/source rejection, synthetic UI/EPG/mobile
+flows and live isolated TVH CRUD plus a short stop/file-delete test. Source response
+reads and catalogue paging are bounded; stale writes require refresh. External
+TVH edits can race after a revision check because TVH has no compare-and-swap API.
+Only test-owned objects/files are changed by validation. Home and NAS configured
+sources pass the three DVR CRUD round trips; the C source account reads channels
+but returns403 for every DVR grid. Its permissions were retained, and the UI
+explains that a DVR-capable TVH connection account is required. Native TV DVR
+controls, physical phones and broad TVH-version coverage remain unverified.
+
+All three current8787 apps are updated. Each candidate passed116 affected tests
+with5 explicit production-image media/dependency skips. The final failed-entry
+classification correction passed13 DVR tests per host. Runtime environment,
+mounts/devices, all20 payload hashes and both media executable hashes match each
+host's baseline. Saved JSON setting hashes match (home13, C13, NAS4); other
+containers including the secondary instance remain unchanged. HTTP and strict
+external Tailscale HTTPS checks pass on all three. The C health checker was
+corrected to use its retained bound address rather than assuming loopback.
+Consistent stopped-data backups, pinned rollback images and original Compose
+files remain on each host. Deployment evidence and Release receipts stay local.
 
 ## v0.32.9 — 2026-12-14
 

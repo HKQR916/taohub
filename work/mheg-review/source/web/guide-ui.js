@@ -69,9 +69,12 @@ window.TaoGuide={create(context){
  }
  function showDetail(channel,event){
   if(!context.channels().some(c=>c.id===channel.id)||context.hidden().has(channel.id))return;
+  const eventScope=currentScope();
   detail={channel,event};$('#programme-detail-channel').textContent=String(channel.number||'TV')+' · '+channel.name;
   $('#programme-detail-title').textContent=event.title||taoText('No program information');$('#programme-detail-time').textContent=stamp(event.start)+' – '+stamp(event.stop);
   $('#programme-detail-description').textContent=[event.summary,event.description].filter((v,i,a)=>v&&a.indexOf(v)===i).join('\n\n')||taoText('No further programme details.');
+  for(const old of $('#programme-dialog').querySelectorAll('[data-dvr-action]'))old.remove();
+  for(const [label,auto] of (window.TaoDvr?.canManage()?[['Record once',false],['Create Autorec…',true]]:[])){const b=document.createElement('button');b.type='button';b.dataset.dvrAction='1';b.textContent=taoText(label);b.onclick=()=>{if(currentScope()!==eventScope){closeDetail();return;}closeDetail();window.TaoDvr?.fromEpg(channel,event,auto).catch(e=>alert(e.message));};$('#programme-dialog').append(b);}
   $('#programme-dialog').showModal();
  }
  function closeDetail(){$('#programme-dialog').close();detail=null;}

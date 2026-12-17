@@ -78,6 +78,16 @@ class AccessTests(unittest.TestCase):
             code,body,headers=self.request(path,user='viewer')
             self.assertEqual(code,200);self.assertIn(content_type,headers['Content-Type']);self.assertTrue(body)
 
+    def test_dvr_management_rejects_guest_viewer_invalid_scope_and_cross_origin_before_upstream(self):
+        import sys
+        with patch.dict(sys.modules,{app.__name__:app}),patch.object(app,'upstream') as upstream:
+            self.assertEqual(self.request('/api/recordings/manage')[0],401)
+            self.assertEqual(self.request('/api/recordings/manage',user='viewer')[0],403)
+            self.assertEqual(self.request('/api/recordings/manage',{},user='viewer')[0],403)
+            self.assertEqual(self.request('/api/recordings/manage',{},user='admin',headers={'Origin':'https://unrelated.example'})[0],403)
+            self.assertEqual(self.request('/api/recordings/manage',{'scope':'stale','kind':'entry','action':'save','settings':{'enabled':False}},user='admin')[0],409)
+            upstream.assert_not_called()
+
     def test_login_cookie_and_logout_work_without_persisting_basic_credentials(self):
         code,body,headers=self.request('/api/login',{},user='viewer')
         self.assertEqual(code,200)

@@ -607,7 +607,7 @@ function clock(){text($('#clock'),new Date().toLocaleString(globalThis.TaoI18n?.
 clock();setInterval(clock,30000);
 async function init() {
  try {
-  identity=await HarbourAccess.init();
+  identity=await HarbourAccess.init();window.TaoDvr?.access();
   if(window.TaoServers&&!await window.TaoServers.bootstrap(identity))return;
   await loadServerStatus();await loadPlaybackDefaults();
   const config=await api('/api/settings');
@@ -673,6 +673,7 @@ async function loadServerStatus(){try{const s=await api('/api/status');
 let homePage='home',homeLimit=48;
 let recentIds=[];
 recordingUI=TaoRecordings.create({api,selected:()=>selected,watch:row=>playRecording(row)});
+TaoDvr.mount({api,identity:()=>identity});
 const guide=TaoGuide.create({remote:()=>{mobileRemote.show();if(session&&!audioOnly&&!datacast.active)datacast.open(session);},api,channels:()=>allChannels,tags:()=>allTags,hidden:()=>hiddenChannels,favourites:()=>favourites,selected:()=>selected?.recording?null:selected,scope:()=>connectionEpoch+':'+(visibilityState?.scope||'')+':'+(catalogRevision||''),watch:channel=>play(channel),fullGuide:()=>navigatePage('guide')});
 function syncWatchTag(){
  const source=$('#channel-tag'),target=$('#watch-channel-tag');

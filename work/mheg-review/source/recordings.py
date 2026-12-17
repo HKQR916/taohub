@@ -1,4 +1,4 @@
-"""Read-only DVR catalogue and bounded, seekable playback via authenticated TVH."""
+"""DVR management, catalogue and bounded, seekable playback via authenticated TVH."""
 import json
 import math
 from pathlib import Path
@@ -323,3 +323,167 @@ def start(app, handler, body):
         return {'id':item.id,'recording':record,'offset':offset}
     except Exception:
         bridge.close();raise
+
+class DvrConflict(ValueError):
+    pass
+
+
+# DVR administration is separate from read-only playback permissions.
+DVR_FIELDS = {
+    'entry': {'enabled','channel','config_name','title','start','stop','start_extra','stop_extra','comment','pri','retention','removal'},
+    'autorec': {'enabled','name','title','channel','config_name','comment','weekdays','start','start_window','minduration','maxduration','fulltext','pri','record','start_extra','stop_extra','maxcount','maxsched','retention','removal'},
+    'timerec': {'enabled','name','title','channel','config_name','comment','weekdays','start','stop','pri','retention','removal'},
+}
+DVR_LOCK = threading.RLock()
+
+
+def dvr_revision(kind, row):
+    import hashlib
+    # Playback counters, file sizes and localized status change without editing.
+    fields = DVR_FIELDS[kind] | {'uuid', 'sched_status'}
+    return hashlib.sha256(json.dumps({k:v for k,v in row.items() if k in fields},sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+
+
+def dvr_settings(kind, conf):
+    if not isinstance(conf,dict) or not conf or set(conf)-DVR_FIELDS[kind]:
+        raise ValueError('Invalid recording settings fields.')
+    for key,value in conf.items():
+        if key in ('enabled','fulltext'):
+            valid = type(value) is bool
+        elif key=='weekdays':
+            valid = isinstance(value,list) and len(value)<=7 and all(type(v) is int and 1<=v<=7 for v in value) and len(set(value))==len(value)
+        elif key=='title' and kind=='entry':
+            valid = isinstance(value,dict) and 0<len(value)<=16 and all(isinstance(k,str) and re.fullmatch('[a-z]{3}',k) and isinstance(v,str) and len(v)<=512 for k,v in value.items())
+        elif key in ('start','stop','start_window'):
+            valid = type(value) is int and (0<=value<=4102444800 if kind=='entry' else (-1 if kind=='autorec' else 0)<=value<=1439)
+        elif key in ('start_extra','stop_extra'):
+            valid = type(value) is int and -1<=value<=1440
+        elif key=='pri':
+            valid = type(value) is int and 0<=value<=6
+        elif key=='record':
+            valid = type(value) is int and 0<=value<=15
+        elif key in ('minduration','maxduration'):
+            valid = type(value) is int and 0<=value<=604800
+        elif key in ('maxcount','maxsched','retention','removal'):
+            valid = type(value) is int and 0<=value<=2147483647
+        elif key in ('channel','config_name'):
+            valid = isinstance(value,str) and (value=='' or UUID.fullmatch(value))
+        else:
+            valid = isinstance(value,str) and len(value)<=1024 and '\x00' not in value
+        if not valid:raise ValueError('Invalid recording field: '+key)
+    return dict(conf)
+
+
+def management(app, handler, body=None):
+    if handler.principal.get('role')!='admin' or not handler.principal.get('username'):
+        raise app.ChannelAccessDenied('Recording management requires a signed-in administrator.')
+    scope=app.visibility_scope()
+    kind=action=identity=None;conf={}
+    if body is not None:
+        kind=body.get('kind');action=body.get('action');identity=body.get('uuid')
+        if body.get('scope')!=scope:raise DvrConflict('TVH changed. Reopen recording management.')
+        if not isinstance(kind,str) or kind not in DVR_FIELDS or action not in ('save','delete','remove','stop'):
+            raise ValueError('Invalid DVR operation.')
+        if identity is not None and (not isinstance(identity,str) or not UUID.fullmatch(identity)):
+            raise ValueError('Invalid DVR ID.')
+        if not identity and action!='save':raise ValueError('A DVR ID is required.')
+        if kind!='entry' and action in ('remove','stop'):raise ValueError('Invalid rule operation.')
+        if identity and (not isinstance(body.get('revision'),str) or not re.fullmatch('[a-f0-9]{64}',body['revision'])):
+            raise ValueError('Refresh recording settings before saving.')
+        if action=='save':conf=dvr_settings(kind,body.get('settings'))
+        if action=='save' and not identity:
+            if not {'channel','config_name','title'}<=conf.keys():raise ValueError('Channel, profile and title are required.')
+            if not (any(v.strip() for v in conf['title'].values()) if kind=='entry' else conf['title'].strip()):raise ValueError('A recording title or title pattern is required.')
+            if kind=='entry' and (type(conf.get('start')) is not int or type(conf.get('stop')) is not int or conf['stop']<=conf['start']):raise ValueError('Recording end must follow start.')
+    connection=app.connection_snapshot()
+    checked=set()
+    def permitted(row):
+        channel=row.get('channel')
+        if channel:
+            if channel not in checked:handler.allowed_channel(channel);checked.add(channel)
+        elif app.channel_access_restricted(handler.channel_rule()):
+            raise app.ChannelAccessDenied('Unrestricted channel access is required for an all-channel rule.')
+    # New target ACL must be checked before profiles or recording objects are opened.
+    if body is not None and 'channel' in conf:permitted(conf)
+    def call(path, params, write=False):
+        try:
+            with app.upstream(path,params,connection=connection,method='POST' if write else 'GET',timeout=12) as response:
+                payload=response.read(4*1024*1024+1)
+        except HTTPError as error:
+            if error.code in (401,403):raise ValueError('Tvheadend denied DVR access. Use an account with recording management permissions in Connection settings.') from None
+            raise
+        if len(payload)>4*1024*1024:raise ValueError('Tvheadend DVR response is too large.')
+        try:result=json.loads(payload)
+        except (ValueError,UnicodeError):raise ValueError('Invalid Tvheadend DVR response.') from None
+        if not isinstance(result,dict) or result.get('error'):raise ValueError('Tvheadend rejected the recording operation. Check its recording permissions.')
+        return result
+    def grid(group):
+        rows=[];seen=set()
+        for start in range(0,10000,500):
+            result=call('/api/dvr/'+group+'/grid',{'start':start,'limit':500})
+            page=result.get('entries',[])
+            total=result.get('total',start+len(page) if isinstance(page,list) else 0)
+            if type(total) is not int or total<0:raise ValueError('Invalid Tvheadend DVR list size.')
+            if not isinstance(page,list) or len(page)>500 or any(not isinstance(r,dict) or not isinstance(r.get('uuid'),str) or not UUID.fullmatch(r['uuid']) for r in page):raise ValueError('Invalid Tvheadend DVR list.')
+            for row in page:
+                if row['uuid'] in seen:raise ValueError('Tvheadend DVR list changed. Refresh it.')
+                seen.add(row['uuid']);rows.append(row)
+            if len(rows)>=total or not page:return rows
+        raise ValueError('Too many DVR objects. Narrow the recording list in Tvheadend.')
+    def public_row(group,raw):
+        row={k:v for k,v in raw.items() if k in DVR_FIELDS[group] or k in ('uuid','disp_title','channelname','sched_status','status')}
+        if group!='entry':
+            for field in ('start','stop','start_window'):
+                value=row.get(field)
+                if value in ('Any',''):row[field]=-1
+                elif isinstance(value,str) and re.fullmatch(r'\d{1,2}:\d{2}',value):
+                    hour,minute=map(int,value.split(':'));row[field]=hour*60+minute
+        if group=='entry':row['failed']=raw.get('sched_status') in ('failed','missed','invalid') or (raw.get('sched_status') not in ('scheduled','recording') and bool(raw.get('errorcode')))
+        row['revision']=dvr_revision(group,raw)
+        return row
+    with DVR_LOCK:
+        if body is None:
+            profiles=grid('config');result={'scope':scope,'profiles':[{'uuid':p['uuid'],'name':p.get('name') or 'Default'} for p in profiles],
+                'channels':[{'id':c['id'],'name':c.get('name',''),'number':c.get('number','')} for c in handler.permitted_channels()],
+                'all_channels':not app.channel_access_restricted(handler.channel_rule())}
+            for group in DVR_FIELDS:
+                rows=[]
+                for raw in grid(group):
+                    try:permitted(raw)
+                    except (app.ChannelAccessDenied,ValueError):continue
+                    rows.append(public_row(group,raw))
+                result[group]=rows
+            return result
+        row=None
+        if identity:
+            row=next((r for r in grid(kind) if r['uuid']==identity),None)
+            if row is None:raise ValueError('DVR object no longer exists.')
+            permitted(row)
+            if body['revision']!=dvr_revision(kind,row):raise DvrConflict('Recording settings changed. Refresh before saving.')
+        if action!='save':
+            if kind=='entry':
+                if action=='stop' and row.get('sched_status')!='recording':raise ValueError('This recording is not running.')
+                if action=='remove' and row.get('sched_status') in ('scheduled','recording'):raise ValueError('Stop or cancel the recording before deleting its file.')
+                if action=='delete' and row.get('sched_status')=='recording':raise ValueError('Stop the recording before deleting its entry and file.')
+                if action=='delete' and row.get('sched_status') not in ('scheduled','nostate',None):result=call('/api/idnode/delete',{'uuid':identity},True)
+                else:result=call('/api/dvr/entry/'+('cancel' if action=='delete' else action),{'uuid':identity},True)
+            else:result=call('/api/idnode/delete',{'uuid':identity},True)
+        else:
+            if kind=='entry' and row and row.get('sched_status') not in ('scheduled','nostate',None):raise ValueError('Only scheduled recordings can be edited. Use Stop for a running recording.')
+            merged={**(public_row(kind,row) if row else {}),**conf};permitted(merged)
+            profile=conf.get('config_name')
+            if profile is not None and profile not in {p['uuid'] for p in grid('config')}:raise ValueError('Invalid recording profile.')
+            if not identity and not {'channel','config_name','title'}<=conf.keys():raise ValueError('Channel, profile and title are required.')
+            if not identity and not (any(v.strip() for v in conf['title'].values()) if kind=='entry' else conf['title'].strip()):raise ValueError('A recording title or title pattern is required.')
+            if kind=='entry':
+                if not merged.get('channel') or type(merged.get('start')) is not int or type(merged.get('stop')) is not int or merged['stop']<=merged['start']:raise ValueError('Recording end must follow start and a channel is required.')
+                if not identity and merged['stop']<=time.time():raise ValueError('This program has already ended.')
+            elif kind=='timerec':
+                if not merged.get('channel') or any(type(merged.get(k)) is not int or not 0<=merged[k]<=1439 for k in ('start','stop')) or merged['start']==merged['stop']:raise ValueError('Select a channel and different start/end times.')
+            elif merged.get('maxduration',0) and merged['maxduration']<merged.get('minduration',0):raise ValueError('Maximum duration must not be less than minimum duration.')
+            if kind!='entry':
+                for field in ('start','stop','start_window'):
+                    if field in conf:conf[field]='Any' if conf[field]<0 else f"{conf[field]//60:02d}:{conf[field]%60:02d}"
+            if identity:result=call('/api/idnode/save',{'node':json.dumps({'uuid':identity,**conf})},True)
+            else:result=call('/api/dvr/'+kind+'/create',{'conf':json.dumps(conf)},True)
+        return {'saved':True,**({'uuid':result['uuid']} if isinstance(result.get('uuid'),str) and UUID.fullmatch(result['uuid']) else {})}

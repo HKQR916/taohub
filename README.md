@@ -114,12 +114,25 @@ currently displays Hong Kong time (UTC+8), including for overseas channels.
 
 ### Recording library
 
-The **Recordings** page is a read-only view of completed recordings on your
+The **Recordings** page shows completed recordings on your
 Tvheadend server. Search by program or channel, see the recording time and
 duration, then play it in TaoHub or download its original file when your access
 permissions allow it. The recordings remain stored on Tvheadend.
 
 ![Completed recordings with search and original-file downloads](docs/screenshots/14-recordings.png)
+
+### Recording management
+
+I can schedule and manage recordings without leaving TaoHub. Sign in as an
+administrator and choose **Recordings → Manage recordings** to add, edit, enable,
+disable or cancel schedules, stop a recording, or delete a finished entry/file.
+Pick a Recording Profile and channel, and manage Autorec and Time Record rules
+with weekday and time settings. Rule times follow the TVH server's timezone.
+
+From a program in the EPG, choose **Record once** or **Create Autorec…**. Autorec
+opens its settings first, with the program title filled in as an exact-match
+pattern, so you can customize it before saving. Each TVH server stays separate;
+viewers and guests keep their existing playback permissions.
 
 ### Recording playback
 
@@ -127,8 +140,8 @@ The recording player includes a timeline, 30-second skip buttons and resume
 support. Seeking, resuming or changing playback settings prepares a new stream
 from the selected position. Playback uses the same quality, audio/subtitle
 controls and account limits as live TV. You can also hand off the stream to VLC;
-TaoHub's saved web position is separate from VLC's playhead. Scheduling or deleting
-recordings remains in Tvheadend.
+TaoHub's saved web position is separate from VLC's playhead. Signed-in administrators
+can manage schedules and recording files in the recording manager.
 
 ![Recording playback with a seek bar and a recording sidebar](docs/screenshots/15-recording-player.png)
 
@@ -361,7 +374,7 @@ remaining physical-device checks.
 - [Development rules](AGENTS.md) · [Public handoff](HANDOFF.md) · [GitHub synchronization](GITHUB-SYNC.md)
 
 Application source, tests and Docker builds live in `work/mheg-review/source/`.
-The directory layout is intentional. This introduction describes the v0.32.9
+The directory layout is intentional. This introduction describes the v0.32.10
 source snapshot; screenshots show my setup, so your available channels and device support may differ.
 
 ## Credits and notices
