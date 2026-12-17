@@ -88,6 +88,16 @@ class AccessTests(unittest.TestCase):
             self.assertEqual(self.request('/api/recordings/manage',{'scope':'stale','kind':'entry','action':'save','settings':{'enabled':False}},user='admin')[0],409)
             upstream.assert_not_called()
 
+    def test_dvr_settings_authorization_and_revision_conflict(self):
+        self.assertEqual(self.request('/api/recordings/settings')[0],401)
+        code,body,_=self.request('/api/recordings/settings',user='viewer')
+        self.assertEqual(code,200);data=json.loads(body)
+        self.assertEqual((data['can_edit'],data['settings']['instant_record_minutes']),(False,30))
+        self.assertEqual(self.request('/api/recordings/settings',{'revision':0,'settings':{'instant_record_minutes':45}},user='viewer')[0],403)
+        code,body,_=self.request('/api/recordings/settings',{'revision':0,'settings':{'instant_record_minutes':45}},user='admin')
+        self.assertEqual(code,200);self.assertEqual(json.loads(body)['settings']['instant_record_minutes'],45)
+        self.assertEqual(self.request('/api/recordings/settings',{'revision':0,'settings':{'instant_record_minutes':60}},user='admin')[0],409)
+
     def test_login_cookie_and_logout_work_without_persisting_basic_credentials(self):
         code,body,headers=self.request('/api/login',{},user='viewer')
         self.assertEqual(code,200)

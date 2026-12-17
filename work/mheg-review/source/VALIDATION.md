@@ -1,3 +1,16 @@
+# Recording playback fix and live recording controls — 2026-12-17 (v0.32.12)
+
+1. Local test suite in `work/mheg-review/source/` (after final application edit):
+   - `python3 -m unittest discover -s tests`: `408` tests OK (`8` optional-dependency skips). Covers bounded HTTP-range DVB subtitle probing with timeout fallback (`test_dvb_subtitle_canvas_uses_bounded_pipe_and_falls_back_on_timeout`), `GET`/`POST /api/recordings/settings` admin ACL & `409` revision checks, shared `tvh_profiles.py` propagation, and `DvrSettings` validation (`1`–`1440`, default `30`).
+   - All `26` `tests/*.cjs` Node suites passed, including `tests/test_dvr_ui.cjs` (live instant/program recording triggers, default duration label, recording settings dialog, EPG record button, guest/viewer isolation) and `tests/test_service_worker.cjs`.
+   - `node --check web/*.js` and `bash -n install.sh` passed.
+2. Offline candidate image verification across active port `8787` instances (`home`, `C`, `NAS`):
+   - `120` targeted Python tests OK (`5` skipped: `2` `lavfi` test skips because production FFmpeg lacks `lavfi`, plus `3` existing optional dependency skips), `tests/test_dvr_ui.cjs` passed, and `tests/test_service_worker.cjs` passed on all three hosts.
+3. Live container and endpoint checks (`home`, `C`, `NAS`):
+   - Post-activation runtime/mount/env/media/setting checks passed (`runtime_preserved=true`, `media_unchanged=true`, unrelated containers including `8788` untouched), `/api/recordings`, `/api/recordings/manage`, and `/api/recordings/settings` returned JSON `401` when anonymous, and `/sw.js` served the updated cache tag.
+   - Read-only `recordings.source_tracks(..., refresh=True)` completed without timeout (`0.72s` on `home`, `2.12s` on a `翡翠台` recording with `3` subtitle tracks on `C`, `1.04s` on `NAS`), and `recordings.start` on `C` reached `ready=True, error=None` in `8.54s` before stopping cleanly.
+   - Interactive live recording actions and Recording settings modal flows in a physical mobile/desktop browser remain unexercised end-to-end against a live Tvheadend server (covered locally by unit and DOM tests).
+
 # DVR tabs and API hardening — 2026-12-17 (v0.32.11)
 
 - Full workspace Python suite (`python3 -m unittest discover -s tests`): 405 tests run,

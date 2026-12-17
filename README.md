@@ -374,7 +374,7 @@ remaining physical-device checks.
 - [Development rules](AGENTS.md) · [Public handoff](HANDOFF.md) · [GitHub synchronization](GITHUB-SYNC.md)
 
 Application source, tests and Docker builds live in `work/mheg-review/source/`.
-The directory layout is intentional. This introduction describes the v0.32.11
+The directory layout is intentional. This introduction describes the v0.32.12
 source snapshot; screenshots show my setup, so your available channels and device support may differ.
 
 ## Credits and notices

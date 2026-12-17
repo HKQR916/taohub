@@ -256,7 +256,7 @@ Android TV 一般播放仍使用伺服器的播放流程。裝置端原生解碼
 - [驗證記錄及已知限制](work/mheg-review/source/VALIDATION.md)
 - [開發規則](AGENTS.md) · [公開交接](HANDOFF.md) · [GitHub 同步](GITHUB-SYNC.md)
 
-應用來源、測試及 Docker 建置均位於 `work/mheg-review/source/`，請保留此目錄結構。本介紹以 v0.32.11 來源快照為準；截圖係我嘅使用示範，不代表所有頻道或裝置均通過相容性認證。
+應用來源、測試及 Docker 建置均位於 `work/mheg-review/source/`，請保留此目錄結構。本介紹以 v0.32.12 來源快照為準；截圖係我嘅使用示範，不代表所有頻道或裝置均通過相容性認證。
 
 ## 鳴謝及授權說明
 

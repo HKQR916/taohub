@@ -87,6 +87,7 @@ TRANSLATION = TranslationConfig(DATA_DIR)
 TRANSLATOR = TranslationRuntime(TRANSLATION)
 CC_SETTINGS = TVSettings(DATA_DIR, "cc")
 RECEIVER_SETTINGS = TVSettings(DATA_DIR, "receiver")
+DVR_SETTINGS = recordings.DvrSettings(DATA_DIR)
 FONT_SETTINGS = FontSettings(DATA_DIR)
 ARTWORK_SECRET = secrets.token_bytes(32)
 
@@ -1705,6 +1706,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200,recordings.tracks(sys.modules[__name__],self,query.get('recording',[''])[0],refresh=query.get('refresh',['0'])[0]=='1'))
         if path == '/api/recordings/manage':
             return self.send(200,recordings.management(sys.modules[__name__],self))
+        if path == '/api/recordings/settings':
+            return self.send(200, DVR_SETTINGS.snapshot(self.principal['role'] == 'admin' and bool(self.principal.get('username'))))
         if path == '/api/recordings':
             rows=recordings.catalogue(tvh_json,connection_snapshot())
             return self.send(200, {'recordings':[r for r in rows if self.recording_allowed(r)]})
@@ -2110,6 +2113,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200,recordings.preferences(sys.modules[__name__],self,body.get('recording'),body.get('settings',{})))
             if self.path == '/api/recordings/manage':
                 return self.send(200,recordings.management(sys.modules[__name__],self,body))
+            if self.path == '/api/recordings/settings':
+                if self.principal['role'] != 'admin' or not self.principal.get('username'):
+                    return self.send(403, {'error': 'Recording settings require a signed-in administrator.'})
+                saved = DVR_SETTINGS.save(body)
+                if saved is None:
+                    return self.send(409, {'error': 'Recording settings changed. Reopen Recording settings and review your changes.'})
+                return self.send(200, saved)
             if self.path == '/api/recordings/play':
                 return self.send(200,recordings.start(sys.modules[__name__],self,body))
             if self.path == '/api/sleep-timer':

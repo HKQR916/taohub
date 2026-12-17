@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from access import atomic_json
 
 ID=re.compile(r'(?:default|[a-f0-9]{32})\Z')
-GLOBAL={'/api/https-entry','/api/me','/api/login','/api/logout','/api/access','/api/transcoding-defaults','/api/playback-defaults','/api/subtitle-translation','/api/cc-settings','/api/receiver-settings','/api/receiver-profile','/api/sleep-preferences'}
+GLOBAL={'/api/https-entry','/api/me','/api/login','/api/logout','/api/access','/api/transcoding-defaults','/api/playback-defaults','/api/subtitle-translation','/api/cc-settings','/api/receiver-settings','/api/receiver-profile','/api/sleep-preferences','/api/recordings/settings'}
 def display_name(value):
     if not isinstance(value,str) or not 1<=len(value.strip())<=80 or any(ord(c)<32 for c in value):raise ValueError('Enter a server name of at most 80 characters.')
     return value.strip()
@@ -135,7 +135,7 @@ class Profiles:
             except Exception:sys.modules.pop(module_name,None);raise
             self.work_dirs.append(module.WORK)
             module.TRANSLATOR.close()
-            for key in ('ACCESS','TRANSLATION','TRANSLATOR','CC_SETTINGS','RECEIVER_SETTINGS','FONT_SETTINGS','SESSIONS','LOCK','SAVE_LOCK','PROBE_LIMIT'):
+            for key in ('ACCESS','TRANSLATION','TRANSLATOR','CC_SETTINGS','RECEIVER_SETTINGS','DVR_SETTINGS','FONT_SETTINGS','SESSIONS','LOCK','SAVE_LOCK','PROBE_LIMIT'):
                 setattr(module,key,getattr(self.root,key))
             module.VISIBILITY_FILE=self.root.VISIBILITY_FILE
             module.visibility_scope=lambda:hashlib.sha256((profile+':'+module.connection_snapshot()['url']).encode()).hexdigest()

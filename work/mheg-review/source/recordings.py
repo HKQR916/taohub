@@ -1,4 +1,5 @@
 """DVR management, catalogue and bounded, seekable playback via authenticated TVH."""
+import copy
 import json
 import math
 from pathlib import Path
@@ -11,6 +12,8 @@ from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
+from urllib.request import Request, urlopen
+from access import atomic_json
 
 UUID = re.compile(r'^[a-f0-9]{32}$')
 
@@ -157,6 +160,34 @@ def push_data(item, block):
             pass
 
 
+def dvb_subtitle_canvases(app, bridge, max_bytes=6 * 1024 * 1024):
+    """Read a bounded prefix from the recording bridge; missing/late DDS falls back to 720x576."""
+    try:
+        req = Request(bridge.url, headers={'Range': f'bytes=0-{max_bytes - 1}'})
+        with urlopen(req, timeout=8) as response:
+            sample = response.read(max_bytes)
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+        return {}
+    if not sample:
+        return {}
+    if not app.PROBE_LIMIT.acquire(timeout=1):
+        return {}
+    try:
+        packets = subprocess.run(
+            [app.FFPROBE, '-v', 'error', '-select_streams', 's',
+             '-show_packets', '-show_data', '-show_entries', 'packet=stream_index,data',
+             '-of', 'json', '-i', 'pipe:0'],
+            input=sample, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5
+        )
+        if packets.returncode or len(packets.stdout) > 4 * 1024 * 1024:
+            return {}
+        return app.subtitle_canvases(json.loads(packets.stdout))
+    except (subprocess.TimeoutExpired, ValueError, UnicodeError, OSError):
+        return {}
+    finally:
+        app.PROBE_LIMIT.release()
+
+
 def inspect_source(app, bridge):
     if not app.PROBE_LIMIT.acquire(timeout=1):
         raise ValueError('Source detection is busy. Try this recording again shortly.')
@@ -182,16 +213,9 @@ def inspect_source(app, bridge):
         raise ValueError('This recording has no playable video or audio.')
     dvb=[t for t in info['subtitles'] if t['codec']=='dvb_subtitle']
     if dvb:
-        if not app.PROBE_LIMIT.acquire(timeout=1):raise ValueError('Source detection is busy. Try again shortly.')
-        try:
-            packets=subprocess.run([app.FFPROBE,'-v','error','-read_intervals','%+3','-select_streams','s',
-                '-show_packets','-show_data','-show_entries','packet=stream_index,data','-of','json',bridge.url],
-                stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=15)
-            if packets.returncode or len(packets.stdout)>4*1024*1024:raise ValueError('Unable to inspect recording subtitle layout.')
-            canvases=app.subtitle_canvases(json.loads(packets.stdout))
-            for track in dvb:track['canvas']=list(canvases.get(track['stream_index'],(720,576)))
-        except subprocess.TimeoutExpired:raise ValueError('Recording subtitle detection timed out.') from None
-        finally:app.PROBE_LIMIT.release()
+        canvases = dvb_subtitle_canvases(app, bridge)
+        for track in dvb:
+            track['canvas'] = list(canvases.get(track['stream_index'], (720, 576)))
     return info
 
 
@@ -529,3 +553,38 @@ def management(app, handler, body=None):
             if identity:result=call('/api/idnode/save',{'node':json.dumps({'uuid':identity,**conf})},True)
             else:result=call('/api/dvr/'+kind+'/create',{'conf':json.dumps(conf)},True)
         return {'saved':True,**({'uuid':result['uuid']} if isinstance(result.get('uuid'),str) and UUID.fullmatch(result['uuid']) else {})}
+
+
+DVR_SETTINGS_DEFAULTS = dict(instant_record_minutes=30)
+
+
+def validate_dvr_settings(value):
+    if not isinstance(value, dict) or set(value) != set(DVR_SETTINGS_DEFAULTS):
+        raise ValueError('Provide all recording settings fields.')
+    minutes = value['instant_record_minutes']
+    if type(minutes) is not int or not 1 <= minutes <= 1440:
+        raise ValueError('Default instant record time must be between 1 and 1440 whole minutes.')
+    return dict(instant_record_minutes=minutes)
+
+
+class DvrSettings:
+    def __init__(self, directory):
+        self.path = Path(directory) / 'dvr-settings.json'
+        self.lock = threading.RLock()
+
+    def snapshot(self, can_edit=False):
+        with self.lock:
+            data = json.loads(self.path.read_text()) if self.path.exists() else dict(revision=0, settings=DVR_SETTINGS_DEFAULTS)
+            settings = validate_dvr_settings({**DVR_SETTINGS_DEFAULTS, **data.get('settings', {})})
+            return dict(revision=data['revision'], settings=copy.deepcopy(settings), scope='server', can_edit=can_edit)
+
+    def save(self, body):
+        with self.lock:
+            data = self.snapshot()
+            if type(body.get('revision')) is not int:
+                raise ValueError('Reload recording settings before saving.')
+            if body['revision'] != data['revision']:
+                return None
+            settings = validate_dvr_settings(body.get('settings'))
+            atomic_json(self.path, dict(revision=data['revision'] + 1, settings=settings))
+            return self.snapshot(True)

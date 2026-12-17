@@ -123,3 +123,19 @@ class ManagementTests(unittest.TestCase):
         for row,cat,failed,removed in cases:
             got=by_id[row['uuid']]
             self.assertEqual((got['category'],got['failed'],got['removed']),(cat,failed,removed))
+
+    def test_dvr_settings_defaults_validation_and_revisions(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            store=recordings.DvrSettings(Path(directory))
+            snap=store.snapshot(can_edit=True)
+            self.assertEqual(snap['settings'],{'instant_record_minutes':30})
+            self.assertEqual(snap['revision'],0)
+            for bad in ({},{'instant_record_minutes':0},{'instant_record_minutes':1441},{'instant_record_minutes':True},{'instant_record_minutes':'30'},{'instant_record_minutes':30,'extra':1}):
+                with self.assertRaises(ValueError):store.save({'revision':0,'settings':bad})
+            saved=store.save({'revision':0,'settings':{'instant_record_minutes':45}})
+            self.assertEqual(saved['revision'],1)
+            self.assertEqual(saved['settings']['instant_record_minutes'],45)
+            self.assertIsNone(store.save({'revision':0,'settings':{'instant_record_minutes':60}}))
+            self.assertEqual(store.snapshot()['settings']['instant_record_minutes'],45)

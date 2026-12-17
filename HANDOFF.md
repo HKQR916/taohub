@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.11. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.12. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,22 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.12 — 2026-12-17
+
+- **Recording playback fix (`recordings.py`)**:
+  - Diagnosed live recording playback startup failure on Host `C` (`ValueError: Recording subtitle detection timed out.`) to the second `ffprobe` pass scanning an entire multi-GB recording over `SourceBridge` when early packets contained no DVB subtitles.
+  - Added `dvb_subtitle_canvases()` reading a bounded 6 MB range (`Range: bytes=0-6291455`) via `ffprobe -i pipe:0` with graceful `(720, 576)` fallback on timeout, error, or empty packets.
+- **Live instant/program recording & settings (`recordings.py`, `server.py`, `tvh_profiles.py`, `web/*`)**:
+  - Added live playback actions (`● Instant record (Nm)` / `■ Stop recording` and `● Record program`) and Now & Next EPG row triggers for signed-in administrators, checking active timers to avoid duplicate recordings and toggling to `Stop recording` while active.
+  - Added server-wide `DvrSettings` (`GET`/`POST /api/recordings/settings`, `dvr-settings.json` excluded in `.gitignore`, registered in `tvh_profiles.py`) with `instant_record_minutes` (default `30`, range `1`–`1440`) and admin-only writes (`403` for non-admin/guest, `409` on revision conflict).
+- **Local verification**:
+  - `python3 -m unittest discover -s tests` passed (`408` tests OK, `8` optional-dependency skips); all `26` `tests/*.cjs` suites, `web/*.js` syntax checks, and `bash -n install.sh` passed.
+- **Host sync & live verification (`home`, `C`, `NAS` port `8787` only)**:
+  - Offline candidate images built and passed (`120` Python tests OK with `5` skips including `2` non-`lavfi` production FFmpeg skips + `test_dvr_ui.cjs` + `test_service_worker.cjs`) on all three hosts.
+  - Activated via per-host Compose overlays with pre-backup, invariant runtime/env/mount/media/setting checks (`settings_preserved`: `13` on `home`, `13` on `C`, `4` on `NAS`), and JSON `401` checks on `/api/recordings`, `/api/recordings/manage`, `/api/recordings/settings`. Unrelated instances (including `8788`) untouched.
+  - Verified live `recordings.source_tracks(..., refresh=True)` completed cleanly (`0.72s` on `home`, `2.12s` on `C` `翡翠台` DVB recording with `3` subtitle tracks, `1.04s` on `NAS`) and `recordings.start` on `C` reached `ready=True, error=None` in `8.54s`.
+  - Still unverified interactively in a real phone browser: end-to-end live-TV timer creation/cancellation UI against a live Tvheadend server (covered by `tests/test_dvr_management.py` and `tests/test_dvr_ui.cjs`).
 
 ## v0.32.11 — 2026-12-17
 

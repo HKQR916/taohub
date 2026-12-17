@@ -216,9 +216,10 @@ window.TaoDvr = (() => {
   pri: 'Priority', record: 'Duplicate handling', maxcount: 'Maximum recordings to keep',
   maxsched: 'Maximum scheduled recordings'
  };
- let api, getIdentity, onReloadFinished, onStateChange;
+ let api, getIdentity, onReloadFinished, onStateChange, getLiveContext;
  let dialog, status, state = null, activeTab = 'finished', kind = 'entry', source = null, serial = 0, syncSeq = 0, managePage = 0;
- let mounted = false;
+ let mounted = false, settingsLoaded = false, liveBusy = false;
+ let dvrSettings = {revision: 0, settings: {instant_record_minutes: 30}, can_edit: false};
 
  const active = () => window.TaoServers?.key('dvr-management') || 'default';
  const canManage = () => {
@@ -599,8 +600,276 @@ window.TaoDvr = (() => {
   await reload();
   renderTabs();
   if (activeTab !== 'finished') renderManagePanel();
+  updateLiveControls();
   onStateChange?.();
   await onReloadFinished?.();
+ }
+
+ function clockTime(epoch) {
+  return new Date(epoch * 1000).toLocaleTimeString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit', hour12: false});
+ }
+
+ function activeRecordingForChannel(channelId) {
+  if (!state || source !== active() || !channelId) return null;
+  return state.entry?.find(r => r.channel === channelId && r.sched_status === 'recording') || null;
+ }
+
+ function updateLiveControls() {
+  const instantBtn = $('live-instant-record');
+  const programBtn = $('live-record-program');
+  if (!instantBtn || !programBtn) return;
+  const ctx = getLiveContext?.();
+  const channel = ctx?.channel;
+  const show = canManage() && !!channel && !channel.recording;
+  instantBtn.hidden = !show;
+  programBtn.hidden = !show;
+  if (!show) {
+   instantBtn.classList?.remove('live-rec-active');
+   return;
+  }
+  const activeRec = activeRecordingForChannel(channel.id);
+  const mins = dvrSettings.settings?.instant_record_minutes || 30;
+  if (activeRec) {
+   instantBtn.textContent = t('■ Stop recording');
+   instantBtn.classList?.add('live-rec-active');
+   instantBtn.disabled = liveBusy;
+   instantBtn.onclick = () => stopChannelRecording(channel);
+   programBtn.textContent = t('● Record program');
+   programBtn.disabled = true;
+   programBtn.title = t('This channel is already being recorded.');
+   programBtn.onclick = null;
+  } else {
+   instantBtn.textContent = t('● Instant record') + ' (' + mins + 'm)';
+   instantBtn.classList?.remove('live-rec-active');
+   instantBtn.disabled = liveBusy;
+   instantBtn.onclick = () => instantRecord(channel, getLiveContext?.()?.event);
+   const currentEvent = ctx?.event;
+   const hasProgram = !!(currentEvent && currentEvent.stop > Math.floor(Date.now() / 1000));
+   programBtn.textContent = t('● Record program');
+   programBtn.disabled = liveBusy || !hasProgram;
+   programBtn.title = hasProgram ? '' : t('No current EPG programme on this channel.');
+   programBtn.onclick = hasProgram ? () => recordProgram(channel, currentEvent) : null;
+  }
+ }
+
+ async function loadSettings() {
+  const data = await api('/api/recordings/settings', undefined, 10000);
+  dvrSettings = data;
+  settingsLoaded = true;
+  updateLiveControls();
+  return data;
+ }
+
+ async function openSettings() {
+  window.closeNavigation?.();
+  const dlg = $('dvr-settings-dialog');
+  if (!dlg) return;
+  const fieldsBox = $('dvr-settings-fields');
+  const saveBtn = $('save-dvr-settings');
+  const msgEl = $('dvr-settings-message');
+  const inputEl = $('dvr-instant-minutes');
+  const scopeEl = $('dvr-settings-scope');
+  if (fieldsBox) fieldsBox.disabled = true;
+  if (saveBtn) saveBtn.hidden = true;
+  if (msgEl) msgEl.textContent = t('Loading…');
+  if (!dlg.open) dlg.showModal();
+  try {
+   const data = await loadSettings();
+   if (inputEl) inputEl.value = String(data.settings.instant_record_minutes);
+   if (fieldsBox) fieldsBox.disabled = !data.can_edit;
+   if (saveBtn) {
+    saveBtn.hidden = !data.can_edit;
+    saveBtn.disabled = !data.can_edit;
+   }
+   if (scopeEl) {
+    scopeEl.textContent = data.can_edit
+     ? t('Server-wide default for live Instant record.')
+     : t('Server-wide default for live Instant record.') + ' · ' + t('Read-only');
+   }
+   if (msgEl) msgEl.textContent = '';
+  } catch (e) {
+   if (msgEl) msgEl.textContent = e.message || String(e);
+  }
+ }
+
+ async function saveSettingsForm(event) {
+  event.preventDefault();
+  const inputEl = $('dvr-instant-minutes');
+  const saveBtn = $('save-dvr-settings');
+  const msgEl = $('dvr-settings-message');
+  const dlg = $('dvr-settings-dialog');
+  if (!inputEl || !dvrSettings?.can_edit) return;
+  const minutes = Number(inputEl.value);
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+   if (msgEl) msgEl.textContent = t('Default instant record time must be between 1 and 1440 whole minutes.');
+   return;
+  }
+  if (saveBtn) saveBtn.disabled = true;
+  if (msgEl) msgEl.textContent = '';
+  try {
+   dvrSettings = await api('/api/recordings/settings', {revision: dvrSettings.revision, settings: {instant_record_minutes: minutes}}, 10000);
+   settingsLoaded = true;
+   updateLiveControls();
+   if (dlg?.open) dlg.close();
+  } catch (e) {
+   if (e.status === 409) {
+    try {
+     const latest = await loadSettings();
+     inputEl.value = String(latest.settings.instant_record_minutes);
+     if (msgEl) msgEl.textContent = t('Recording settings changed. Latest values loaded; review them and save again.');
+    } catch {
+     if (msgEl) msgEl.textContent = e.message || String(e);
+    }
+   } else if (msgEl) {
+    msgEl.textContent = e.message || String(e);
+   }
+  } finally {
+   if (saveBtn) saveBtn.disabled = !dvrSettings?.can_edit;
+  }
+ }
+
+ async function instantRecord(channel, currentEvent) {
+  if (!canManage() || !channel || channel.recording || liveBusy) return;
+  liveBusy = true;
+  updateLiveControls();
+  const ctx = getLiveContext?.();
+  const expected = active();
+  try {
+   if (!settingsLoaded) await loadSettings().catch(() => {});
+   source = expected;
+   await reload();
+   if (active() !== expected) throw Error(t('Account or TVH changed. Close and reopen recording management.'));
+   if (activeRecordingForChannel(channel.id)) {
+    ctx?.notify?.(t('This channel is already being recorded.'));
+    return;
+   }
+   if (!state.channels.some(c => c.id === channel.id)) throw Error(t('This channel is no longer available.'));
+   if (!state.profiles.length) throw Error(t('No recording profile is available in Tvheadend.'));
+   const mins = dvrSettings.settings?.instant_record_minutes || 30;
+   const now = Math.floor(Date.now() / 1000);
+   const stop = now + mins * 60;
+   const title = currentEvent?.title ? currentEvent.title : channel.name + ' (' + t('Instant record') + ')';
+   await request({
+    scope: state.scope,
+    kind: 'entry',
+    action: 'save',
+    settings: {
+     enabled: true,
+     channel: channel.id,
+     config_name: state.profiles[0].uuid,
+     title: {eng: title},
+     start: now,
+     stop,
+     start_extra: 0,
+     stop_extra: 0,
+     pri: 6,
+     comment: 'Instant record'
+    }
+   });
+   await reload();
+   renderTabs();
+   if (activeTab !== 'finished') renderManagePanel();
+   onStateChange?.();
+   ctx?.notify?.(taoFormat('Instant recording started ({minutes} min · until {endTime}).', {minutes: mins, endTime: clockTime(stop)}));
+  } catch (e) {
+   ctx?.notify?.(e.message || String(e));
+   throw e;
+  } finally {
+   liveBusy = false;
+   updateLiveControls();
+  }
+ }
+
+ async function recordProgram(channel, currentEvent) {
+  if (!canManage() || !channel || channel.recording || liveBusy) return;
+  const now = Math.floor(Date.now() / 1000);
+  if (!currentEvent || currentEvent.stop <= now) {
+   const err = Error(t('No current EPG programme on this channel.'));
+   getLiveContext?.()?.notify?.(err.message);
+   throw err;
+  }
+  liveBusy = true;
+  updateLiveControls();
+  const ctx = getLiveContext?.();
+  const expected = active();
+  try {
+   source = expected;
+   await reload();
+   if (active() !== expected) throw Error(t('Account or TVH changed. Close and reopen recording management.'));
+   if (activeRecordingForChannel(channel.id)) {
+    ctx?.notify?.(t('This channel is already being recorded.'));
+    return;
+   }
+   if (!state.channels.some(c => c.id === channel.id)) throw Error(t('This channel is no longer available.'));
+   if (!state.profiles.length) throw Error(t('No recording profile is available in Tvheadend.'));
+   const title = currentEvent.title || channel.name;
+   await request({
+    scope: state.scope,
+    kind: 'entry',
+    action: 'save',
+    settings: {
+     enabled: true,
+     channel: channel.id,
+     config_name: state.profiles[0].uuid,
+     title: {eng: title},
+     start: Math.floor(currentEvent.start),
+     stop: Math.floor(currentEvent.stop),
+     start_extra: -1,
+     stop_extra: -1,
+     pri: 6,
+     comment: ''
+    }
+   });
+   await reload();
+   renderTabs();
+   if (activeTab !== 'finished') renderManagePanel();
+   onStateChange?.();
+   ctx?.notify?.(taoFormat('Recording programme: {title} (until {endTime}).', {title, endTime: clockTime(currentEvent.stop)}));
+  } catch (e) {
+   ctx?.notify?.(e.message || String(e));
+   throw e;
+  } finally {
+   liveBusy = false;
+   updateLiveControls();
+  }
+ }
+
+ async function stopChannelRecording(channel) {
+  if (!canManage() || !channel || channel.recording || liveBusy) return;
+  if (!confirm(t('Stop this recording now?'))) return;
+  liveBusy = true;
+  updateLiveControls();
+  const ctx = getLiveContext?.();
+  const expected = active();
+  try {
+   source = expected;
+   await reload();
+   if (active() !== expected) throw Error(t('Account or TVH changed. Close and reopen recording management.'));
+   const activeRec = activeRecordingForChannel(channel.id);
+   if (!activeRec) {
+    ctx?.notify?.(t('This recording is not running.'));
+    return;
+   }
+   await request({scope: state.scope, kind: 'entry', action: 'stop', uuid: activeRec.uuid, revision: activeRec.revision});
+   await reload();
+   renderTabs();
+   if (activeTab !== 'finished') renderManagePanel();
+   onStateChange?.();
+   ctx?.notify?.(t('Recording stopped.'));
+  } catch (e) {
+   ctx?.notify?.(e.message || String(e));
+   throw e;
+  } finally {
+   liveBusy = false;
+   updateLiveControls();
+  }
+ }
+
+ function onLiveChannelChange(channel) {
+  updateLiveControls();
+  if (!canManage() || !channel || channel.recording) return;
+  if (!settingsLoaded) loadSettings().catch(() => {});
+  sync(false).catch(() => {});
  }
 
  function selectTab(tabId) {
@@ -779,6 +1048,7 @@ window.TaoDvr = (() => {
    if ($('dvr-manage-status')) $('dvr-manage-status').textContent = '';
    renderTabs();
    if (activeTab !== 'finished') renderManagePanel();
+   updateLiveControls();
    onStateChange?.();
    return data;
   } catch (e) {
@@ -810,6 +1080,8 @@ window.TaoDvr = (() => {
   const manage = canManage();
   const guestNote = $('dvr-guest-note');
   if (guestNote) guestNote.hidden = manage || !user || !!user.username;
+  const settingsBtn = $('recordings-dvr-settings');
+  if (settingsBtn) settingsBtn.hidden = !manage;
   if (!manage) {
    state = null;
    if (dialog?.open) dialog.close();
@@ -817,6 +1089,7 @@ window.TaoDvr = (() => {
   } else {
    selectTab(activeTab);
   }
+  updateLiveControls();
  }
 
  function mount(options) {
@@ -824,6 +1097,7 @@ window.TaoDvr = (() => {
   getIdentity = options.identity;
   onReloadFinished = options.onReloadFinished;
   onStateChange = options.onStateChange;
+  getLiveContext = options.getLiveContext;
   if (!mounted) {
    mounted = true;
    dialog = el('dialog', undefined, 'dvr-manager');
@@ -837,6 +1111,16 @@ window.TaoDvr = (() => {
    if (searchInput) searchInput.oninput = () => { managePage = 0; renderManagePanel(); };
    const filterSelect = $('dvr-filter');
    if (filterSelect) filterSelect.onchange = () => { managePage = 0; renderManagePanel(); };
+   const openSidebarSettings = $('open-dvr-settings');
+   if (openSidebarSettings) openSidebarSettings.onclick = openSettings;
+   const openRecSettings = $('recordings-dvr-settings');
+   if (openRecSettings) openRecSettings.onclick = openSettings;
+   const closeSettings = $('close-dvr-settings');
+   if (closeSettings) closeSettings.onclick = () => $('dvr-settings-dialog')?.close();
+   const cancelSettings = $('cancel-dvr-settings');
+   if (cancelSettings) cancelSettings.onclick = () => $('dvr-settings-dialog')?.close();
+   const settingsForm = $('dvr-settings-form');
+   if (settingsForm) settingsForm.onsubmit = saveSettingsForm;
   }
   access();
  }
@@ -872,6 +1156,13 @@ window.TaoDvr = (() => {
   fromEpg,
   sync,
   selectTab,
+  loadSettings,
+  openSettings,
+  updateLiveControls,
+  onLiveChannelChange,
+  instantRecord,
+  recordProgram,
+  stopChannelRecording,
   closePage() { ++syncSeq; },
   entryFor(id) { return canManage() && state && source === active() ? state.entry?.find(r => r.uuid === id) || null : null; },
   performEntryAction

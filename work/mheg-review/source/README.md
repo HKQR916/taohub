@@ -1,3 +1,9 @@
+### v0.32.12 — Bounded DVB subtitle probing for recordings and live instant/program recording
+
+- Fixed a recording playback startup timeout (`Recording subtitle detection timed out.`) on large DVB recordings that do not contain subtitle packets in the opening seconds: `dvb_subtitle_canvases()` in `recordings.py` now reads a bounded 6 MB HTTP byte range (`Range: bytes=0-6291455`) via `SourceBridge` piped to `ffprobe -i pipe:0` and falls back cleanly to `(720, 576)` if probing times out, errors, or yields empty packets.
+- Added live playback recording controls in `#watch-view` (`● Instant record (Nm)` / `■ Stop recording` and `● Record program`) plus Now & Next EPG row triggers (`● Record program` / `Record once`) for signed-in administrators, preventing duplicate timer creation when a channel is already actively recording.
+- Added server-wide **Recording settings** (`GET` / `POST /api/recordings/settings`, persisted in `dvr-settings.json` with revision conflict checking and shared across runtime profiles via `tvh_profiles.py`) allowing signed-in administrators to configure **Default instant record time** (default `30` minutes, valid range `1`–`1440`).
+
 ### v0.32.11 — Tvheadend-style tabbed Recordings page and API hardening
 
 - **Tvheadend-style tabs under Recordings**: Signed-in administrators see six tabs inside the main **Recordings** page — **Finished Recordings** (default first view with playback, download, pagination, and inline file/entry delete), **Upcoming / Current Recordings**, **Autorec**, **Time Record**, **Failed Recordings**, and **Removed Recordings** — styled in TaoHub's Classic and Hello layouts. The modal dialog is used solely for Add/Edit forms and EPG **Record once** / **Create Autorec…** editors.

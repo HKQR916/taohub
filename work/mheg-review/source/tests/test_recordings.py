@@ -364,3 +364,35 @@ class RecordingDurationTests(unittest.TestCase):
                 for value in (-1,float('nan'),float('inf'),604800):
                     with self.assertRaisesRegex(ValueError,'recording position'):recordings.start(app,handler,{'recording':RECORDING,'offset':value})
                 self.assertEqual(bridge.call_count,calls)
+
+    def test_dvb_subtitle_canvas_uses_bounded_pipe_and_falls_back_on_timeout(self):
+        import subprocess
+        metadata={'streams':[{'index':0,'codec_type':'video','codec_name':'h264','width':1920,'height':1080,'r_frame_rate':'25/1'},
+                             {'index':2,'codec_type':'subtitle','codec_name':'dvb_subtitle','tags':{'language':'chi'}}],
+                  'format':{'duration':'600'}}
+        dds={'packets':[{'stream_index':2,'data':'0000: 0f 14 00 01 00 05 00 07 7f 04 37'}]}
+        calls=[];range_headers=[]
+        class Resp(io.BytesIO):
+            def __enter__(self):return self
+            def __exit__(self,*args):return False
+        def fake_urlopen(req,timeout=None):
+            range_headers.append(req.get_header('Range'));return Resp(b'ts-sample')
+        def fake_run(cmd,**kwargs):
+            calls.append((cmd,kwargs))
+            if len(calls)==1:return subprocess.CompletedProcess(cmd,0,json.dumps(metadata).encode())
+            return subprocess.CompletedProcess(cmd,0,json.dumps(dds).encode())
+        with patch.object(recordings,'urlopen',side_effect=fake_urlopen),patch.object(recordings.subprocess,'run',side_effect=fake_run):
+            info=recordings.inspect_source(app,SimpleNamespace(url='http://127.0.0.1/example'))
+        self.assertEqual(range_headers,['bytes=0-6291455'])
+        self.assertIn('pipe:0',calls[1][0]);self.assertNotIn('-read_intervals',calls[1][0])
+        self.assertEqual(calls[1][1].get('input'),b'ts-sample')
+        self.assertEqual(info['subtitles'][0]['canvas'],[1920,1080])
+
+        calls.clear()
+        def fake_timeout(cmd,**kwargs):
+            calls.append(cmd)
+            if len(calls)==1:return subprocess.CompletedProcess(cmd,0,json.dumps(metadata).encode())
+            raise subprocess.TimeoutExpired(cmd,5)
+        with patch.object(recordings,'urlopen',side_effect=fake_urlopen),patch.object(recordings.subprocess,'run',side_effect=fake_timeout):
+            info=recordings.inspect_source(app,SimpleNamespace(url='http://127.0.0.1/example'))
+        self.assertEqual(info['subtitles'][0]['canvas'],[720,576])

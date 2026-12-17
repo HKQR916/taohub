@@ -222,6 +222,13 @@ async function loadEpg(channel,quiet=false) {
       const detail=document.createElement('p');detail.textContent=e.description||e.summary||'';
       body.append(current,title,detail);
       if(active){const progress=document.createElement('div');progress.className='progress';const bar=document.createElement('i');bar.style.width=Math.max(0,Math.min(100,100*(Date.now()/1000-e.start)/(e.stop-e.start)))+'%';progress.append(bar);body.append(progress);}
+      if(window.TaoDvr?.canManage()){
+       const actions=document.createElement('div');actions.className='programme-actions';
+       const recBtn=document.createElement('button');recBtn.type='button';recBtn.className='subtle';
+       recBtn.textContent=active?taoText('● Record program'):taoText('Record once');
+       recBtn.onclick=()=>{if(active)window.TaoDvr.recordProgram(channel,e).catch(()=>{});else window.TaoDvr.fromEpg(channel,e,false).catch(err=>message(err.message));};
+       actions.append(recBtn);body.append(actions);
+      }
       row.append(timing,body);$('#programmes').append(row);
     }
   } catch(error){if(selected?.id===channel.id)text($('#programmes'),error.message);}
@@ -625,7 +632,7 @@ function clock(){text($('#clock'),new Date().toLocaleString(globalThis.TaoI18n?.
 clock();setInterval(clock,30000);
 async function init() {
  try {
-  identity=await HarbourAccess.init();window.TaoDvr?.access();
+  identity=await HarbourAccess.init();window.TaoDvr?.access();window.TaoDvr?.loadSettings?.().catch(()=>{});
   if(window.TaoServers&&!await window.TaoServers.bootstrap(identity))return;
   await loadServerStatus();await loadPlaybackDefaults();
   const config=await api('/api/settings');
@@ -691,7 +698,7 @@ async function loadServerStatus(){try{const s=await api('/api/status');
 let homePage='home',homeLimit=48;
 let recentIds=[];
 recordingUI=TaoRecordings.create({api,selected:()=>selected,watch:row=>playRecording(row)});
-TaoDvr.mount({api,identity:()=>identity,onReloadFinished:()=>recordingUI.open(false),onStateChange:()=>recordingUI.render()});
+TaoDvr.mount({api,identity:()=>identity,onReloadFinished:()=>recordingUI.open(false),onStateChange:()=>recordingUI.render(),getLiveContext:()=>({channel:selected&&!selected.recording?selected:null,event:selected&&!selected.recording?activeEvent(selected):null,notify:message})});
 const guide=TaoGuide.create({remote:()=>{mobileRemote.show();if(session&&!audioOnly&&!datacast.active)datacast.open(session);},api,channels:()=>allChannels,tags:()=>allTags,hidden:()=>hiddenChannels,favourites:()=>favourites,selected:()=>selected?.recording?null:selected,scope:()=>connectionEpoch+':'+(visibilityState?.scope||'')+':'+(catalogRevision||''),watch:channel=>play(channel),fullGuide:()=>navigatePage('guide')});
 function syncWatchTag(){
  const source=$('#channel-tag'),target=$('#watch-channel-tag');
@@ -724,10 +731,11 @@ function rememberChannel(){
 }
 function activeEvent(channel){return HarbourCatalog.current(nowEvents[channel.id]);}
 function watchHeading(){
- if(!selected)return;window.TaoRetro?.update({id:selected.id,number:selected.recording?'REC':selected.number,name:selected.recording?.channel_name||selected.name,title:selected.recording?.title||activeEvent(selected)?.title||'',recording:!!selected.recording,schedule:!selected.recording&&activeEvent(selected)?time(activeEvent(selected).start)+' – '+time(activeEvent(selected).stop):''});if(selected.recording){text($('#watch-title'),selected.recording.title);text($('#watch-channel'),selected.recording.channel_name+' · '+new Date(selected.recording.start*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong'}));document.title=selected.recording.title+' · TaoHub';return;}const e=activeEvent(selected);text($('#watch-title'),e?.title||selected.name);
+ if(!selected)return;window.TaoRetro?.update({id:selected.id,number:selected.recording?'REC':selected.number,name:selected.recording?.channel_name||selected.name,title:selected.recording?.title||activeEvent(selected)?.title||'',recording:!!selected.recording,schedule:!selected.recording&&activeEvent(selected)?time(activeEvent(selected).start)+' – '+time(activeEvent(selected).stop):''});if(selected.recording){text($('#watch-title'),selected.recording.title);text($('#watch-channel'),selected.recording.channel_name+' · '+new Date(selected.recording.start*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong'}));document.title=selected.recording.title+' · TaoHub';window.TaoDvr?.updateLiveControls?.();return;}const e=activeEvent(selected);text($('#watch-title'),e?.title||selected.name);
  text($('#watch-channel'),selected.name+(e?' · '+time(e.start)+' – '+time(e.stop):''));
  const fav=favourites.has(selected.id);text($('#watch-favourite'),fav?taoText('★ Favourited'):taoText('☆ Favourite'));$('#watch-favourite').setAttribute('aria-pressed',String(fav));
  document.title=(e?.title||selected.name)+' · TaoHub';
+ window.TaoDvr?.updateLiveControls?.();
 }
 function toggleFavourite(channel){
  favourites.has(channel.id)?favourites.delete(channel.id):favourites.add(channel.id);
@@ -767,6 +775,7 @@ function showWatch(channel){
  $('#recording-download').hidden=!channel.recording;if(channel.recording)$('#recording-download').href=window.TaoServers?.url('/api/recordings/download?recording='+channel.recording.id)||'/api/recordings/download?recording='+channel.recording.id;else $('#recording-download').removeAttribute('href');
  document.body.classList.toggle('watching-recording',!!channel.recording);$('.player-shell').dataset.recording=channel.recording?'true':'false';$('#recording-timeline').hidden=!channel.recording;$('#watch-recording-panel').hidden=!channel.recording;if(channel.recording){mobileRemote.dismiss(false);recordingUI.sidebar();}
  activatePage('watch');$('#app-notice').hidden=true;
+ window.TaoDvr?.onLiveChannelChange?.(channel);
  const hash='#/'+(channel.recording?'recording/':'watch/')+channel.id;if(location.hash!==hash)history.pushState(null,'',hash);
  lastRoute=hash;
  window.scrollTo({top:0});
