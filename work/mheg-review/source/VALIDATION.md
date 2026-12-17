@@ -1,3 +1,30 @@
+# DVR tabs and API hardening — 2026-12-17 (v0.32.11)
+
+- Full workspace Python suite (`python3 -m unittest discover -s tests`): 405 tests run,
+  OK with 8 existing optional dependency/media skips. New unit tests verify
+  `entry_category` (`upcoming`, `finished`, `failed`, `removed` including TVH
+  `completedError`/`completedWarning`/`File missing`), malformed/null numeric field
+  handling in `catalogue()`, and clean 403 error translation while retaining private-field
+  redaction and signed-in admin checks.
+- All 26 Node `.cjs` suites, `node --check web/*.js`, and `bash -n install.sh` pass.
+  Updated `tests/test_dvr_ui.cjs` verifies Finished Recordings as the default view,
+  all 6 Tvheadend-style tabs for signed-in admins, EPG `fromEpg()` editor seeding,
+  cross-source write protection, LAN guest sign-in notice, and signed-in viewer
+  isolation; `tests/test_service_worker.cjs` verifies the updated cache key
+  `taohub-public-dvr-20261217b`.
+- All three active `8787` hosts (home, C, NAS) were prepared offline from their existing
+  media images, passed 117 candidate Python tests (5 intentional production-image
+  skips) plus `tests/test_dvr_ui.cjs` and `tests/test_service_worker.cjs`, backed up
+  with stopped `/data` archives and saved JSON hashes, and passed post-activation checks:
+  HTTP 200 on `/`, JSON 401 on anonymous `/api/recordings` and `/api/recordings/manage`,
+  identical runtime/mount/device/environment/media-executable hashes, all 14 payload
+  SHA256 hashes inside `/app/`, unchanged unrelated containers (including the secondary
+  instance), external HTTP/Tailscale HTTPS checks, and read-only live TVH classification
+  checks (`upcoming`, `finished`, `failed`, `removed`, `autorec`, `timerec`) on each
+  host's configured TVH server.
+- Browser layout rendering on physical phones and native Android TV DVR controls remain
+  unverified.
+
 # DVR management — 2026-12-17 (v0.32.10)
 
 - Full workspace Python suite:404 tests, OK with8 existing optional dependency/

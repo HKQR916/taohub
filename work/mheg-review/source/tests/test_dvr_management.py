@@ -104,3 +104,22 @@ class ManagementTests(unittest.TestCase):
             self.app.upstream=Mock(return_value=io.BytesIO(response))
             with self.assertRaises(ValueError) as caught:recordings.management(self.app,self.handler)
             self.assertNotIn('private',str(caught.exception))
+
+    def test_entry_category_classifies_upcoming_finished_failed_and_removed(self):
+        cases=[
+            ({'uuid':'1'*32,'channel':self.cid,'sched_status':'scheduled'},'upcoming',False,False),
+            ({'uuid':'2'*32,'channel':self.cid,'sched_status':'recording'},'upcoming',False,False),
+            ({'uuid':'3'*32,'channel':self.cid,'sched_status':'nostate'},'upcoming',False,False),
+            ({'uuid':'4'*32,'channel':self.cid,'sched_status':'completed','status':'Completed OK','errorcode':0},'finished',False,False),
+            ({'uuid':'5'*32,'channel':self.cid,'sched_status':'completedError','status':'Time missed','errorcode':0},'failed',True,False),
+            ({'uuid':'6'*32,'channel':self.cid,'sched_status':'completedError','status':'Too many data errors','errorcode':0},'failed',True,False),
+            ({'uuid':'7'*32,'channel':self.cid,'sched_status':'completedWarning','status':'Completed OK with errors','errorcode':0},'failed',True,False),
+            ({'uuid':'8'*32,'channel':self.cid,'sched_status':'completedError','status':'File missing','fileremoved':False,'errorcode':0},'removed',False,True),
+            ({'uuid':'9'*32,'channel':self.cid,'sched_status':'completed','fileremoved':True,'errorcode':0},'removed',False,True),
+        ]
+        self.rows['entry']=[row for row,_,_,_ in cases]
+        result=recordings.management(self.app,self.handler)['entry']
+        by_id={r['uuid']:r for r in result}
+        for row,cat,failed,removed in cases:
+            got=by_id[row['uuid']]
+            self.assertEqual((got['category'],got['failed'],got['removed']),(cat,failed,removed))

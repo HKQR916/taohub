@@ -28,8 +28,14 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(result[0]['duration'],60)
         self.assertFalse({'filename','url','owner'}&set(result[0]))
         self.assertEqual(pages,[0,1])
-        for change in [dict(fileremoved=True),dict(sched_status='recording'),dict(filesize=0),dict(uuid='../escape')]:
+        for change in [dict(fileremoved=True),dict(status='File missing'),dict(sched_status='recording'),dict(filesize=0),dict(filesize=None),dict(uuid='../escape')]:
             self.assertEqual(recordings.catalogue(lambda *a,**k:{'entries':[{**RAW,**change}],'total':1},{}),[])
+        malformed=recordings.catalogue(lambda *a,**k:{'entries':[{**RAW,'start_real':None,'stop_real':'bad','duration':None,'filesize':'200000'}],'total':'1'},{})
+        self.assertEqual(len(malformed),1);self.assertEqual(malformed[0]['duration'],1)
+        def forbidden(*a,**k):
+            raise HTTPError('https://tvh.example/api/dvr/entry/grid_finished',403,'Forbidden',{},None)
+        with self.assertRaisesRegex(ValueError,'Tvheadend denied DVR access'):
+            recordings.catalogue(forbidden,{})
 
     def test_bridge_range_requests_and_unpredictable_path(self):
         payload=b'0123456789';calls=[]

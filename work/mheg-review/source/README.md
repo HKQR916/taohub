@@ -1,3 +1,9 @@
+### v0.32.11 — Tvheadend-style tabbed Recordings page and API hardening
+
+- **Tvheadend-style tabs under Recordings**: Signed-in administrators see six tabs inside the main **Recordings** page — **Finished Recordings** (default first view with playback, download, pagination, and inline file/entry delete), **Upcoming / Current Recordings**, **Autorec**, **Time Record**, **Failed Recordings**, and **Removed Recordings** — styled in TaoHub's Classic and Hello layouts. The modal dialog is used solely for Add/Edit forms and EPG **Record once** / **Create Autorec…** editors.
+- **Guest and viewer clarity**: Viewers retain read-only Finished Recordings playback and download. Unauthenticated LAN guests also see a subtle sign-in notice explaining that administrator sign-in unlocks schedule, rule, and deletion management; backend enforcement remains restricted to signed-in administrators.
+- **API & TVH classification hardening**: Frontend fetch helpers read text before JSON parsing and handle HTTP 401/HTML/non-JSON responses without raw `JSON.parse` crashes. `recordings.py` safely coerces malformed/null numeric fields, maps TVH `completedError`/`completedWarning` and `File missing`/`fileremoved` entries into `failed` vs `removed` categories, and translates upstream 401/403 DVR responses cleanly.
+
 ### v0.32.10 — Tvheadend recording management
 
 Signed-in administrators can open **Recordings → Manage recordings** on the selected

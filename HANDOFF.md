@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.10. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.11. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,29 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.11 — 2026-12-17
+
+Refactored the **Recordings** page into Tvheadend-style tabs inside `#recordings-view`
+following TaoHub's Classic and Hello themes: **Finished Recordings** (default first view),
+**Upcoming / Current Recordings**, **Autorec**, **Time Record**, **Failed Recordings**, and
+**Removed Recordings**, using `<dialog id="dvr-manager">` only for Add/Edit forms and EPG
+editors. Added a read-only sign-in hint for unauthenticated LAN guests while keeping
+backend DVR management restricted to signed-in administrators. Hardened frontend
+`api()`/`request()` helpers to avoid raw `<!DOCTYPE ...>` JSON parse errors on HTML/401
+responses, bounded `tvh_json()` reads, guarded malformed numeric fields in `catalogue()`,
+and separated TVH `completedError`/`completedWarning` vs `File missing`/`fileremoved`
+classification (`failed` vs `removed`).
+
+Verification: 405 workspace Python tests OK / 8 existing optional skips, all 26 Node
+`.cjs` suites, `web/*.js` syntax checks, and `install.sh` shell check pass. All three
+active `8787` instances (home, C, NAS) passed 117 candidate Python tests (5 production-image
+skips) plus Node UI/SW candidate tests, consistent `/data` backups, post-activation
+runtime/settings/media/14-payload-hash checks, external HTTP/Tailscale HTTPS JSON-401
+checks, and read-only live TVH category checks (home/NAS: 805 finished, 51 upcoming,
+76 failed, 37 removed, 25 autorec, 3 timerec; C: 91 finished, 120 upcoming, 3 failed,
+17 removed, 72 autorec, 1 timerec). Other containers including the secondary `8788`
+instance remain unchanged. Physical phone/TV rendering remains unverified.
 
 ## v0.32.10 — 2026-12-17
 

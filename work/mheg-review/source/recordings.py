@@ -21,28 +21,61 @@ def text(value):
     return str(value or '')[:8000]
 
 
+def _safe_int(value, default=0):
+    if isinstance(value, bool) or value is None:
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def entry_category(raw):
+    sched = raw.get('sched_status')
+    status = str(raw.get('status') or '')
+    if sched in ('scheduled', 'recording', 'nostate', None, ''):
+        return 'upcoming'
+    if bool(raw.get('fileremoved')) or status == 'File missing':
+        return 'removed'
+    if (sched in ('failed', 'missed', 'invalid', 'completedError', 'completedWarning')
+            or bool(raw.get('errorcode'))
+            or status in ('Time missed', 'Too many data errors', 'File not created', 'Aborted by user', 'Not enough disk space')):
+        return 'failed'
+    return 'finished'
+
+
 def catalogue(tvh_json, connection):
     rows, seen = [], set()
     start = 0
     while start < 10000:
-        data = tvh_json('/api/dvr/entry/grid_finished', {'start': start, 'limit': min(500,10000-start)}, connection=connection)
-        entries = data.get('entries', [])
+        try:
+            data = tvh_json('/api/dvr/entry/grid_finished', {'start': start, 'limit': min(500,10000-start)}, connection=connection)
+        except HTTPError as error:
+            if error.code in (401, 403):
+                raise ValueError('Tvheadend denied DVR access. Use an account with recording management permissions in Connection settings.') from None
+            raise
+        entries = data.get('entries', []) if isinstance(data, dict) else None
+        if not isinstance(entries, list):
+            raise ValueError('Invalid Tvheadend recordings response.')
         for raw in entries:
+            if not isinstance(raw, dict):
+                continue
             identity = raw.get('uuid')
             if not isinstance(identity, str) or not UUID.fullmatch(identity) or identity in seen:
                 continue
             seen.add(identity)
-            if raw.get('fileremoved') or raw.get('sched_status') != 'completed' or not raw.get('filesize'):
+            filesize = _safe_int(raw.get('filesize'), 0)
+            if raw.get('fileremoved') or raw.get('status') == 'File missing' or raw.get('sched_status') != 'completed' or filesize <= 0:
                 continue
-            start_real = int(raw.get('start_real') or raw.get('start') or 0)
-            stop_real = int(raw.get('stop_real') or raw.get('stop') or 0)
-            duration = min(604800, max(1, stop_real-start_real or int(raw.get('duration') or 1)))
+            start_real = _safe_int(raw.get('start_real') or raw.get('start'), 0)
+            stop_real = _safe_int(raw.get('stop_real') or raw.get('stop'), 0)
+            duration = min(604800, max(1, (stop_real - start_real) if stop_real > start_real else _safe_int(raw.get('duration'), 1)))
             rows.append({'id': identity, 'channel': raw.get('channel') if isinstance(raw.get('channel'), str) and UUID.fullmatch(raw['channel']) else None,
                          'channel_name': text(raw.get('channelname')), 'title': text(raw.get('disp_title') or raw.get('title')) or 'Recording',
                          'description': text(raw.get('disp_description') or raw.get('disp_summary')),
-                         'start': start_real, 'duration': duration, 'size': max(0, int(raw['filesize']))})
+                         'start': start_real, 'duration': duration, 'size': max(0, filesize)})
         start += len(entries)
-        if not entries or start >= int(data.get('total', start)):
+        if not entries or start >= _safe_int(data.get('total', start), start):
             break
     return sorted(rows, key=lambda r: r['start'], reverse=True)
 
@@ -438,7 +471,16 @@ def management(app, handler, body=None):
                 if value in ('Any',''):row[field]=-1
                 elif isinstance(value,str) and re.fullmatch(r'\d{1,2}:\d{2}',value):
                     hour,minute=map(int,value.split(':'));row[field]=hour*60+minute
-        if group=='entry':row['failed']=raw.get('sched_status') in ('failed','missed','invalid') or (raw.get('sched_status') not in ('scheduled','recording') and bool(raw.get('errorcode')))
+        if group=='entry':
+            category=entry_category(raw)
+            row['category']=category
+            row['failed']=category=='failed'
+            row['removed']=category=='removed'
+            row['filesize']=max(0,_safe_int(raw.get('filesize'),0))
+            start_real=_safe_int(raw.get('start_real') or raw.get('start'),0)
+            stop_real=_safe_int(raw.get('stop_real') or raw.get('stop'),0)
+            row['duration']=min(604800,max(0,(stop_real-start_real) if stop_real>start_real else _safe_int(raw.get('duration'),0)))
+            row['disp_description']=text(raw.get('disp_description') or raw.get('disp_summary'))
         row['revision']=dvr_revision(group,raw)
         return row
     with DVR_LOCK:

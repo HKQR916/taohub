@@ -1,94 +1,879 @@
 'use strict';
 var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
-window.TaoRecordings={create({api,watch,selected}){
- const $=id=>document.getElementById(id);let rows=[],epoch=0;
- const clock=s=>{s=Math.max(0,Math.floor(s||0));return (s>=3600?Math.floor(s/3600)+':':'')+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
- function list(target,query,compact=false){
-  const filtered=rows.filter(r=>(r.title+' '+r.channel_name+' '+r.description).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  const host=$(target);host.replaceChildren();
-  for(const row of filtered){
-   const item=document.createElement('button');item.type='button';item.className='recording-row'+(selected()?.recording?.id===row.id?' selected':'');item.setAttribute('aria-label',taoText('Watch recording ')+row.title);item.setAttribute('aria-pressed',String(selected()?.recording?.id===row.id));
-   const badge=document.createElement('span');badge.className='recording-badge';badge.textContent='▶';
-   const copy=document.createElement('span');copy.className='recording-row-copy';
-   const title=document.createElement('strong');title.textContent=row.title;
-   const meta=document.createElement('span');meta.className='muted';meta.textContent=row.channel_name+' · '+new Date(row.start*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong'})+' · '+clock(row.duration);
-   copy.append(title,meta);
-   if(!compact){const description=document.createElement('span');description.className='recording-description';description.textContent=row.description;copy.append(description);}
-   item.append(badge,copy);item.onclick=()=>watch(row);
-   const entry=document.createElement('div');entry.className='recording-entry';const download=document.createElement('a');download.className='recording-download';download.href=window.TaoServers?.url('/api/recordings/download?recording='+row.id)||'/api/recordings/download?recording='+row.id;download.download='';download.textContent=compact?'↓':taoText('↓ Download');download.setAttribute('aria-label',taoText('Download original recording ')+row.title);download.title=taoText('Download original recording');entry.append(item,download);host.append(entry);
-  }
-  if(!filtered.length){const p=document.createElement('p');p.className='empty-state';p.textContent=rows.length?taoText('No matching recordings.'):taoText('No completed recordings are available for your account.');host.append(p);}
-  return filtered.length;
- }
- function render(){
-  const n=list('recordings-list',$('recordings-search').value);$('recordings-count').textContent=n+(n===1?taoText(' recording'):taoText(' recordings'));
-  $('watch-recording-count').textContent=String(list('watch-recordings-list',$('watch-recordings-search').value,true));
- }
- async function open(){const token=++epoch;$('recordings-status').textContent=taoText('Loading recordings from Tvheadend…');try{const data=await api('/api/recordings',undefined,30000);if(token!==epoch)return;rows=data.recordings;render();$('recordings-status').textContent=taoText(window.TaoDvr?.canManage()?'Completed recordings · Manage schedules and rules':'Completed recordings · Read-only');}catch(error){if(token===epoch)$('recordings-status').textContent=error.message;}}
- async function find(id){await open();return rows.find(r=>r.id===id);}
- function sidebar(){render();if(!rows.length)open();}
- $('recordings-search').oninput=$('watch-recordings-search').oninput=render;$('recordings-refresh').onclick=open;
- return {open,close(){++epoch;},sidebar,render,find,clock};
-}};
+var taoFormat = (value, vars) => taoText(value).replace(/\{(\w+)\}/g, (match, key) => String(vars[key] ?? match));
 
-/* Administration stays bound to the selected source and signed-in account. */
-window.TaoDvr=(()=>{
- const t=value=>window.TaoI18n?.t(value)??value;
- const kinds={entry:'Recordings',autorec:'Autorec',timerec:'Time Record'};
- const fields={enabled:'Enabled',title:'Title',channel:'Channel',config_name:'Recording Profile',comment:'Comment',name:'Rule name',start:'Start time',stop:'End time',start_window:'Latest start time',start_extra:'Start padding (minutes)',stop_extra:'End padding (minutes)',minduration:'Minimum duration (seconds)',maxduration:'Maximum duration (seconds)',fulltext:'Search title and description',pri:'Priority',record:'Duplicate handling',maxcount:'Maximum recordings to keep',maxsched:'Maximum scheduled recordings'};
- let api,getIdentity,button,dialog,status,state,kind='entry',source,serial=0;
- const active=()=>window.TaoServers?.key('dvr-management')||'default';
- const canManage=()=>{const user=getIdentity?.();return user?.role==='admin'&&!!user.username;};
- function el(tag,text,cls,raw=false){const n=document.createElement(tag);if(text!==undefined)n.textContent=raw?text:t(text);if(cls)n.className=cls;return n;}
- function notice(error){status.textContent=error.message||String(error);status.focus();}
- function control(text,fn,cls='subtle'){const b=el('button',text,cls);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){notice(e);}finally{b.disabled=false;}};return b;}
- function assertSource(){if(!canManage()||active()!==source)throw Error(t('Account or TVH changed. Close and reopen recording management.'));}
- async function request(body){assertSource();const result=await api('/api/recordings/manage',body,30000);assertSource();return result;}
- function header(title){dialog.replaceChildren();const h=el('div',undefined,'section-heading');h.append(el('h2',title),control('Close',()=>dialog.close()));status=el('p','','form-message');status.setAttribute('role','status');status.tabIndex=-1;dialog.append(h,status);}
- async function reload(){const data=await request();state=data;return data;}
- async function open(){source=active();const token=++serial;header('Recording management');if(!dialog.open)dialog.showModal();status.textContent=t('Loading…');try{await reload();if(token===serial)list();}catch(e){if(token===serial)notice(e);}}
- function timeLabel(row){if(kind!=='entry')return '';return new Date(row.start*1000).toLocaleString()+' – '+new Date(row.stop*1000).toLocaleString();}
- function list(){assertSource();header('Recording management');const tabs=el('div',undefined,'dvr-tabs');
-  for(const [key,label]of Object.entries(kinds)){const b=control(label,()=>{kind=key;list();});b.setAttribute('aria-pressed',String(kind===key));tabs.append(b);}
-  tabs.append(control('Refresh',async()=>{await reload();list();}),control('Add',()=>edit(null), 'primary'));dialog.append(tabs);
-  const filters=el('div',undefined,'dvr-filters'),search=el('input'),filter=el('select');search.type='search';search.placeholder=t('Search recordings or rules');search.setAttribute('aria-label',t('Search recordings or rules'));
-  for(const [value,label]of [['all','All'],['scheduled','Scheduled'],['recording','Recording'],['completed','Completed'],['failed','Failed'],['enabled','Enabled'],['disabled','Disabled']]){const o=el('option',label);o.value=value;filter.append(o);}filter.setAttribute('aria-label',t('Status'));filters.append(search,filter);dialog.append(filters);
-  const host=el('div',undefined,'dvr-list'),footer=el('div',undefined,'dvr-tabs');dialog.append(host,footer);let page=0;
-  function draw(){host.replaceChildren();footer.replaceChildren();const query=search.value.toLocaleLowerCase();const rows=state[kind].filter(row=>[row.disp_title,row.name,typeof row.title==='string'?row.title:Object.values(row.title||{}).join(' '),row.channelname].join(' ').toLocaleLowerCase().includes(query)).filter(row=>filter.value==='all'||(filter.value==='failed'?row.failed:filter.value==='completed'?row.sched_status==='completed'&&!row.failed:filter.value===row.sched_status||filter.value===(row.enabled?'enabled':'disabled')));const pages=Math.max(1,Math.ceil(rows.length/30));page=Math.min(page,pages-1);
-   for(const row of rows.slice(page*30,(page+1)*30)){const card=el('article',undefined,'dvr-row'),copy=el('div');copy.append(el('strong',row.disp_title||row.name||(typeof row.title==='string'?row.title:Object.values(row.title||{})[0])||'Untitled',undefined,true),el('p',[row.channelname||state.channels.find(c=>c.id===row.channel)?.name||t('All channels'),row.status||t(row.enabled?'Enabled':'Disabled'),timeLabel(row)].filter(Boolean).join(' · '),'muted',true));const actions=el('div',undefined,'dvr-actions');
-    if(kind!=='entry'||['scheduled','nostate'].includes(row.sched_status))actions.append(control('Edit',()=>edit(row)),control(row.enabled?'Disable':'Enable',async()=>{await request({scope:state.scope,kind,action:'save',uuid:row.uuid,revision:row.revision,settings:{enabled:!row.enabled}});await reload();list();}));
-    if(kind==='entry'&&row.sched_status==='recording')actions.append(control('Stop recording',()=>confirmAction(row,'stop','Stop this recording now?')));
-    if(kind!=='entry'||row.sched_status!=='recording')actions.append(control(kind==='entry'?(['scheduled','nostate'].includes(row.sched_status)?'Cancel recording':'Delete entry and file'):'Delete rule',()=>confirmAction(row,'delete',kind==='entry'?(['scheduled','nostate'].includes(row.sched_status)?'Cancel this scheduled recording?':'Delete this recording entry and its file permanently? This cannot be undone.'):'Delete this rule and cancel its pending recordings? Existing recorded files will be kept.')));
-    if(kind==='entry'&&!['scheduled','recording'].includes(row.sched_status))actions.append(control('Delete recorded file',()=>confirmAction(row,'remove','Permanently delete this recorded file? This cannot be undone.')));
-    card.append(copy,actions);host.append(card);
+window.TaoRecordings = {
+ create({api, watch, selected}) {
+  const $ = id => document.getElementById(id);
+  const PAGE_SIZE = 50;
+  let rows = [], epoch = 0, page = 0;
+
+  const clock = s => {
+   s = Math.max(0, Math.floor(s || 0));
+   return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  };
+
+  const formatSize = bytes => {
+   if (!bytes || bytes <= 0) return '';
+   if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+   if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+   return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+  };
+
+  function makePager(host, currentPage, totalPages, totalItems, onPage) {
+   if (!host) return;
+   host.replaceChildren();
+   host.hidden = totalPages <= 1;
+   if (totalPages <= 1) return;
+   const prev = document.createElement('button');
+   prev.type = 'button';
+   prev.className = 'subtle';
+   prev.textContent = taoText('Previous');
+   prev.disabled = currentPage <= 0;
+   prev.onclick = () => onPage(Math.max(0, currentPage - 1));
+   const label = document.createElement('span');
+   label.className = 'muted';
+   label.textContent = (currentPage + 1) + ' / ' + totalPages + ' · ' + totalItems;
+   const next = document.createElement('button');
+   next.type = 'button';
+   next.className = 'subtle';
+   next.textContent = taoText('Next');
+   next.disabled = currentPage >= totalPages - 1;
+   next.onclick = () => onPage(Math.min(totalPages - 1, currentPage + 1));
+   host.append(prev, label, next);
+  }
+
+  function list(target, query, compact = false, paged = false) {
+   const needle = (query || '').trim().toLocaleLowerCase();
+   const filtered = rows.filter(r => (r.title + ' ' + r.channel_name + ' ' + r.description).toLocaleLowerCase().includes(needle));
+   const host = $(target);
+   if (!host) return filtered.length;
+   host.replaceChildren();
+   let visible = filtered;
+   if (paged) {
+    const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    page = Math.min(page, pages - 1);
+    visible = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+    makePager($('recordings-pager'), page, pages, filtered.length, nextPage => {
+     page = nextPage;
+     render();
+    });
    }
-   if(!rows.length)host.append(el('p','No matching recordings or rules.','muted'));
-   footer.append(control('Previous',()=>{page=Math.max(0,page-1);draw();}),el('span',(page+1)+' / '+pages+' · '+rows.length),control('Next',()=>{page=Math.min(pages-1,page+1);draw();}));
+   for (const row of visible) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'recording-row' + (selected()?.recording?.id === row.id ? ' selected' : '');
+    item.setAttribute('aria-label', taoText('Watch recording ') + row.title);
+    item.setAttribute('aria-pressed', String(selected()?.recording?.id === row.id));
+    const badge = document.createElement('span');
+    badge.className = 'recording-badge';
+    badge.textContent = '▶';
+    const copy = document.createElement('span');
+    copy.className = 'recording-row-copy';
+    const title = document.createElement('strong');
+    title.textContent = row.title;
+    const meta = document.createElement('span');
+    meta.className = 'muted';
+    const sizeLabel = !compact ? formatSize(row.size) : '';
+    meta.textContent = [
+     row.channel_name,
+     new Date(row.start * 1000).toLocaleString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: 'Asia/Hong_Kong'}),
+     clock(row.duration),
+     sizeLabel
+    ].filter(Boolean).join(' · ');
+    copy.append(title, meta);
+    if (!compact && row.description) {
+     const description = document.createElement('span');
+     description.className = 'recording-description';
+     description.textContent = row.description;
+     copy.append(description);
+    }
+    item.append(badge, copy);
+    item.onclick = () => watch(row);
+    const entry = document.createElement('div');
+    entry.className = 'recording-entry';
+    const download = document.createElement('a');
+    download.className = 'recording-download';
+    download.href = window.TaoServers?.url?.('/api/recordings/download?recording=' + row.id) || '/api/recordings/download?recording=' + row.id;
+    download.download = '';
+    download.textContent = compact ? '↓' : taoText('↓ Download');
+    download.setAttribute('aria-label', taoText('Download original recording ') + row.title);
+    download.title = taoText('Download original recording');
+    entry.append(item);
+    if (!compact && window.TaoDvr?.canManage()) {
+     const dvrRow = window.TaoDvr.entryFor?.(row.id);
+     if (dvrRow) {
+      const actions = document.createElement('div');
+      actions.className = 'recording-entry-actions';
+      actions.append(download);
+      const rmFile = document.createElement('button');
+      rmFile.type = 'button';
+      rmFile.className = 'subtle recording-action-btn';
+      rmFile.textContent = taoText('Delete recorded file');
+      rmFile.onclick = () => window.TaoDvr.performEntryAction(dvrRow, 'remove', 'Permanently delete this recorded file? This cannot be undone.', rmFile);
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'subtle recording-action-btn recording-action-danger';
+      del.textContent = taoText('Delete entry and file');
+      del.onclick = () => window.TaoDvr.performEntryAction(dvrRow, 'delete', 'Delete this recording entry and its file permanently? This cannot be undone.', del);
+      actions.append(rmFile, del);
+      entry.append(actions);
+     } else {
+      entry.append(download);
+     }
+    } else {
+     entry.append(download);
+    }
+    host.append(entry);
+   }
+   if (!filtered.length) {
+    const p = document.createElement('p');
+    p.className = 'empty-state';
+    p.textContent = rows.length ? taoText('No matching recordings.') : taoText('No completed recordings are available for your account.');
+    host.append(p);
+   }
+   return filtered.length;
   }
-  async function confirmAction(row,action,message){if(!confirm(t(message)))return;await request({scope:state.scope,kind,action,uuid:row.uuid,revision:row.revision});await reload();list();}
-  search.oninput=filter.onchange=()=>{page=0;draw();};draw();
- }
- function localDate(epoch){const d=new Date(epoch*1000);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,19);}
- function clock(minutes){return minutes<0?'':String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');}
- function edit(row,seed={}){assertSource();const now=Math.floor(Date.now()/1000);const values={enabled:true,title:kind==='entry'?{eng:''}:'',channel:state.channels[0]?.id||'',config_name:state.profiles[0]?.uuid||'',name:'',comment:'',start:kind==='entry'?now+300:kind==='autorec'?-1:1200,stop:kind==='entry'?now+3900:1260,start_window:-1,weekdays:[1,2,3,4,5,6,7],minduration:0,maxduration:0,fulltext:false,record:15,start_extra:-1,stop_extra:-1,pri:6,maxcount:0,maxsched:0,...row,...seed};
-  header(kind==='autorec'?'Autorec settings':kind==='timerec'?'Time Record settings':'Recording settings');const form=el('form',undefined,'dvr-form');form.append(el('p',kind==='entry'?'Start and end use your device’s local time.':'Rule times use the Tvheadend server’s timezone. An end time earlier than the start runs overnight.','field-hint'));
-  if(kind==='autorec')form.append(el('p','The title is a regular expression. EPG titles start as an exact match; you can edit the rule before saving. Leave time limits empty for any time.','field-hint'));
-  const inputs={},keys=['enabled',...(kind!=='entry'?['name']:[]),'title','channel','config_name','start',...(kind==='autorec'?['start_window','minduration','maxduration','fulltext','record','maxcount','maxsched']:['stop']),...(kind==='timerec'?[]:['start_extra','stop_extra']),'pri','comment'];
-  for(const key of keys){const label=el('label',fields[key]),input=['channel','config_name','pri','record'].includes(key)?el('select'):el('input');input.id='dvr-'+key;
-   if(input.tagName==='SELECT'){let options=key==='channel'?state.channels.map(c=>[c.id,String(c.number||'')+' · '+c.name]):key==='config_name'?state.profiles.map(p=>[p.uuid,p.name]):key==='record'?[[15,'Use profile default'],[0,'Record all'],[1,'Different episode number'],[2,'Different subtitle'],[3,'Different description'],[12,'Once per month'],[4,'Once per week'],[5,'Once per day']]:[[6,'Use profile default'],[0,'Important'],[1,'High'],[2,'Normal'],[3,'Low'],[4,'Unimportant']];if(key==='channel'&&kind==='autorec'&&state.all_channels)options=[['','All channels'],...options];for(const [value,text]of options){const o=el('option',text,undefined,key!=='pri'&&key!=='record'&&value!=='');o.value=value;input.append(o);}if(!options.some(([value])=>String(value)===String(values[key]))){const o=el('option','Current setting');o.value=values[key];input.append(o);}input.value=String(values[key]);}
-   else if(['enabled','fulltext'].includes(key)){input.type='checkbox';input.checked=!!values[key];}
-   else if(['start','stop','start_window'].includes(key)){input.type=kind==='entry'?'datetime-local':'time';input.value=kind==='entry'?localDate(values[key]):clock(values[key]);input.required=kind!=='autorec';if(kind==='entry')input.step=1;}
-   else{input.type=['minduration','maxduration','maxcount','maxsched','start_extra','stop_extra'].includes(key)?'number':'text';input.value=key==='title'&&kind==='entry'?(values.disp_title||Object.values(values.title||{})[0]||''):values[key];if(input.type==='number'){input.min=['start_extra','stop_extra'].includes(key)?-1:0;input.max=['start_extra','stop_extra'].includes(key)?1440:604800;}else input.maxLength=key==='title'?512:1024;}
-   if(key==='title')input.required=!row;input.name=key;label.htmlFor=input.id;label.append(input);inputs[key]=input;form.append(label);
+
+  function render() {
+   const searchEl = $('recordings-search');
+   const watchSearchEl = $('watch-recordings-search');
+   const n = list('recordings-list', searchEl ? searchEl.value : '', false, true);
+   const countEl = $('recordings-count');
+   if (countEl) countEl.textContent = n + (n === 1 ? taoText(' recording') : taoText(' recordings'));
+   const watchCountEl = $('watch-recording-count');
+   if (watchCountEl) watchCountEl.textContent = String(list('watch-recordings-list', watchSearchEl ? watchSearchEl.value : '', true, false));
   }
-  const days=[];if(kind!=='entry'){const group=el('fieldset',undefined,'dvr-weekdays');group.append(el('legend','Days of the week'));for(const [i,name]of ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].entries()){const label=el('label',name),input=el('input');input.type='checkbox';input.value=i+1;input.checked=values.weekdays.includes(i+1);label.append(input);group.append(label);days.push(input);}form.append(group);}
-  if(kind!=='timerec')form.append(el('p','Padding -1 uses the profile default. Zero duration/count limits use Tvheadend defaults.','field-hint'));
-  const save=el('button','Save','primary');save.type='submit';const actions=el('div',undefined,'form-actions');actions.append(control('Cancel',list),save);form.append(actions);
-  form.onsubmit=async event=>{event.preventDefault();save.disabled=true;status.textContent='';try{const settings={};for(const [key,input]of Object.entries(inputs)){let value=input.type==='checkbox'?input.checked:input.type==='number'||['pri','record'].includes(key)?Number(input.value):input.value;if(input.type==='datetime-local')value=Math.floor(new Date(value).getTime()/1000);if(input.type==='time'){const [h,m]=input.value.split(':').map(Number);value=input.value?h*60+m:-1;}if(key==='title'&&kind==='entry')value=Object.fromEntries([...new Set([...Object.keys(row?.title||{}),'eng'])].map(language=>[language,value]));settings[key]=value;}if(kind!=='entry')settings.weekdays=days.filter(i=>i.checked).map(i=>Number(i.value));await request({scope:state.scope,kind,action:'save',uuid:row?.uuid,revision:row?.revision,settings});await reload();list();document.getElementById('recordings-refresh').click();}catch(e){notice(e);}finally{save.disabled=false;}};
-  dialog.append(form);inputs.title.focus();
+
+  async function open(syncDvr = true) {
+   const token = ++epoch;
+   const statusEl = $('recordings-status');
+   if (statusEl) statusEl.textContent = taoText('Loading recordings from Tvheadend…');
+   const dvrSync = syncDvr && window.TaoDvr?.canManage() ? window.TaoDvr.sync(true).catch(() => {}) : Promise.resolve();
+   try {
+    const data = await api('/api/recordings', undefined, 30000);
+    if (token !== epoch) return;
+    rows = Array.isArray(data.recordings) ? data.recordings : [];
+    render();
+    if (statusEl) {
+     statusEl.textContent = taoText(window.TaoDvr?.canManage()
+      ? 'Completed recordings · Manage schedules and rules'
+      : 'Completed recordings · Read-only');
+    }
+   } catch (error) {
+    if (token === epoch && statusEl) statusEl.textContent = error.message;
+   }
+   await dvrSync;
+  }
+
+  async function find(id) {
+   await open(false);
+   return rows.find(r => r.id === id);
+  }
+
+  function sidebar() {
+   render();
+   if (!rows.length) open(false);
+  }
+
+  const searchInput = $('recordings-search');
+  if (searchInput) searchInput.oninput = () => { page = 0; render(); };
+  const watchSearchInput = $('watch-recordings-search');
+  if (watchSearchInput) watchSearchInput.oninput = render;
+  const refreshBtn = $('recordings-refresh');
+  if (refreshBtn) refreshBtn.onclick = () => open(true);
+
+  return {
+   open,
+   close() { ++epoch; window.TaoDvr?.closePage?.(); },
+   sidebar,
+   render,
+   find,
+   clock
+  };
  }
- function access(){if(button)button.hidden=!canManage();if(!canManage()&&dialog?.open)dialog.close();}
- function mount(options){api=options.api;getIdentity=options.identity;button=control('Manage recordings',open);button.id='manage-recordings';button.hidden=true;document.getElementById('recordings-refresh').after(button);dialog=el('dialog',undefined,'dvr-manager');dialog.id='dvr-manager';dialog.setAttribute('aria-label',t('Recording management'));dialog.addEventListener('close',()=>{++serial;state=null;});document.body.append(dialog);access();}
- async function fromEpg(channel,event,auto){if(!canManage())return;const expected=active();await open();if(!state||active()!==expected)return;if(!state.channels.some(c=>c.id===channel.id))throw Error(t('This channel is no longer available.'));kind=auto?'autorec':'entry';edit(null,{channel:channel.id,title:auto?'^'+String(event.title||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$':{eng:event.title||''},...(auto?{name:event.title||''}:{start:event.start,stop:event.stop})});}
- return {mount,access,canManage,fromEpg};
+};
+
+/* Tvheadend-style DVR tabs integrated inside #recordings-view; write modal stays source- & admin-scoped. */
+window.TaoDvr = (() => {
+ const t = value => window.TaoI18n?.t(value) ?? value;
+ const $ = id => document.getElementById(id);
+ const TABS = [
+  {id: 'finished', label: 'Finished Recordings', kind: 'entry'},
+  {id: 'upcoming', label: 'Upcoming / Current Recordings', kind: 'entry'},
+  {id: 'autorec', label: 'Autorec', kind: 'autorec'},
+  {id: 'timerec', label: 'Time Record', kind: 'timerec'},
+  {id: 'failed', label: 'Failed Recordings', kind: 'entry'},
+  {id: 'removed', label: 'Removed Recordings', kind: 'entry'}
+ ];
+ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+ const fields = {
+  enabled: 'Enabled', title: 'Title', channel: 'Channel', config_name: 'Recording Profile',
+  comment: 'Comment', name: 'Rule name', start: 'Start time', stop: 'End time',
+  start_window: 'Latest start time', start_extra: 'Start padding (minutes)',
+  stop_extra: 'End padding (minutes)', minduration: 'Minimum duration (seconds)',
+  maxduration: 'Maximum duration (seconds)', fulltext: 'Search title and description',
+  pri: 'Priority', record: 'Duplicate handling', maxcount: 'Maximum recordings to keep',
+  maxsched: 'Maximum scheduled recordings'
+ };
+ let api, getIdentity, onReloadFinished, onStateChange;
+ let dialog, status, state = null, activeTab = 'finished', kind = 'entry', source = null, serial = 0, syncSeq = 0, managePage = 0;
+ let mounted = false;
+
+ const active = () => window.TaoServers?.key('dvr-management') || 'default';
+ const canManage = () => {
+  const user = getIdentity?.();
+  return user?.role === 'admin' && !!user.username;
+ };
+
+ function el(tag, text, cls, raw = false) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = raw ? text : t(text);
+  if (cls) n.className = cls;
+  return n;
+ }
+
+ function notice(error) {
+  const msg = error?.message || String(error);
+  if (dialog?.open && status) {
+   status.textContent = msg;
+   status.focus();
+  } else if ($('dvr-manage-status')) {
+   $('dvr-manage-status').textContent = msg;
+  }
+ }
+
+ function control(text, fn, cls = 'subtle', raw = false) {
+  const b = el('button', text, cls, raw);
+  b.type = 'button';
+  b.onclick = async () => {
+   b.disabled = true;
+   try { await fn(b); }
+   catch (e) { notice(e); }
+   finally { b.disabled = false; }
+  };
+  return b;
+ }
+
+ function assertSource() {
+  if (!canManage() || active() !== source) {
+   throw Error(t('Account or TVH changed. Close and reopen recording management.'));
+  }
+ }
+
+ async function request(body) {
+  assertSource();
+  const result = await api('/api/recordings/manage', body, 30000);
+  assertSource();
+  return result;
+ }
+
+ async function reload() {
+  source = active();
+  const data = await request();
+  state = data;
+  return data;
+ }
+
+ function rowCategory(row) {
+  if (row.category) return row.category;
+  if (row.removed) return 'removed';
+  if (row.failed) return 'failed';
+  if (['scheduled', 'recording', 'nostate', null, undefined, ''].includes(row.sched_status)) return 'upcoming';
+  return 'finished';
+ }
+
+ function rowsForTab(tabId) {
+  if (!state) return [];
+  if (tabId === 'autorec') {
+   return [...(state.autorec || [])].sort((a, b) => rowTitle(a, 'autorec').localeCompare(rowTitle(b, 'autorec')));
+  }
+  if (tabId === 'timerec') {
+   return [...(state.timerec || [])].sort((a, b) => rowTitle(a, 'timerec').localeCompare(rowTitle(b, 'timerec')));
+  }
+  const entries = (state.entry || []).filter(r => rowCategory(r) === tabId);
+  if (tabId === 'upcoming') {
+   return entries.sort((a, b) => {
+    const ar = a.sched_status === 'recording' ? 0 : 1;
+    const br = b.sched_status === 'recording' ? 0 : 1;
+    if (ar !== br) return ar - br;
+    return (a.start || 0) - (b.start || 0);
+   });
+  }
+  return entries.sort((a, b) => (b.start || 0) - (a.start || 0));
+ }
+
+ function rowTitle(row, rowKind) {
+  if (rowKind !== 'entry') return row.name || row.title || t('Untitled');
+  return row.disp_title || (typeof row.title === 'string' ? row.title : Object.values(row.title || {})[0]) || t('Untitled');
+ }
+
+ function channelLabel(row, rowKind) {
+  if (rowKind === 'autorec' && !row.channel) return t('All channels');
+  return row.channelname || state?.channels?.find(c => c.id === row.channel)?.name || t('All channels');
+ }
+
+ function profileLabel(row) {
+  if (!row.config_name) return t('Default');
+  return state?.profiles?.find(p => p.uuid === row.config_name)?.name || t('Default');
+ }
+
+ function formatSize(bytes) {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+  if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+ }
+
+ function formatDuration(seconds) {
+  const s = Math.max(0, Math.floor(seconds || 0));
+  if (!s) return '';
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m + 'm';
+ }
+
+ function formatClock(minutes) {
+  if (minutes === undefined || minutes === null || minutes < 0) return '';
+  return String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+ }
+
+ function formatWeekdays(days) {
+  if (!Array.isArray(days) || !days.length) return t('No days');
+  if (days.length === 7) return t('Every day');
+  return [...days].sort((a, b) => a - b).map(d => t(WEEKDAYS[d - 1] || '')).filter(Boolean).join(', ');
+ }
+
+ function timeSummary(row, rowKind) {
+  if (rowKind === 'entry') {
+   const start = row.start ? new Date(row.start * 1000).toLocaleString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: 'Asia/Hong_Kong'}) : '';
+   const stop = row.stop ? new Date(row.stop * 1000).toLocaleTimeString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit', hour12: false}) : '';
+   const dur = formatDuration(row.duration || ((row.stop || 0) - (row.start || 0)));
+   const size = formatSize(row.filesize);
+   return [start + (stop ? ' – ' + stop : ''), dur, size].filter(Boolean).join(' · ');
+  }
+  if (rowKind === 'autorec') {
+   const s = formatClock(row.start);
+   const w = formatClock(row.start_window);
+   const timeRange = s && w ? s + ' – ' + w : s ? s + '+' : t('Any time');
+   return [formatWeekdays(row.weekdays), timeRange].filter(Boolean).join(' · ');
+  }
+  const s = formatClock(row.start);
+  const e = formatClock(row.stop);
+  return [formatWeekdays(row.weekdays), s && e ? s + ' – ' + e : ''].filter(Boolean).join(' · ');
+ }
+
+ function statusInfo(row, rowKind) {
+  if (rowKind !== 'entry') {
+   return row.enabled
+    ? {label: t('Enabled'), cls: 'dvr-badge dvr-badge-ok'}
+    : {label: t('Disabled'), cls: 'dvr-badge dvr-badge-off'};
+  }
+  if (row.sched_status === 'recording') return {label: row.status || t('Recording'), cls: 'dvr-badge dvr-badge-live'};
+  if (rowCategory(row) === 'failed') return {label: row.status || t('Failed'), cls: 'dvr-badge dvr-badge-warn'};
+  if (rowCategory(row) === 'removed') return {label: row.status || t('File missing'), cls: 'dvr-badge dvr-badge-warn'};
+  if (!row.enabled) return {label: row.status || t('Disabled'), cls: 'dvr-badge dvr-badge-off'};
+  return {label: row.status || t('Scheduled'), cls: 'dvr-badge dvr-badge-ok'};
+ }
+
+ function updateAddButton() {
+  const addBtn = $('dvr-add-primary');
+  if (!addBtn) return;
+  const show = canManage();
+  addBtn.hidden = !show;
+  if (!show) return;
+  const label = activeTab === 'autorec' ? 'Add Autorec' : activeTab === 'timerec' ? 'Add Time Record' : 'Add recording';
+  addBtn.textContent = t(label);
+ }
+
+ function renderTabs() {
+  const bar = $('dvr-tab-bar');
+  if (!bar) return;
+  const manage = canManage();
+  bar.hidden = !manage;
+  if (!manage) {
+   bar.replaceChildren();
+   return;
+  }
+  bar.replaceChildren();
+  const hasLive = state?.entry?.some(r => r.sched_status === 'recording');
+  for (const tab of TABS) {
+   const btn = document.createElement('button');
+   btn.type = 'button';
+   btn.className = 'dvr-tab';
+   btn.setAttribute('role', 'tab');
+   btn.dataset.dvrTab = tab.id;
+   const selected = activeTab === tab.id;
+   btn.setAttribute('aria-selected', String(selected));
+   btn.tabIndex = selected ? 0 : -1;
+   if (tab.id === 'upcoming' && hasLive) {
+    const dot = document.createElement('span');
+    dot.className = 'dvr-live-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    btn.append(dot);
+   }
+   const txt = document.createElement('span');
+   txt.textContent = t(tab.label);
+   btn.append(txt);
+   if (state) {
+    const count = rowsForTab(tab.id).length;
+    const pill = document.createElement('span');
+    pill.className = 'dvr-tab-count';
+    pill.textContent = String(count);
+    btn.append(pill);
+   }
+   btn.onclick = () => selectTab(tab.id);
+   btn.onkeydown = event => {
+    const idx = TABS.findIndex(x => x.id === tab.id);
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+     event.preventDefault();
+     const nextIdx = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : (idx + (event.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
+     selectTab(TABS[nextIdx].id);
+     bar.querySelector('[data-dvr-tab="' + TABS[nextIdx].id + '"]')?.focus();
+    }
+   };
+   bar.append(btn);
+  }
+ }
+
+ function populateFilter() {
+  const wrap = $('dvr-filter-wrap');
+  const select = $('dvr-filter');
+  if (!select || !wrap) return;
+  const previous = select.value;
+  let choices = [['all', 'All']];
+  if (activeTab === 'upcoming') {
+   choices = [['all', 'All'], ['recording', 'Recording'], ['scheduled', 'Scheduled'], ['enabled', 'Enabled'], ['disabled', 'Disabled']];
+  } else if (activeTab === 'autorec' || activeTab === 'timerec') {
+   choices = [['all', 'All'], ['enabled', 'Enabled'], ['disabled', 'Disabled']];
+  }
+  wrap.hidden = choices.length <= 1;
+  select.replaceChildren();
+  for (const [value, label] of choices) {
+   const o = el('option', label);
+   o.value = value;
+   select.append(o);
+  }
+  select.value = choices.some(([v]) => v === previous) ? previous : 'all';
+ }
+
+ function renderManagePanel() {
+  const host = $('dvr-manage-list');
+  const pager = $('dvr-manage-pager');
+  const countEl = $('dvr-count');
+  const statusEl = $('dvr-manage-status');
+  if (!host) return;
+  host.replaceChildren();
+  if (pager) { pager.replaceChildren(); pager.hidden = true; }
+  if (!canManage()) return;
+  if (!state) {
+   if (statusEl && !statusEl.textContent) statusEl.textContent = t('Loading…');
+   return;
+  }
+  const tabMeta = TABS.find(x => x.id === activeTab) || TABS[1];
+  const rowKind = tabMeta.kind;
+  const query = ($('dvr-search')?.value || '').trim().toLocaleLowerCase();
+  const filterVal = $('dvr-filter')?.value || 'all';
+  const rows = rowsForTab(activeTab).filter(row => {
+   const haystack = [
+    row.disp_title,
+    row.name,
+    typeof row.title === 'string' ? row.title : Object.values(row.title || {}).join(' '),
+    channelLabel(row, rowKind),
+    row.comment,
+    row.status
+   ].join(' ').toLocaleLowerCase();
+   if (query && !haystack.includes(query)) return false;
+   if (filterVal === 'all') return true;
+   if (filterVal === 'enabled') return !!row.enabled;
+   if (filterVal === 'disabled') return !row.enabled;
+   return row.sched_status === filterVal;
+  });
+
+  if (countEl) countEl.textContent = rows.length + (rows.length === 1 ? t(' item') : t(' items'));
+
+  if (!rows.length) {
+   host.append(el('p', 'No matching recordings or rules.', 'empty-state'));
+   return;
+  }
+
+  const headerRow = el('div', undefined, 'dvr-grid-header');
+  for (const col of ['Status', rowKind === 'entry' ? 'Programme' : 'Rule & Pattern', 'Channel & Profile', rowKind === 'entry' ? 'Schedule' : 'Window & Days', 'Actions']) {
+   headerRow.append(el('span', col));
+  }
+  host.append(headerRow);
+
+  const pages = Math.max(1, Math.ceil(rows.length / 30));
+  managePage = Math.min(managePage, pages - 1);
+  for (const row of rows.slice(managePage * 30, (managePage + 1) * 30)) {
+   const card = el('article', undefined, 'dvr-grid-row');
+   const st = statusInfo(row, rowKind);
+   const statusCell = el('div', undefined, 'dvr-cell dvr-cell-status');
+   statusCell.append(el('span', st.label, st.cls, true));
+
+   const titleCell = el('div', undefined, 'dvr-cell dvr-cell-title');
+   titleCell.append(el('strong', rowTitle(row, rowKind), undefined, true));
+   const subLines = [];
+   if (rowKind === 'autorec' && row.title) subLines.push(t('Pattern') + ': ' + row.title);
+   if (rowKind === 'timerec' && row.title) subLines.push(row.title);
+   if (row.comment) subLines.push(row.comment);
+   if (subLines.length) titleCell.append(el('span', subLines.join(' · '), 'muted', true));
+
+   const chCell = el('div', undefined, 'dvr-cell dvr-cell-channel');
+   chCell.append(el('span', channelLabel(row, rowKind), undefined, true));
+   chCell.append(el('span', profileLabel(row), 'muted', true));
+
+   const timeCell = el('div', undefined, 'dvr-cell dvr-cell-time');
+   timeCell.append(el('span', timeSummary(row, rowKind) || '—', 'muted', true));
+
+   const actions = el('div', undefined, 'dvr-actions dvr-cell-actions');
+   if (rowKind !== 'entry' || ['scheduled', 'nostate', null, undefined].includes(row.sched_status)) {
+    actions.append(
+     control('Edit', () => { kind = rowKind; edit(row); }),
+     control(row.enabled ? 'Disable' : 'Enable', async () => {
+      await request({scope: state.scope, kind: rowKind, action: 'save', uuid: row.uuid, revision: row.revision, settings: {enabled: !row.enabled}});
+      await refreshAfterWrite();
+     })
+    );
+   }
+   if (rowKind === 'entry' && row.sched_status === 'recording') {
+    actions.append(control('Stop recording', () => confirmAction(rowKind, row, 'stop', 'Stop this recording now?')));
+   }
+   if (rowKind !== 'entry' || row.sched_status !== 'recording') {
+    let deleteLabel = 'Delete rule';
+    let deletePrompt = 'Delete this rule and cancel its pending recordings? Existing recorded files will be kept.';
+    if (rowKind === 'entry') {
+     if (['scheduled', 'nostate', null, undefined].includes(row.sched_status)) {
+      deleteLabel = 'Cancel recording';
+      deletePrompt = 'Cancel this scheduled recording?';
+     } else if (activeTab === 'removed') {
+      deleteLabel = 'Delete entry';
+      deletePrompt = 'Delete this removed recording entry permanently? This cannot be undone.';
+     } else {
+      deleteLabel = 'Delete entry and file';
+      deletePrompt = 'Delete this recording entry and its file permanently? This cannot be undone.';
+     }
+    }
+    actions.append(control(deleteLabel, () => confirmAction(rowKind, row, 'delete', deletePrompt)));
+   }
+   if (rowKind === 'entry' && activeTab === 'failed' && row.filesize > 0) {
+    actions.append(control('Delete recorded file', () => confirmAction(rowKind, row, 'remove', 'Permanently delete this recorded file? This cannot be undone.')));
+   }
+   card.append(statusCell, titleCell, chCell, timeCell, actions);
+   host.append(card);
+  }
+
+  if (pager && pages > 1) {
+   pager.hidden = false;
+   pager.append(
+    control('Previous', () => { managePage = Math.max(0, managePage - 1); renderManagePanel(); }),
+    el('span', (managePage + 1) + ' / ' + pages + ' · ' + rows.length, 'muted', true),
+    control('Next', () => { managePage = Math.min(pages - 1, managePage + 1); renderManagePanel(); })
+   );
+   pager.firstChild.disabled = managePage <= 0;
+   pager.lastChild.disabled = managePage >= pages - 1;
+  }
+ }
+
+ async function confirmAction(rowKind, row, action, message) {
+  if (!confirm(t(message))) return;
+  await request({scope: state.scope, kind: rowKind, action, uuid: row.uuid, revision: row.revision});
+  await refreshAfterWrite();
+ }
+
+ async function performEntryAction(row, action, message, btn) {
+  if (!confirm(t(message))) return;
+  if (btn) btn.disabled = true;
+  try {
+   source = active();
+   await request({scope: state.scope, kind: 'entry', action, uuid: row.uuid, revision: row.revision});
+   await refreshAfterWrite();
+  } catch (e) {
+   if ($('recordings-status')) $('recordings-status').textContent = e.message || String(e);
+  } finally {
+   if (btn) btn.disabled = false;
+  }
+ }
+
+ async function refreshAfterWrite() {
+  await reload();
+  renderTabs();
+  if (activeTab !== 'finished') renderManagePanel();
+  onStateChange?.();
+  await onReloadFinished?.();
+ }
+
+ function selectTab(tabId) {
+  if (!TABS.some(x => x.id === tabId)) tabId = 'finished';
+  if (tabId !== 'finished' && !canManage()) tabId = 'finished';
+  activeTab = tabId;
+  managePage = 0;
+  const finishedPanel = $('dvr-panel-finished');
+  const managePanel = $('dvr-panel-manage');
+  if (finishedPanel) finishedPanel.hidden = tabId !== 'finished';
+  if (managePanel) managePanel.hidden = tabId === 'finished';
+  updateAddButton();
+  renderTabs();
+  if (tabId !== 'finished') {
+   populateFilter();
+   if (!state && canManage()) sync(false);
+   else renderManagePanel();
+  }
+ }
+
+ function modalHeader(title) {
+  dialog.replaceChildren();
+  const h = el('div', undefined, 'section-heading');
+  h.append(el('h2', title), control('Close', () => dialog.close()));
+  status = el('p', '', 'form-message');
+  status.setAttribute('role', 'status');
+  status.tabIndex = -1;
+  dialog.append(h, status);
+ }
+
+ function localDate(epoch) {
+  const d = new Date(epoch * 1000);
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+ }
+
+ function clock(minutes) {
+  return minutes < 0 ? '' : String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+ }
+
+ function edit(row, seed = {}) {
+  assertSource();
+  if (!dialog.open) dialog.showModal();
+  const now = Math.floor(Date.now() / 1000);
+  const values = {
+   enabled: true, title: kind === 'entry' ? {eng: ''} : '', channel: state.channels[0]?.id || '',
+   config_name: state.profiles[0]?.uuid || '', name: '', comment: '',
+   start: kind === 'entry' ? now + 300 : kind === 'autorec' ? -1 : 1200,
+   stop: kind === 'entry' ? now + 3900 : 1260, start_window: -1, weekdays: [1, 2, 3, 4, 5, 6, 7],
+   minduration: 0, maxduration: 0, fulltext: false, record: 15, start_extra: -1, stop_extra: -1,
+   pri: 6, maxcount: 0, maxsched: 0, ...row, ...seed
+  };
+  modalHeader(kind === 'autorec' ? 'Autorec settings' : kind === 'timerec' ? 'Time Record settings' : 'Recording settings');
+  const form = el('form', undefined, 'dvr-form');
+  form.append(el('p', kind === 'entry' ? 'Start and end use your device’s local time.' : 'Rule times use the Tvheadend server’s timezone. An end time earlier than the start runs overnight.', 'field-hint'));
+  if (kind === 'autorec') {
+   form.append(el('p', 'The title is a regular expression. EPG titles start as an exact match; you can edit the rule before saving. Leave time limits empty for any time.', 'field-hint'));
+  }
+  const inputs = {};
+  const keys = ['enabled', ...(kind !== 'entry' ? ['name'] : []), 'title', 'channel', 'config_name', 'start', ...(kind === 'autorec' ? ['start_window', 'minduration', 'maxduration', 'fulltext', 'record', 'maxcount', 'maxsched'] : ['stop']), ...(kind === 'timerec' ? [] : ['start_extra', 'stop_extra']), 'pri', 'comment'];
+  for (const key of keys) {
+   const label = el('label', fields[key]);
+   const input = ['channel', 'config_name', 'pri', 'record'].includes(key) ? el('select') : el('input');
+   input.id = 'dvr-' + key;
+   if (input.tagName === 'SELECT') {
+    let options = key === 'channel'
+     ? state.channels.map(c => [c.id, String(c.number || '') + ' · ' + c.name])
+     : key === 'config_name'
+      ? state.profiles.map(p => [p.uuid, p.name])
+      : key === 'record'
+       ? [[15, 'Use profile default'], [0, 'Record all'], [1, 'Different episode number'], [2, 'Different subtitle'], [3, 'Different description'], [12, 'Once per month'], [4, 'Once per week'], [5, 'Once per day']]
+       : [[6, 'Use profile default'], [0, 'Important'], [1, 'High'], [2, 'Normal'], [3, 'Low'], [4, 'Unimportant']];
+    if (key === 'channel' && kind === 'autorec' && state.all_channels) options = [['', 'All channels'], ...options];
+    for (const [value, text] of options) {
+     const o = el('option', text, undefined, key !== 'pri' && key !== 'record' && value !== '');
+     o.value = value;
+     input.append(o);
+    }
+    if (!options.some(([value]) => String(value) === String(values[key]))) {
+     const o = el('option', 'Current setting');
+     o.value = values[key];
+     input.append(o);
+    }
+    input.value = String(values[key]);
+   } else if (['enabled', 'fulltext'].includes(key)) {
+    input.type = 'checkbox';
+    input.checked = !!values[key];
+   } else if (['start', 'stop', 'start_window'].includes(key)) {
+    input.type = kind === 'entry' ? 'datetime-local' : 'time';
+    input.value = kind === 'entry' ? localDate(values[key]) : clock(values[key]);
+    input.required = kind !== 'autorec';
+    if (kind === 'entry') input.step = 1;
+   } else {
+    input.type = ['minduration', 'maxduration', 'maxcount', 'maxsched', 'start_extra', 'stop_extra'].includes(key) ? 'number' : 'text';
+    input.value = key === 'title' && kind === 'entry' ? (values.disp_title || Object.values(values.title || {})[0] || '') : values[key];
+    if (input.type === 'number') {
+     input.min = ['start_extra', 'stop_extra'].includes(key) ? -1 : 0;
+     input.max = ['start_extra', 'stop_extra'].includes(key) ? 1440 : 604800;
+    } else {
+     input.maxLength = key === 'title' ? 512 : 1024;
+    }
+   }
+   if (key === 'title') input.required = !row;
+   input.name = key;
+   label.htmlFor = input.id;
+   label.append(input);
+   inputs[key] = input;
+   form.append(label);
+  }
+  const days = [];
+  if (kind !== 'entry') {
+   const group = el('fieldset', undefined, 'dvr-weekdays');
+   group.append(el('legend', 'Days of the week'));
+   for (const [i, name] of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].entries()) {
+    const label = el('label', name);
+    const input = el('input');
+    input.type = 'checkbox';
+    input.value = i + 1;
+    input.checked = values.weekdays.includes(i + 1);
+    label.append(input);
+    group.append(label);
+    days.push(input);
+   }
+   form.append(group);
+  }
+  if (kind !== 'timerec') form.append(el('p', 'Padding -1 uses the profile default. Zero duration/count limits use Tvheadend defaults.', 'field-hint'));
+  const save = el('button', 'Save', 'primary');
+  save.type = 'submit';
+  const actions = el('div', undefined, 'form-actions');
+  actions.append(control('Cancel', () => dialog.close()), save);
+  form.append(actions);
+  form.onsubmit = async event => {
+   event.preventDefault();
+   save.disabled = true;
+   status.textContent = '';
+   try {
+    const settings = {};
+    for (const [key, input] of Object.entries(inputs)) {
+     let value = input.type === 'checkbox' ? input.checked : input.type === 'number' || ['pri', 'record'].includes(key) ? Number(input.value) : input.value;
+     if (input.type === 'datetime-local') value = Math.floor(new Date(value).getTime() / 1000);
+     if (input.type === 'time') {
+      const [h, m] = input.value.split(':').map(Number);
+      value = input.value ? h * 60 + m : -1;
+     }
+     if (key === 'title' && kind === 'entry') {
+      value = Object.fromEntries([...new Set([...Object.keys(row?.title || {}), 'eng'])].map(language => [language, value]));
+     }
+     settings[key] = value;
+    }
+    if (kind !== 'entry') settings.weekdays = days.filter(i => i.checked).map(i => Number(i.value));
+    await request({scope: state.scope, kind, action: 'save', uuid: row?.uuid, revision: row?.revision, settings});
+    dialog.close();
+    await refreshAfterWrite();
+   } catch (e) {
+    notice(e);
+   } finally {
+    save.disabled = false;
+   }
+  };
+  dialog.append(form);
+  inputs.title.focus();
+ }
+
+ async function sync(force = true) {
+  if (!canManage()) return null;
+  if (state && !force && source === active()) {
+   renderTabs();
+   if (activeTab !== 'finished') renderManagePanel();
+   return state;
+  }
+  const token = ++syncSeq;
+  const expected = active();
+  if ($('dvr-manage-status')) $('dvr-manage-status').textContent = t('Loading…');
+  try {
+   const data = await reload();
+   if (token !== syncSeq || active() !== expected) return null;
+   if ($('dvr-manage-status')) $('dvr-manage-status').textContent = '';
+   renderTabs();
+   if (activeTab !== 'finished') renderManagePanel();
+   onStateChange?.();
+   return data;
+  } catch (e) {
+   if (token === syncSeq && $('dvr-manage-status')) $('dvr-manage-status').textContent = e.message || String(e);
+   throw e;
+  }
+ }
+
+ async function openAddModal() {
+  if (!canManage()) return;
+  const expected = active();
+  kind = activeTab === 'autorec' ? 'autorec' : activeTab === 'timerec' ? 'timerec' : 'entry';
+  source = expected;
+  const token = ++serial;
+  modalHeader(kind === 'autorec' ? 'Autorec settings' : kind === 'timerec' ? 'Time Record settings' : 'Recording settings');
+  if (!dialog.open) dialog.showModal();
+  status.textContent = t('Loading…');
+  try {
+   if (!state || active() !== expected) await reload();
+   if (token !== serial || active() !== expected) return;
+   edit(null);
+  } catch (e) {
+   if (token === serial) notice(e);
+  }
+ }
+
+ function access() {
+  const user = getIdentity?.();
+  const manage = canManage();
+  const guestNote = $('dvr-guest-note');
+  if (guestNote) guestNote.hidden = manage || !user || !!user.username;
+  if (!manage) {
+   state = null;
+   if (dialog?.open) dialog.close();
+   selectTab('finished');
+  } else {
+   selectTab(activeTab);
+  }
+ }
+
+ function mount(options) {
+  api = options.api;
+  getIdentity = options.identity;
+  onReloadFinished = options.onReloadFinished;
+  onStateChange = options.onStateChange;
+  if (!mounted) {
+   mounted = true;
+   dialog = el('dialog', undefined, 'dvr-manager');
+   dialog.id = 'dvr-manager';
+   dialog.setAttribute('aria-label', t('Recording management'));
+   dialog.addEventListener('close', () => { ++serial; });
+   document.body.append(dialog);
+   const addBtn = $('dvr-add-primary');
+   if (addBtn) addBtn.onclick = openAddModal;
+   const searchInput = $('dvr-search');
+   if (searchInput) searchInput.oninput = () => { managePage = 0; renderManagePanel(); };
+   const filterSelect = $('dvr-filter');
+   if (filterSelect) filterSelect.onchange = () => { managePage = 0; renderManagePanel(); };
+  }
+  access();
+ }
+
+ async function fromEpg(channel, event, auto) {
+  if (!canManage()) return;
+  const expected = active();
+  source = expected;
+  const token = ++serial;
+  kind = auto ? 'autorec' : 'entry';
+  modalHeader(auto ? 'Autorec settings' : 'Recording settings');
+  if (!dialog.open) dialog.showModal();
+  status.textContent = t('Loading…');
+  try {
+   await reload();
+   if (token !== serial || !state || active() !== expected) return;
+   if (!state.channels.some(c => c.id === channel.id)) throw Error(t('This channel is no longer available.'));
+   edit(null, {
+    channel: channel.id,
+    title: auto ? '^' + String(event.title || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$' : {eng: event.title || ''},
+    ...(auto ? {name: event.title || ''} : {start: event.start, stop: event.stop})
+   });
+  } catch (e) {
+   if (token === serial) notice(e);
+   throw e;
+  }
+ }
+
+ return {
+  mount,
+  access,
+  canManage,
+  fromEpg,
+  sync,
+  selectTab,
+  closePage() { ++syncSeq; },
+  entryFor(id) { return canManage() && state && source === active() ? state.entry?.find(r => r.uuid === id) || null : null; },
+  performEntryAction
+ };
 })();

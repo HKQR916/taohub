@@ -422,7 +422,13 @@ def upstream(path, params=None, timeout=12, connection=None, headers=None, metho
 
 def tvh_json(path, params=None, connection=None):
     with upstream(path, params, connection=connection) as response:
-        return json.load(response)
+        payload = response.read(8 * 1024 * 1024 + 1)
+    if len(payload) > 8 * 1024 * 1024:
+        raise ValueError('Tvheadend response is too large.')
+    try:
+        return json.loads(payload)
+    except (ValueError, UnicodeError):
+        raise ValueError('Invalid Tvheadend response.') from None
 
 
 def number(channel):

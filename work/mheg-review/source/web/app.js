@@ -77,8 +77,26 @@ async function api(path, body, timeout=0) {
   try {
   const headers=identity?{'X-Harbour-Account':identity.username||'-guest'}:{};
   const response = await fetch(window.TaoServers?.url(path)||path, {...(body === undefined ? {cache:'no-store',headers} : {method:'POST', headers:{...headers,'Content-Type':'application/json'}, body:JSON.stringify(body)}),...(controller?{signal:controller.signal}:{})});
-  const data = await response.json();
-  if (!response.ok) {if(response.status===401)location.href='/login';if(data.account_changed)location.reload();const error=new Error(taoText(data.error) || taoText('Unable to connect. Please try again.'));error.status=response.status;throw error;}
+  const raw = await response.text();
+  if (response.status === 401) {
+    location.href = '/login';
+    const error = new Error(taoText('Sign in to TaoHub.'));
+    error.status = 401;
+    throw error;
+  }
+  let data = null;
+  if (raw) {
+    try { data = JSON.parse(raw); } catch { data = null; }
+  }
+  if (!response.ok) {
+    if (data?.account_changed) location.reload();
+    const error = new Error(taoText(data?.error) || taoFormat('Server returned HTTP {status}. Please try again.', {status: response.status}));
+    error.status = response.status;
+    throw error;
+  }
+  if (data === null || typeof data !== 'object') {
+    throw new Error(taoText('The server returned an unexpected non-JSON response. Please refresh and try again.'));
+  }
   return data;
   } finally {if(timer)clearTimeout(timer);}
 }
@@ -673,7 +691,7 @@ async function loadServerStatus(){try{const s=await api('/api/status');
 let homePage='home',homeLimit=48;
 let recentIds=[];
 recordingUI=TaoRecordings.create({api,selected:()=>selected,watch:row=>playRecording(row)});
-TaoDvr.mount({api,identity:()=>identity});
+TaoDvr.mount({api,identity:()=>identity,onReloadFinished:()=>recordingUI.open(false),onStateChange:()=>recordingUI.render()});
 const guide=TaoGuide.create({remote:()=>{mobileRemote.show();if(session&&!audioOnly&&!datacast.active)datacast.open(session);},api,channels:()=>allChannels,tags:()=>allTags,hidden:()=>hiddenChannels,favourites:()=>favourites,selected:()=>selected?.recording?null:selected,scope:()=>connectionEpoch+':'+(visibilityState?.scope||'')+':'+(catalogRevision||''),watch:channel=>play(channel),fullGuide:()=>navigatePage('guide')});
 function syncWatchTag(){
  const source=$('#channel-tag'),target=$('#watch-channel-tag');
@@ -733,6 +751,7 @@ function activatePage(page){
  homePage=page;$('#recordings-view').hidden=page!=='recordings';$('#home-view').hidden=page==='watch'||page==='guide'||page==='recordings';$('#watch-view').hidden=page!=='watch';$('#guide-view').hidden=page!=='guide';$('.browse-bar').hidden=page==='watch'||page==='guide'||page==='recordings';document.body.dataset.page=page;guide.close();
  document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===page);b.setAttribute('aria-current',b.dataset.page===page?'page':'false');});
  closeNavigation();
+ if(page!=='recordings')recordingUI.close();
  if(page==='recordings'){document.title=taoText('Recordings · TaoHub');recordingUI.open();}else if(page==='guide'){document.title=taoText('Programme guide · TaoHub');guide.open();}else if(page!=='watch'){document.title=taoText('TaoHub · Live now');renderHome();}else if(!selected?.recording)guide.watch();
 }
 async function navigatePage(page,push=true){
