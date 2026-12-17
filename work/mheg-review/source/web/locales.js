@@ -2761,6 +2761,8 @@ window.TaoMessages={
  "Default instant record time must be between 1 and 1440 whole minutes.":{"zh-Hant": "預設即時錄影時長必須為 1 至 1440 的整數分鐘。", "ja": "クイック録画の既定時間は 1〜1440 の整数分で指定してください。"},
  "Recording settings changed. Latest values loaded; review them and save again.":{"zh-Hant": "錄影設定已變更。已載入最新數值，請確認後再儲存。", "ja": "録画設定が変更されました。最新の値を読み込みましたので確認して再保存してください。"},
  "VLC stream format":{"zh-Hant": "VLC 串流格式", "ja": "VLC ストリーム形式"},
+ "Original TS · No transcoding (all tracks · default)":{"zh-Hant": "原始 TS · 不轉碼（全部軌道 · 預設）", "ja": "オリジナル TS · 無変換（全トラック · 既定）"},
+ "Transcoded HLS":{"zh-Hant": "轉碼 HLS", "ja": "トランスコード HLS"},
  "Transcoded HLS (default)":{"zh-Hant": "轉碼 HLS（預設）", "ja": "トランスコード HLS（既定）"},
  "Original TS · No transcoding (all tracks)":{"zh-Hant": "原始 TS · 不轉碼（全部軌道）", "ja": "オリジナル TS · 無変換（全トラック）"},
  "Saved on this device. Original TS passes all live TV and recording tracks directly to VLC without transcoding.":{"zh-Hant": "保存在此裝置。原始 TS 會將直播電視及錄影的全部軌道直接傳送至 VLC，不經轉碼。", "ja": "この端末に保存されます。オリジナル TS はライブと録画の全トラックを無変換で直接 VLC に渡します。"},

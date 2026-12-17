@@ -68,6 +68,25 @@ class VlcTests(unittest.TestCase):
    self.assertEqual(upstream.call_args.args[0],'/dvrfile/'+rec_id)
    self.assertEqual(self.request(raw_url.replace('d'*48,'e'*48))[0],404)
    self.access.config['accounts'][0]['enabled']=False;self.assertEqual(self.request(raw_url)[0],404)
+ def test_vlc_session_enables_instant_passthrough_without_ffprobe_or_ffmpeg(self):
+  rec_id='f'*32
+  self.access.config['accounts'][0]['limits']['max_sessions']=2
+  with patch.object(app,'track_info',side_effect=AssertionError('should not probe')) as probe,patch.object(app,'Playback',side_effect=AssertionError('should not spawn ffmpeg')),patch.object(app,'upstream') as upstream:
+   self.assertEqual(self.request('/api/vlc-session',{'channel':CHANNEL},user='viewer')[0],403)
+   code,data,_=self.request('/api/vlc-session',{'channel':CHANNEL},user='admin');self.assertEqual(code,200)
+   created=json.loads(data);raw_url=created['external']['raw_url'];sid=created['id']
+   probe.assert_not_called()
+   self.assertEqual(self.request('/hls/'+sid+'/'+'a'*48+'/index.m3u8',user='admin')[0],404)
+   upstream.return_value=_FakeUpstream(b'\x47\x00\x11\x10instant')
+   code,body,_=self.request(raw_url);self.assertEqual(code,200);self.assertEqual(body,b'\x47\x00\x11\x10instant')
+   code,adopted,_=self.request('/api/play',{'channel':CHANNEL,'replace':sid},user='admin');self.assertEqual(code,200)
+   self.assertTrue(json.loads(adopted)['passthrough'])
+   rec={'id':rec_id,'channel':CHANNEL,'channel_name':'Jade','title':'News','description':'','start':1000,'duration':120,'size':4096}
+   with patch.object(app.recordings,'catalogue',return_value=[rec]):
+    code,rdata,_=self.request('/api/vlc-session',{'recording':rec_id},user='admin');self.assertEqual(code,200)
+    rc=json.loads(rdata)
+    self.assertIn('/ts/'+rc['id']+'/',rc['external']['raw_url'])
+    self.assertEqual(self.request('/api/vlc-session',{'channel':CHANNEL},user='admin')[0],429)
  def test_expiry_stop_and_unprotected_external_urls_remain_session_scoped(self):
   self.access.config['enabled']=False
   with tempfile.TemporaryDirectory() as d:

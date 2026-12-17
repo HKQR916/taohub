@@ -24,6 +24,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -253,6 +254,76 @@ def raw_ts_principal_allowed(principal):
             and policy.get('max_height', 0) >= 2160
             and policy.get('max_fps', 0) >= 60
             and set(policy.get('codecs', [])) == {'h264', 'h265'})
+
+
+class PassthroughSession:
+    def __init__(self, channel, owner, connection, recording=None):
+        self.id = uuid.uuid4().hex
+        self.media_token = secrets.token_hex(24)
+        self.owner = owner
+        self.source_profile = _PROFILE_ID
+        self.channel = channel
+        self.recording = recording
+        self.recording_offset = 0
+        self.connection = connection
+        self.protected = ACCESS.config['enabled']
+        self.raw_ts_allowed = True
+        self.passthrough = False
+        self.claimed = False
+        self.closed = False
+        self.error = None
+        self.last_seen = time.monotonic()
+        self.created = self.last_seen
+        self.raw_lock = threading.Lock()
+        self.raw_streams = set()
+        self.raw_reader = 0
+        self.datacast = None
+        self.captions = None
+        self.sleep_timer = None
+        self.output = {'mode': 'passthrough'}
+
+    def external_urls(self):
+        return {'raw_url': '/ts/' + self.id + '/' + self.media_token + '/stream.ts'}
+
+    def enter_passthrough(self):
+        with self.raw_lock:
+            self.passthrough = True
+            self.claimed = True
+
+    def status(self):
+        self.last_seen = time.monotonic()
+        return {'id': self.id, 'ready': True, 'passthrough': True, 'error': self.error,
+                'external': self.external_urls(), 'output': self.output,
+                'recording': self.recording, 'offset': self.recording_offset, 'finished': False}
+
+    def stop(self):
+        self.closed = True
+        if self.sleep_timer:
+            self.sleep_timer.cancel()
+        with self.raw_lock:
+            streams = list(self.raw_streams)
+            self.raw_streams.clear()
+        for raw in streams:
+            try:
+                raw.close()
+            except OSError:
+                pass
+
+
+def adopt_passthrough(replace_id, owner, channel=None, recording_id=None):
+    if not isinstance(replace_id, str) or not re.fullmatch(r'[a-f0-9]{32}', replace_id):
+        return None, None
+    old = SESSIONS.get(replace_id)
+    if not isinstance(old, PassthroughSession) or old.closed or old.owner != owner:
+        return None, None
+    if getattr(old, 'source_profile', 'default') != _PROFILE_ID:
+        return None, None
+    if recording_id is not None:
+        if not old.recording or old.recording.get('id') != recording_id:
+            return None, None
+    elif old.recording is not None or old.channel != channel:
+        return None, None
+    return ('keep' if old.claimed else 'replace'), old
 
 
 def resolve_transcoding(settings, hardware, overrides=None):
@@ -1920,7 +1991,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {'error': 'This playback session has ended.'})
             with LOCK:
                 item = SESSIONS.get(media[1])
-                if not item or not secrets.compare_digest(getattr(item, 'media_token', ''), media[2]):
+                if not item or not hasattr(item, 'folder') or not secrets.compare_digest(getattr(item, 'media_token', ''), media[2]):
                     return self.send(404, {'error': 'This playback session has ended.'})
                 file = item.folder / media[3]
                 if not file.is_file() and not (hls_captions.rendition(file.name) and getattr(item, 'captions', None)):
@@ -2143,7 +2214,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {'error': 'This playback session has ended.'})
             with LOCK:
                 item = SESSIONS.get(match[1])
-                file = item.folder / match[2] if self.owns(item) and not isinstance(item,native_decode.RawSession) else None
+                file = item.folder / match[2] if self.owns(item) and hasattr(item, 'folder') and not isinstance(item,native_decode.RawSession) else None
                 if file and (file.is_file() or (hls_captions.rendition(file.name) and getattr(item, 'captions', None))):
                     item.last_seen = time.monotonic()
                     try:
@@ -2415,25 +2486,69 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(403, {'error': 'This playback session belongs to another account.'})
                     dispose(str(body.get('id', '')))
                 return self.send(200, {'ok': True})
+            if self.path == '/api/vlc-session':
+                if not raw_ts_principal_allowed(self.principal):
+                    return self.send(403, {'error': 'Original TS passthrough requires administrator access or unrestricted account limits.'})
+                with LOCK:
+                    requested_revision = CONFIG_REVISION
+                    access_revision = self.principal['revision']
+                has_channel = 'channel' in body
+                has_recording = 'recording' in body
+                if has_channel == has_recording:
+                    raise ValueError('Select one channel or recording.')
+                conn = connection_snapshot()
+                if has_channel:
+                    channel = self.allowed_channel(body.get('channel', ''))
+                    rec = None
+                else:
+                    rec = recordings.find(sys.modules.get(__name__) or SimpleNamespace(tvh_json=tvh_json, ChannelAccessDenied=ChannelAccessDenied), self, body.get('recording', ''), conn)
+                    channel = rec['channel']
+                policy = self.principal['limits']
+                with LOCK:
+                    if requested_revision != CONFIG_REVISION or access_revision != ACCESS.config['revision']:
+                        return self.send(409, {'error': 'Settings changed. Start playback again.'})
+                    if len(SESSIONS) >= MAX_SESSIONS:
+                        return self.send(429, {'error': 'The playback limit has been reached. Stop another player first.'})
+                    if ACCESS.config['enabled'] and sum(getattr(s, 'owner', None) == self.principal['owner'] for s in SESSIONS.values()) >= policy['max_sessions']:
+                        return self.send(429, {'error': 'Your account has reached its simultaneous playback limit.'})
+                    item = PassthroughSession(channel, self.principal['owner'], conn, recording=rec)
+                    SESSIONS[item.id] = item
+                return self.send(200, {'id': item.id, 'external': item.external_urls()})
             if self.path != '/api/play':
                 return self.send(404, {'error': 'Unknown action.'})
             with LOCK:
                 requested_revision = CONFIG_REVISION
                 access_revision = self.principal['revision']
             channel = self.allowed_channel(body.get('channel', ''))
+            replace_id = body.get('replace')
+            with LOCK:
+                adopt_mode, old = adopt_passthrough(replace_id, self.principal['owner'], channel=channel)
+                if adopt_mode == 'keep':
+                    return self.send(200, {'id': old.id, 'passthrough': True, 'external': old.external_urls()})
             options = playback_options(body,track_info(channel),self.principal,self.headers)
             policy = self.principal['limits']
             self.allowed_channel(channel)
             with LOCK:
+                adopt_mode, old = adopt_passthrough(replace_id, self.principal['owner'], channel=channel)
+                if adopt_mode == 'keep':
+                    return self.send(200, {'id': old.id, 'passthrough': True, 'external': old.external_urls()})
+                excluded = {old.id} if adopt_mode == 'replace' else set()
                 if requested_revision != CONFIG_REVISION or access_revision != ACCESS.config['revision']:
                     return self.send(409, {'error': 'The Tvheadend connection changed. Refresh channels and try again.'})
-                if len(SESSIONS) >= MAX_SESSIONS:
+                if sum(1 for k in SESSIONS if k not in excluded) >= MAX_SESSIONS:
                     return self.send(429, {'error': 'The playback limit has been reached. Stop another player first.'})
-                if ACCESS.config['enabled'] and sum(getattr(s, 'owner', None) == self.principal['owner'] for s in SESSIONS.values()) >= policy['max_sessions']:
+                if ACCESS.config['enabled'] and sum(getattr(s, 'owner', None) == self.principal['owner'] for k, s in SESSIONS.items() if k not in excluded) >= policy['max_sessions']:
                     return self.send(429, {'error': 'Your account has reached its simultaneous playback limit.'})
                 item = Playback(channel,*[options[k] for k in ('mode','audio','frame_rate','subtitle','canvas','codec','bitrate_kbps','processing','subtitle_canvas','subtitle_codec','compatibility')],max_height=options['max_height'],deinterlacer=options['deinterlacer'],translation=options['translation'],cpu_preset=options['cpu_preset'],vaapi_quality=options['vaapi_quality'],closed_caption=options['closed_caption'])
                 item.owner = self.principal['owner']
                 item.raw_ts_allowed = raw_ts_principal_allowed(self.principal)
+                if adopt_mode == 'replace':
+                    old.closed = True
+                    if old.sleep_timer:
+                        old.sleep_timer.cancel()
+                    item.id = old.id
+                    if isinstance(Playback, type) and isinstance(item, Playback):
+                        item.media_token = old.media_token
                 SESSIONS[item.id] = item
             payload = {'id': item.id}
             if isinstance(Playback, type) and isinstance(item, Playback):

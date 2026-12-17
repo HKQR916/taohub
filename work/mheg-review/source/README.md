@@ -1,3 +1,10 @@
+### v0.32.14 — Original TS default and instant standby VLC launch (no transcode wait)
+
+- **Original TS default for Open in VLC**: Changed the **Open in VLC** stream format selector default in Playback settings (`#vlc-stream-mode`) and the VLC dialog (`#vlc-dialog-mode`) from transcoded HLS to **Original TS · No transcoding (all tracks · default)** (`ts`), while keeping **Transcoded HLS** (`hls`) selectable. Restricted accounts stay on transcoded HLS automatically.
+- **Instant standby passthrough session (`POST /api/vlc-session`)**: When Original TS mode is active for live TV or a recording, TaoHub now opens a lightweight `PassthroughSession` via `POST /api/vlc-session` (enforcing login, `raw_ts_principal_allowed`, channel/recording ACL, settings revision, and concurrency limits with zero `ffprobe` or FFmpeg startup), making **Open in VLC** clickable immediately without waiting for transcoding or probing.
+- **Seamless browser adoption**: If the user keeps watching in TaoHub instead of launching VLC, `POST /api/play` and `POST /api/recordings/play` accept `replace` to atomically swap the unclaimed standby session for browser transcoding, or return `passthrough: true` cleanly if VLC already claimed the raw stream.
+- Updated trilingual `en` / `zh-Hant` / `ja` labels in `web/locales.js`, bumped asset query tags to `?v=vlc-ts-20261217b`, service worker cache to `taohub-public-vlc-ts-20261217b`, and displayed version to `v0.32.14`.
+
 ### v0.32.13 — Direct original TS / stream passthrough for Open in VLC (live TV & recordings)
 
 - Added an **Open in VLC** stream format selector (`#vlc-stream-mode` in Playback settings, plus an in-dialog `#vlc-dialog-mode` selector synced per device in `localStorage` under `taohub-vlc-stream-mode`): **Transcoded HLS (default)** keeps the existing HLS export, while **Original TS · No transcoding (all tracks)** switches VLC handoff to direct session-scoped passthrough (`/ts/<session_id>/<media_token>/stream.ts`).

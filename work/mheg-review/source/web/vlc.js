@@ -25,7 +25,7 @@
  function playlist(url){return '#EXTM3U\n#EXTINF:-1,TaoHub\n'+streamUrl(url,new URL(url).origin)+'\n';}
  function readMode(modeSelect){
   try{const saved=localStorage.getItem(MODE_KEY);if(saved==='hls'||saved==='ts')return saved;}catch{}
-  return modeSelect?.value==='ts'?'ts':'hls';
+  return modeSelect?.value==='hls'?'hls':'ts';
  }
  function mount({before,onHandoff,onResume,modeSelect=null,t=x=>x,navigate=url=>location.assign(url)}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=t(text);return n;};
@@ -35,7 +35,7 @@
   const note=el('p','VLC must be installed on this device. Desktop systems need the one-time launcher setup below. If VLC does not open, download the playlist and open it with VLC. If the session expires during setup, use Reconnect before trying again.');
   const sessionNote=el('p','This link only works while the current playback session is active. Stop playback, change channel or sign out to end it. Treat the playlist and copied link as private. Data broadcast and web-only overlays stay in TaoHub. VLC needs access to this server address; browser-only proxy sign-ins cannot be transferred.');
   const modeSelectDialog=el('select');modeSelectDialog.id='vlc-dialog-mode';modeSelectDialog.setAttribute('aria-label',t('VLC stream format'));
-  for(const [value,label] of [['hls','Transcoded HLS (default)'],['ts','Original TS · No transcoding (all tracks)']]){const option=el('option',label);option.value=value;modeSelectDialog.append(option);}
+  for(const [value,label] of [['ts','Original TS · No transcoding (all tracks · default)'],['hls','Transcoded HLS']]){const option=el('option',label);option.value=value;modeSelectDialog.append(option);}
   const modeLabel=el('label','VLC stream format');modeLabel.append(modeSelectDialog);modeLabel.hidden=true;modeLabel.style.cssText='display:grid;gap:6px;margin-bottom:12px';
   const actions=el('div');actions.className='form-actions';actions.style.flexWrap='wrap';
   const open=el('a','Open in VLC');open.id='vlc-launch';open.className='primary';open.rel='noreferrer';
@@ -103,6 +103,7 @@
   function clear(){hlsUrl=null;rawUrl=null;current=null;rawLaunch=null;button.disabled=true;modeLabel.hidden=true;open.removeAttribute('href');field.value='';field.hidden=true;status.textContent='';updateLabels(false);if(dialog.open)dialog.close();}
   function setStream(stream,{early=false}={}){
    if(!early)clear();
+   else{hlsUrl=null;rawUrl=null;}
    try{if(stream?.external?.url)hlsUrl=streamUrl(stream.external.url,location.href);}catch{}
    try{if(stream?.external?.raw_url)rawUrl=streamUrl(stream.external.raw_url,location.href);}catch{}
    updateLaunch();

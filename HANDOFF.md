@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.13. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.14. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,18 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.14 — 2026-12-17
+
+- **Original TS default & instant VLC launch (`POST /api/vlc-session`, `PassthroughSession`)**:
+  - Set `Original TS · No transcoding (all tracks · default)` (`ts`) as the default **Open in VLC** format across `web/vlc.js`, `web/index.html`, and `web/locales.js` (`en` / `zh-Hant` / `ja`), while preserving optional `Transcoded HLS` selection and automatic HLS restriction for limited accounts.
+  - Added `PassthroughSession` + `POST /api/vlc-session` (`server.py`) and `adopt_passthrough` adoption (`server.py`, `recordings.py`) so clicking a live channel or recording in Original TS mode makes **Open in VLC** immediately clickable with zero `ffprobe` or FFmpeg startup, while allowing `/api/play` and `/api/recordings/play` to seamlessly adopt the unclaimed standby session (`replace`) if playback continues in TaoHub.
+  - Bumped SW cache to `taohub-public-vlc-ts-20261217b`, asset tags to `?v=vlc-ts-20261217b`, and displayed version to `v0.32.14`.
+- **Verified**:
+  - Local: `411` Python unit tests OK (`8` optional media/dependency skips), `26` Node suites, `31` `web/*.js` syntax checks, `bash -n install.sh`, `20` `tools/tests` OK.
+  - Port `8787` instances on `home`, `C`, and `NAS`: candidate `62` Python tests OK (`2` `lavfi` skips) + `4` Node suites per host; post-activation verification (`runtime_preserved=true`, `payload_hashes=10`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`) and all 5 external LAN/Tailscale endpoint checks passed.
+- **Unverified**:
+  - Real playback in physical desktop/mobile VLC apps with default instant Original TS handoff.
 
 ## v0.32.13 — 2026-12-17
 

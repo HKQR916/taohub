@@ -8,19 +8,25 @@ if launching is blocked.
 
 ## Stream modes (Playback settings → Open in VLC)
 
-- **Transcoded HLS (default)**: Exports the active session's transcoded HLS stream
-  with the selected quality, audio/subtitle choices and existing account limits.
-- **Original TS · No transcoding (all tracks)**: Available for unrestricted
-  accounts (named administrators or accounts/guests without lower bitrate,
-  resolution, fps, or codec limits) on both **live TV** and **recordings**:
+- **Original TS · No transcoding (all tracks · default)**: Default mode for
+  unrestricted accounts (named administrators or accounts/guests without lower
+  bitrate, resolution, fps, or codec limits) on both **live TV** and
+  **recordings**:
+  - When selected, selecting a live channel or recording immediately opens a
+    lightweight standby `PassthroughSession` via `POST /api/vlc-session` without
+    running `ffprobe` or starting FFmpeg, so **Open in VLC** is clickable right
+    away before any transcoding begins.
   - **Live TV** relays Tvheadend's single-service `profile=pass` MPEG-TS stream
     directly, keeping all original video, audio, subtitle and data tracks untouched.
   - **Recordings** relays the original recording file with HTTP byte-range (`Range` /
     `206`) seeking support.
-  - Opening the original stream stops server-side FFmpeg transcoding for that
-    session immediately, and can launch as soon as `/api/play` or `/api/recordings/play`
-    returns without waiting for HLS transcoding segments. Restricted accounts stay
-    on transcoded HLS automatically.
+  - If you stay in TaoHub instead of opening VLC, `/api/play` and
+    `/api/recordings/play` transparently adopt that unclaimed standby session via
+    `replace` to start browser playback; once VLC claims the raw stream, they keep
+    browser transcoding stopped (`passthrough: true`). Restricted accounts stay on
+    transcoded HLS automatically.
+- **Transcoded HLS**: Exports the active session's transcoded HLS stream with
+  the selected quality, audio/subtitle choices and existing account limits.
 
 No additional playback slot or Tvheadend connection credentials are exported.
 

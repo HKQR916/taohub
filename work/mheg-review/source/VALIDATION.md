@@ -1,3 +1,36 @@
+# Original TS default and instant standby VLC launch — 2026-12-17 (v0.32.14)
+
+## Scope
+
+- Changed default **Open in VLC** stream format from transcoded HLS to **Original TS · No transcoding (all tracks · default)** (`ts`), while keeping **Transcoded HLS** selectable and restricted accounts automatically forced to HLS.
+- Added instant standby `PassthroughSession` creation via `POST /api/vlc-session` (live TV & recordings) without running `ffprobe` or FFmpeg, plus transparent `replace` adoption in `POST /api/play` and `POST /api/recordings/play` if the user remains in TaoHub.
+- Updated `web/vlc.js`, `web/index.html`, `web/app.js`, `web/locales.js`, `web/sw.js` (`taohub-public-vlc-ts-20261217b`), and unit/frontend tests (`tests/test_vlc.py`, `tests/test_vlc.cjs`, `tests/test_service_worker.cjs`).
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- `python3 -m unittest discover -s tests` → **411 tests passed** in 82.794s (**8 skipped**: existing optional real-media/dependency skips).
+- All **26** `tests/*.cjs` Node suites → **passed**.
+- All **31** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+- From repository root: `python3 -m unittest discover -s tools/tests` → **20 tests passed** in 0.656s.
+
+## Deployed & verified hosts (`home`, `C`, `NAS`, port `8787` instances only)
+
+- Per-host candidate image tests (`home`, `C`, `NAS`):
+  - Python candidate suite (`test_vlc`, `test_access`, `test_recordings`, `test_tvh_profiles`): **62 tests OK (skipped=2)** on each host (two expected `lavfi` skips in production FFmpeg).
+  - Node candidate suites (`tests/test_vlc.cjs`, `tests/test_service_worker.cjs`, `tests/test_i18n.cjs`, `tests/test_recording_playback.cjs`): **passed** on each host.
+- Post-activation container verification (`home` `settings_preserved=13`, `C` `settings_preserved=13`, `NAS` `settings_preserved=4`):
+  - `runtime_preserved=true`, `payload_hashes=10`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401` on all three hosts.
+- External HTTP/HTTPS checks across all 5 endpoints (LAN + Tailscale for `home` and `C`, LAN for `NAS`):
+  - HTTP `200` on `/` (login shell), `/sw.js` (`taohub-public-vlc-ts-20261217b`), and `/locales.js` (containing updated `zh-Hant` and `ja` labels).
+  - HTTP `401` on `/api/vlc-session`, `/api/recordings`, `/api/recordings/settings`, `/vlc.js`, and `401`/`404` on fake `/ts/.../stream.ts`.
+
+## Remaining / unverified
+
+- End-to-end playback inside physical desktop/mobile VLC clients using default Original TS mode for live channels and recordings remains to be verified on real user devices.
+
 # Original TS / stream passthrough for Open in VLC — 2026-12-17 (v0.32.13)
 
 1. Local verification after final edits:

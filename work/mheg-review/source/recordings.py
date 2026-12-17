@@ -333,6 +333,13 @@ def start(app, handler, body):
     except (TypeError, ValueError):raise ValueError('Invalid recording position.') from None
     if not math.isfinite(offset) or not 0<=offset<604800:
         raise ValueError('Invalid recording position.')
+    replace_id = body.get('replace')
+    adopt_fn = getattr(app, 'adopt_passthrough', None)
+    if callable(adopt_fn):
+        with app.LOCK:
+            adopt_mode, old = adopt_fn(replace_id, handler.principal['owner'], recording_id=identity)
+            if adopt_mode == 'keep':
+                return {'id': old.id, 'recording': old.recording or record, 'offset': offset, 'passthrough': True, 'external': old.external_urls()}
     source_check=getattr(handler,'source_access_allowed',None)
     bridge = SourceBridge(lambda path, **kwargs: app.upstream(path, connection=connection, **kwargs), identity,allowed=source_check if callable(source_check) else lambda:True)
     try:
@@ -365,15 +372,27 @@ def start(app, handler, body):
                 try:super().stop()
                 finally:bridge.close()
         with app.LOCK:
+            adopt_mode, old = adopt_fn(replace_id, handler.principal['owner'], recording_id=identity) if callable(adopt_fn) else (None, None)
+            if adopt_mode == 'keep':
+                bridge.close()
+                return {'id': old.id, 'recording': old.recording or record, 'offset': offset, 'passthrough': True, 'external': old.external_urls()}
+            excluded = {old.id} if adopt_mode == 'replace' else set()
             if revision!=app.CONFIG_REVISION or handler.principal['revision']!=app.ACCESS.config['revision']:
                 raise ValueError('Settings changed. Reload recordings and try again.')
-            if len(app.SESSIONS)>=app.MAX_SESSIONS or (app.ACCESS.config['enabled'] and sum(getattr(s,'owner',None)==handler.principal['owner'] for s in app.SESSIONS.values())>=policy['max_sessions']):
+            if sum(1 for k in app.SESSIONS if k not in excluded)>=app.MAX_SESSIONS or (app.ACCESS.config['enabled'] and sum(getattr(s,'owner',None)==handler.principal['owner'] for k,s in app.SESSIONS.items() if k not in excluded)>=policy['max_sessions']):
                 raise ValueError('The simultaneous playback limit has been reached. Stop another player first.')
             item=RecordingPlayback(record['channel'],**options)
             item.recording=record;item.recording_offset=offset;item.owner=handler.principal['owner']
             raw_check = getattr(app, 'raw_ts_principal_allowed', None)
             item.raw_ts_allowed = bool(raw_check(handler.principal)) if callable(raw_check) else False
             item.recording_data_ready = False
+            if adopt_mode == 'replace':
+                old.closed = True
+                if old.sleep_timer:
+                    old.sleep_timer.cancel()
+                item.id = old.id
+                if hasattr(item, 'media_token'):
+                    item.media_token = old.media_token
             # FFmpeg's existing readrate/seek controls this stream. Starting or
             # seeking a recording creates a new bridge/receiver, discarding the
             # previous file position's carousel rather than opening live TV.

@@ -24,15 +24,20 @@ assert.equal(v.playlist(url),'#EXTM3U\n#EXTINF:-1,TaoHub\n'+url+'\n');assert.equ
  vm.runInNewContext(fs.readFileSync(require.resolve('../web/vlc.js'),'utf8'),scope);
  let lastHandoff=null;
  const ui=scope.TaoVLC.mount({before:stop,modeSelect,onHandoff:info=>lastHandoff=info,onResume:()=>{}});
- assert.equal(ui.mode(),'hls');assert.equal(modeSelect.value,'hls');
+ assert.equal(ui.mode(),'ts');assert.equal(modeSelect.value,'ts');
  ui.setStream({external:{raw_url:'/ts/'+id+'/'+token+'/stream.ts'}},{early:true});
+ assert.equal(ui.button.disabled,false,'default ts mode enables Open in VLC immediately for live/recording');
+ assert.equal(ui.handoffUrl(),raw);assert.equal(lastHandoff.raw,true);
+ modeSelect.value='hls';modeSelect.listeners.change();
+ assert.equal(ui.mode(),'hls');assert.equal(store.get('taohub-vlc-stream-mode'),'hls');
  assert.equal(ui.button.disabled,true,'hls mode waits until HLS is ready');
+ ui.setStream({external:{url:'/hls/'+id+'/'+token+'/master.m3u8'}});
+ assert.equal(ui.button.disabled,false);
+ assert.equal(ui.handoffUrl(),url,'restricted accounts fall back cleanly to HLS');assert.equal(lastHandoff.raw,false);
  modeSelect.value='ts';modeSelect.listeners.change();
  assert.equal(ui.mode(),'ts');assert.equal(store.get('taohub-vlc-stream-mode'),'ts');
- assert.equal(ui.button.disabled,false,'ts mode enables Open in VLC immediately for live/recording');
- assert.equal(ui.handoffUrl(),raw);assert.equal(lastHandoff.raw,true);
- ui.setStream({external:{url:'/hls/'+id+'/'+token+'/master.m3u8'}});
- assert.equal(ui.handoffUrl(),url,'restricted accounts fall back cleanly to HLS');assert.equal(lastHandoff.raw,false);
+ ui.setStream({external:{raw_url:'/ts/'+id+'/'+token+'/stream.ts',url:'/hls/'+id+'/'+token+'/master.m3u8'}});
+ assert.equal(ui.handoffUrl(),raw);
 }
 console.log('VLC platform links / scoped bearer validation / playlist: passed');
 // Execute the real application handoff and queued-error handlers, not copies.

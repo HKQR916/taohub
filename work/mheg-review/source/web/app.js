@@ -491,11 +491,21 @@ async function play(channel,reason='watch',seek=null) {
   ghost.setState('preparing');
   startupTimer=setTimeout(()=>{if(token===generation)fail(new Error(taoText('The channel did not start in time. Check the connection or try Reconnect.')),token);},90000);
   try {
-    if(newChannel||['watch','reconnect','global-defaults','reset-defaults'].includes(reason)){await restorePreferences(channel,token);if(token!==generation)return;}
-    const data=await api(isRecording?'/api/recordings/play':'/api/play',{...(isRecording?{recording:channel.id,offset:recordingOffset}:{channel:channel.id}),subtitle_translation:$('#subtitle-translation').value,mode:$('#mode').value,audio:Number($('#audio').value),frame_rate:$('#frame-rate').value,codec:$('#codec').value,audio_bitrate_kbps:Number($('#audio-bitrate').value)||160,compatibility:$('#compatibility').value,bitrate_kbps:Number($('#bitrate').value),max_height:Number($('#resolution').value),deinterlacer:$('#deinterlacer').value,...subtitleRequest()});
-    if(token!==generation){await api('/api/stop',{id:data.id});return;}
+    let standbyId=null;
+    if(vlcUI.mode?.()==='ts'){
+      try{
+        const raw=await api('/api/vlc-session',isRecording?{recording:channel.id}:{channel:channel.id},8000);
+        if(token!==generation){await api('/api/stop',{id:raw.id},5000).catch(()=>{});return;}
+        session=standbyId=raw.id;vlcUI.setStream(raw,{early:true});
+      }catch{}
+    }
+    if(token!==generation||(typeof externalPlayback!=='undefined'&&externalPlayback))return;
+    if(newChannel||['watch','reconnect','global-defaults','reset-defaults'].includes(reason)){await restorePreferences(channel,token);if(token!==generation||(typeof externalPlayback!=='undefined'&&externalPlayback))return;}
+    const data=await api(isRecording?'/api/recordings/play':'/api/play',{...(isRecording?{recording:channel.id,offset:recordingOffset}:{channel:channel.id}),...(standbyId?{replace:standbyId}:{}),subtitle_translation:$('#subtitle-translation').value,mode:$('#mode').value,audio:Number($('#audio').value),frame_rate:$('#frame-rate').value,codec:$('#codec').value,audio_bitrate_kbps:Number($('#audio-bitrate').value)||160,compatibility:$('#compatibility').value,bitrate_kbps:Number($('#bitrate').value),max_height:Number($('#resolution').value),deinterlacer:$('#deinterlacer').value,...subtitleRequest()});
+    if(token!==generation){if(!data.passthrough)await api('/api/stop',{id:data.id});return;}
     session=data.id;
     vlcUI.setStream(data,{early:true});
+    if(data.passthrough||(typeof externalPlayback!=='undefined'&&externalPlayback))return;
     if(isRecording)updateRecording(data.recording);
     if(sleepTimer.check())return;
     await sleepTimer.sync();if(token!==generation)return;
