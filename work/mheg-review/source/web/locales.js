@@ -1147,10 +1147,6 @@ window.TaoMessages={
   "zh-Hant": "電視直播",
   "ja": "ライブテレビ"
  },
- "LIVE TV. YOUR WAY.": {
-  "zh-Hant": "直播電視，隨你選擇。",
-  "ja": "ライブテレビを、あなたらしく。"
- },
  "Landscape full screen with data": {
   "zh-Hant": "連資料廣播橫向全屏",
   "ja": "データ付き横向き全画面"
@@ -2106,6 +2102,10 @@ window.TaoMessages={
  "This recording is unavailable for your account.": {
   "zh-Hant": "此帳戶無法存取這段錄影。",
   "ja": "このアカウントではこの録画を利用できません。"
+ },
+ "Thou art the Light of the World": {
+  "zh-Hant": "爾乃世之光",
+  "ja": "汝は世の光なり"
  },
  "Three-hour television guide": {
   "zh-Hant": "三小時電視節目表",

@@ -18,7 +18,9 @@ assert.equal(i.resolve({all_users:'default',global_default:'zh-Hant'},'default')
 assert.equal(i.resolve({all_users:'ja',global_default:'en'},'zh-Hant'),'ja');
 assert.equal(i.resolve({all_users:'<script>',global_default:'bad'},'bad'),'en');
 const original='NHK ニュース · Home';assert.equal(i.t(original),original);
-assert.equal(i.t('Thou art the Light of the World'),'Thou art the Light of the World');
+assert.equal(context().window.TaoI18n.t('Thou art the Light of the World'),'Thou art the Light of the World');
+assert.equal(context('en',false,'default','default','zh-Hant').window.TaoI18n.t('Thou art the Light of the World'),'爾乃世之光');
+assert.equal(i.t('Thou art the Light of the World'),'汝は世の光なり');
 assert.equal(i.t('Now running under a blue cheongsam'),'Now running under a blue cheongsam');
 assert.equal(i.t('CPU'), 'CPU');
 // Translate marked application UI only. No full-document text walking or innerHTML.
