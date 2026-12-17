@@ -26,7 +26,7 @@ try {
     $data = $Matches[1].Replace('-','+').Replace('_','/')
     $data += '=' * ((4 - $data.Length % 4) % 4)
     $url = [Text.Encoding]::ASCII.GetString([Convert]::FromBase64String($data))
-    if ($url -cnotmatch '^https?://[A-Za-z0-9._:\[\]-]+/(?:tvh/[a-f0-9]{32}/)?hls/[a-f0-9]{32}/[a-f0-9]{48}/(?:master|index)\.m3u8$') { throw 'Invalid stream' }
+    if ($url -cnotmatch '^https?://[A-Za-z0-9._:\[\]-]+/(?:tvh/[a-f0-9]{32}/)?(?:hls/[a-f0-9]{32}/[a-f0-9]{48}/(?:master|index)\.m3u8|ts/[a-f0-9]{32}/[a-f0-9]{48}/stream\.ts)$') { throw 'Invalid stream' }
     $parsed = [Uri]$url
     if (!$parsed.IsAbsoluteUri -or !$parsed.Host -or $parsed.UserInfo -or $parsed.Query -or $parsed.Fragment -or $parsed.Port -lt 1 -or $parsed.Port -gt 65535) { throw 'Invalid address' }
     $candidates = @("$env:ProgramFiles\VideoLAN\VLC\vlc.exe", "${env:ProgramFiles(x86)}\VideoLAN\VLC\vlc.exe", "$env:LOCALAPPDATA\Programs\VideoLAN\VLC\vlc.exe")

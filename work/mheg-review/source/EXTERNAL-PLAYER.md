@@ -1,22 +1,43 @@
-# Open in VLC / HLS Playback
+# Open in VLC / HLS & Original TS Playback
 
 Start a channel or recording, then choose **Open in VLC** beside the playback
-actions. Install VLC on the **viewing device** first. The HLS Playback dialog
-keeps **Download playlist**, **Copy HLS link**, **Resume in TaoHub** and desktop
-setup available if launching is blocked. The stream uses the selected quality,
-audio/subtitle choices and existing account limits; no additional playback slot
-or TVheadend connection credentials are exported.
+actions. Install VLC on the **viewing device** first. The player dialog keeps
+**Download playlist**, **Copy HLS link** / **Copy stream link**, **Resume in
+TaoHub**, stream format switching (when permitted), and desktop setup available
+if launching is blocked.
+
+## Stream modes (Playback settings → Open in VLC)
+
+- **Transcoded HLS (default)**: Exports the active session's transcoded HLS stream
+  with the selected quality, audio/subtitle choices and existing account limits.
+- **Original TS · No transcoding (all tracks)**: Available for unrestricted
+  accounts (named administrators or accounts/guests without lower bitrate,
+  resolution, fps, or codec limits) on both **live TV** and **recordings**:
+  - **Live TV** relays Tvheadend's single-service `profile=pass` MPEG-TS stream
+    directly, keeping all original video, audio, subtitle and data tracks untouched.
+  - **Recordings** relays the original recording file with HTTP byte-range (`Range` /
+    `206`) seeking support.
+  - Opening the original stream stops server-side FFmpeg transcoding for that
+    session immediately, and can launch as soon as `/api/play` or `/api/recordings/play`
+    returns without waiting for HLS transcoding segments. Restricted accounts stay
+    on transcoded HLS automatically.
+
+No additional playback slot or Tvheadend connection credentials are exported.
 
 ## Platforms
 
 | Device | Launch method | First-time setup |
 |---|---|---|
 | iPhone / iPad | `vlc-x-callback://x-callback-url/stream?url=…` | Install VLC; allow the browser to open it |
-| Android browser | Explicit `intent:` for `org.videolan.vlc` | Install VLC; allow external apps |
+| Android browser | Explicit `intent:` for `org.videolan.vlc` (`application/vnd.apple.mpegurl` for HLS, `video/mp2t` for Original TS) | Install VLC; allow external apps |
 | Windows | TaoHub's `taohub-vlc:` handler | Download `windows.ps1`; run `powershell -NoProfile -ExecutionPolicy Bypass -File .\windows.ps1` |
 | macOS | TaoHub's `taohub-vlc:` handler → VLC AppleScript `OpenURL` | Download `macos.command`; run `bash macos.command` |
 | Linux | TaoHub's `taohub-vlc:` handler → VLC argument vector | Install VLC, Python3, xdg-utils; download `linux.sh`; run `bash linux.sh` |
 | Android / Android TV client | Fresh explicit Android VLC Intent | Updated client0.5.1 and server; TV Playback menu → Open in VLC (HLS) |
+
+> If you previously installed an older desktop launcher before **Original TS**
+> support was added, download and run the setup script once again on your viewing
+> computer so it accepts `/ts/.../stream.ts` URLs as well as HLS playlists.
 
 Desktop setup changes only the user's dedicated TaoHub launcher/protocol.
 It does not install VLC, enable a local HTTP service or change default video file

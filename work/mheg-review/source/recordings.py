@@ -371,13 +371,19 @@ def start(app, handler, body):
                 raise ValueError('The simultaneous playback limit has been reached. Stop another player first.')
             item=RecordingPlayback(record['channel'],**options)
             item.recording=record;item.recording_offset=offset;item.owner=handler.principal['owner']
+            raw_check = getattr(app, 'raw_ts_principal_allowed', None)
+            item.raw_ts_allowed = bool(raw_check(handler.principal)) if callable(raw_check) else False
             item.recording_data_ready = False
             # FFmpeg's existing readrate/seek controls this stream. Starting or
             # seeking a recording creates a new bridge/receiver, discarding the
             # previous file position's carousel rather than opening live TV.
             bridge.on_chunk = lambda block: push_data(item, block)
             app.SESSIONS[item.id]=item
-        return {'id':item.id,'recording':record,'offset':offset}
+        result = {'id':item.id,'recording':record,'offset':offset}
+        external = item.external_urls() if callable(getattr(item, 'external_urls', None)) else None
+        if external is not None:
+            result['external'] = external
+        return result
     except Exception:
         bridge.close();raise
 

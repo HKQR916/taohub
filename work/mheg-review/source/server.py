@@ -241,6 +241,20 @@ def intel_dvb_overlay_available():
     return _intel_dvb_overlay_capability(VAAPI_DEVICE,int(time.monotonic()//300))
 
 
+def raw_ts_principal_allowed(principal):
+    if not ACCESS.config['enabled']:
+        return True
+    if not principal:
+        return False
+    if principal.get('role') == 'admin' and principal.get('username'):
+        return True
+    policy = principal.get('limits', {})
+    return (policy.get('max_bitrate_kbps', 0) >= 40000
+            and policy.get('max_height', 0) >= 2160
+            and policy.get('max_fps', 0) >= 60
+            and set(policy.get('codecs', [])) == {'h264', 'h265'})
+
+
 def resolve_transcoding(settings, hardware, overrides=None):
     overrides = overrides or {}
     values = {**settings, **overrides}
@@ -1213,6 +1227,11 @@ class Playback:
         self.owner = None
         self.source_profile = _PROFILE_ID
         self.protected = ACCESS.config['enabled']
+        self.raw_ts_allowed = False
+        self.passthrough = False
+        self.raw_lock = threading.Lock()
+        self.raw_streams = set()
+        self.raw_reader = 0
         self.folder = WORK / self.id
         self.folder.mkdir()
         self.last_seen = time.monotonic()
@@ -1288,10 +1307,10 @@ class Playback:
         try:
             with upstream('/stream/channel/' + self.channel, {'profile': 'pass'}, connection=self.connection) as stream:
                 self.response = stream
-                while not self.closed:
+                while not self.closed and not getattr(self, 'passthrough', False):
                     block = stream.read(32768)
                     if not block:
-                        if not self.closed:
+                        if not self.closed and not getattr(self, 'passthrough', False):
                             self.error = 'Tvheadend ended the stream. Select the channel to reconnect.'
                         break
                     self.feed_input.write(block)
@@ -1299,9 +1318,10 @@ class Playback:
                     if decoder:
                         decoder.push(block)
         except HTTPError as exc:
-            self.error = f'Tvheadend returned HTTP {exc.code}. Check Connection settings and account access.'
+            if not getattr(self, 'passthrough', False):
+                self.error = f'Tvheadend returned HTTP {exc.code}. Check Connection settings and account access.'
         except (URLError, TimeoutError, OSError):
-            if not self.closed and self.proc.poll() is None:
+            if not self.closed and not getattr(self, 'passthrough', False) and self.proc.poll() is None:
                 self.error = 'The Tvheadend stream was interrupted. Check the connection.'
         finally:
             try:
@@ -1309,8 +1329,41 @@ class Playback:
             except (OSError, ValueError):
                 pass
 
+    def external_urls(self):
+        if not re.fullmatch(r'[a-f0-9]{48}', getattr(self, 'media_token', '')):
+            return None
+        urls = {'url': '/hls/' + self.id + '/' + self.media_token + ('/master.m3u8' if (self.folder / 'master.m3u8').exists() else '/index.m3u8')}
+        if getattr(self, 'raw_ts_allowed', False):
+            urls['raw_url'] = '/ts/' + self.id + '/' + self.media_token + '/stream.ts'
+        return urls
+
+    def enter_passthrough(self):
+        lock = getattr(self, 'raw_lock', None)
+        if lock is None:
+            self.raw_lock = lock = threading.Lock()
+        with lock:
+            if getattr(self, 'closed', False) or getattr(self, 'passthrough', False):
+                return
+            self.passthrough = True
+            datacast = getattr(self, 'datacast', None)
+            captions = getattr(self, 'captions', None)
+            self.datacast = None
+            self.captions = None
+        if datacast:
+            datacast.close()
+        if captions:
+            captions.close()
+        terminate_encoder(getattr(self, 'interleaver', None))
+        terminate_encoder(getattr(self, 'proc', None))
+
     def status(self):
         self.last_seen = time.monotonic()
+        url_path = '/hls/' + self.id + ('/' + self.media_token if getattr(self, 'protected', False) else '') + ('/master.m3u8' if (self.folder / 'master.m3u8').exists() else '/index.m3u8')
+        if getattr(self, 'passthrough', False):
+            return {'id': self.id, 'ready': True, 'passthrough': True, 'error': self.error,
+                    'url': url_path, 'external': self.external_urls(),
+                    'output': self.output, 'recording': getattr(self, 'recording', None),
+                    'offset': getattr(self, 'recording_offset', 0), 'finished': False}
         playlist = self.folder / 'index.m3u8'
         # Native HLS needs a live window before starting; a single first segment
         # is not yet a useful playback buffer.
@@ -1331,12 +1384,23 @@ class Playback:
         if not ready and time.monotonic() - self.created > 40 and not self.error:
             self.error = 'Stream preparation timed out. Stop playback and check the Tvheadend source.'
         return {'id': self.id, 'ready': ready, 'error': self.error,
-                'url': '/hls/' + self.id + ('/' + self.media_token if getattr(self, 'protected', False) else '') + ('/master.m3u8' if (self.folder / 'master.m3u8').exists() else '/index.m3u8'),
-                'external': {'url': '/hls/' + self.id + '/' + self.media_token + ('/master.m3u8' if (self.folder / 'master.m3u8').exists() else '/index.m3u8')} if re.fullmatch(r'[a-f0-9]{48}', getattr(self, 'media_token', '')) else None,
+                'url': url_path, 'external': self.external_urls(),
                 'output': self.output, 'recording': getattr(self, 'recording', None), 'offset': getattr(self, 'recording_offset', 0), 'finished': bool(getattr(self, 'recording', None) and self.proc.poll() == 0)}
 
     def stop(self):
         self.closed = True
+        raw_lock = getattr(self, 'raw_lock', None)
+        streams = ()
+        if raw_lock:
+            with raw_lock:
+                streams = list(getattr(self, 'raw_streams', ()))
+                if hasattr(self, 'raw_streams'):
+                    self.raw_streams.clear()
+        for raw in streams:
+            try:
+                raw.close()
+            except OSError:
+                pass
         sleep_timer = getattr(self, 'sleep_timer', None)
         if sleep_timer:
             sleep_timer.cancel()
@@ -1567,9 +1631,190 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, format, *args):
         # Paths contain no upstream credentials. Avoid logging playback IDs.
-        if args and re.match(r'(?:GET|HEAD) /(?:hls|api/session|api/native-decode)/', str(args[0])):
+        if args and re.match(r'(?:GET|HEAD) /(?:hls|ts|api/session|api/native-decode)/', str(args[0])):
             return
         super().log_message(format, *args)
+
+    def raw_ts_allowed(self, item):
+        if not item or isinstance(item, native_decode.RawSession):
+            return False
+        if not ACCESS.config['enabled']:
+            return True
+        with ACCESS.lock:
+            owner = getattr(item, 'owner', '') or ''
+            if owner.startswith('account:'):
+                name = owner[len('account:'):]
+                account = ACCESS.account(name)
+                if not account:
+                    return False
+                principal = {**account, 'username': name}
+            elif owner.startswith('guest:'):
+                principal = {'username': None, 'role': 'viewer',
+                             'limits': copy.deepcopy(ACCESS.config.get('guest_limits', DEFAULT_LIMITS))}
+            else:
+                return False
+        return raw_ts_principal_allowed(principal)
+
+    def serve_raw_ts(self, session_id, token):
+        with LOCK:
+            item = SESSIONS.get(session_id)
+        if (not item or isinstance(item, native_decode.RawSession)
+                or getattr(item, 'closed', False)
+                or not secrets.compare_digest(getattr(item, 'media_token', ''), token)
+                or not self.playback_allowed(item)
+                or not self.raw_ts_allowed(item)):
+            return self.send(404, {'error': 'This playback session has ended.'})
+        item.last_seen = time.monotonic()
+        conn = getattr(item, 'connection', None) or connection_snapshot()
+        rec = getattr(item, 'recording', None)
+        if rec:
+            headers = {}
+            requested = self.headers.get('Range')
+            if requested:
+                if len(requested) > 100 or not re.fullmatch(r'bytes=(?:\d+-\d*|-\d+)', requested):
+                    return self.send(416, {'error': 'Use a single byte range.'})
+                headers['Range'] = requested
+            if self.command != 'HEAD':
+                item.enter_passthrough()
+            try:
+                source = upstream('/dvrfile/' + rec['id'], connection=conn, headers=headers,
+                                  method='HEAD' if self.command == 'HEAD' else 'GET', timeout=30)
+            except HTTPError as error:
+                if error.code != 416:
+                    raise
+                error.close()
+                return self.send(416, {'error': 'This byte range is unavailable.'})
+            raw_lock = getattr(item, 'raw_lock', None)
+            if raw_lock is None:
+                item.raw_lock = raw_lock = threading.Lock()
+            if not hasattr(item, 'raw_streams'):
+                item.raw_streams = set()
+            with raw_lock:
+                if getattr(item, 'closed', False):
+                    source.close()
+                    return self.send(404, {'error': 'This playback session has ended.'})
+                item.raw_streams.add(source)
+            try:
+                code = getattr(source, 'status', 200)
+                if code not in (200, 206):
+                    return self.send(502, {'error': 'Unable to open this recording.'})
+                content_type = source.headers.get('Content-Type', '').split(';', 1)[0].strip().lower()
+                mime = content_type if content_type in (
+                    'video/mp2t', 'video/x-matroska', 'video/mp4', 'video/mpeg', 'video/webm',
+                    'audio/mpeg', 'audio/aac', 'audio/mp4', 'audio/ogg', 'audio/flac', 'audio/wav'
+                ) else 'video/mp2t'
+                self.send_response(code)
+                self.extra_headers()
+                self.send_header('Content-Type', mime)
+                for name, pattern in (('Content-Length', r'\d{1,20}'), ('Content-Range', r'bytes \d+-\d+/\d+')):
+                    value = source.headers.get(name, '')
+                    if re.fullmatch(pattern, value):
+                        self.send_header(name, value)
+                self.send_header('Accept-Ranges', 'bytes')
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.send_header('Connection', 'close')
+                self.end_headers()
+                self.close_connection = True
+                if self.command != 'HEAD':
+                    checked_at = time.monotonic()
+                    try:
+                        while True:
+                            block = source.read(65536)
+                            if not block:
+                                break
+                            now = time.monotonic()
+                            item.last_seen = now
+                            if now - checked_at >= 2:
+                                with LOCK:
+                                    active = SESSIONS.get(session_id) is item
+                                if (not active or getattr(item, 'closed', False)
+                                        or not self.playback_allowed(item)
+                                        or not self.raw_ts_allowed(item)):
+                                    break
+                                checked_at = now
+                            self.wfile.write(block)
+                    except (OSError, TimeoutError):
+                        pass
+            finally:
+                with raw_lock:
+                    item.raw_streams.discard(source)
+                try:
+                    source.close()
+                except OSError:
+                    pass
+            return
+
+        if self.command == 'HEAD':
+            self.send_response(200)
+            self.extra_headers()
+            self.send_header('Content-Type', 'video/mp2t')
+            self.send_header('Accept-Ranges', 'none')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Connection', 'close')
+            self.end_headers()
+            self.close_connection = True
+            return
+
+        item.enter_passthrough()
+        source = upstream('/stream/channel/' + item.channel, {'profile': 'pass'}, timeout=12, connection=conn)
+        raw_lock = getattr(item, 'raw_lock', None)
+        if raw_lock is None:
+            item.raw_lock = raw_lock = threading.Lock()
+        if not hasattr(item, 'raw_streams'):
+            item.raw_streams = set()
+        superseded = ()
+        with raw_lock:
+            if getattr(item, 'closed', False):
+                source.close()
+                return self.send(404, {'error': 'This playback session has ended.'})
+            item.raw_reader = getattr(item, 'raw_reader', 0) + 1
+            reader_id = item.raw_reader
+            superseded = list(item.raw_streams)
+            item.raw_streams.clear()
+            item.raw_streams.add(source)
+        for old in superseded:
+            try:
+                old.close()
+            except OSError:
+                pass
+        try:
+            self.send_response(200)
+            self.extra_headers()
+            self.send_header('Content-Type', 'video/mp2t')
+            self.send_header('Accept-Ranges', 'none')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Connection', 'close')
+            self.end_headers()
+            self.close_connection = True
+            checked_at = time.monotonic()
+            try:
+                while True:
+                    block = source.read(32768)
+                    if not block:
+                        break
+                    now = time.monotonic()
+                    item.last_seen = now
+                    with LOCK:
+                        active = SESSIONS.get(session_id) is item
+                    if not active or getattr(item, 'closed', False) or getattr(item, 'raw_reader', 0) != reader_id:
+                        break
+                    if now - checked_at >= 2:
+                        if not self.playback_allowed(item) or not self.raw_ts_allowed(item):
+                            break
+                        checked_at = now
+                    self.wfile.write(block)
+            except (OSError, TimeoutError):
+                pass
+        finally:
+            with raw_lock:
+                item.raw_streams.discard(source)
+            try:
+                source.close()
+            except OSError:
+                pass
 
     def send(self, code, data, mime='application/json; charset=utf-8', cache='no-store'):
         if isinstance(data, (dict, list)):
@@ -1687,6 +1932,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(404, {'error': 'This stream segment is not ready.'})
             mime = 'application/vnd.apple.mpegurl' if path.endswith('.m3u8') else ('text/vtt; charset=utf-8' if path.endswith('.vtt') else 'video/mp2t' if path.endswith('.ts') else 'video/mp4')
             return self.send(200, data, mime) if path.endswith('.m3u8') else self.send_media(data, mime)
+        raw = re.fullmatch(r'/ts/([a-f0-9]{32})/([a-f0-9]{48})/stream\.ts', path)
+        if raw:
+            return self.serve_raw_ts(raw[1], raw[2])
         if path == '/' and not self.identity():
             return self.send(200, self.interface_page(ROOT / 'web/login.html'), 'text/html; charset=utf-8')
         if not self.require():
@@ -1884,6 +2132,8 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 item = SESSIONS.get(path.rsplit('/', 1)[-1])
                 data = item.status() if self.owns(item) else None
+            if data and isinstance(data.get('external'), dict) and 'raw_url' in data['external'] and not self.raw_ts_allowed(item):
+                data['external'] = {k: v for k, v in data['external'].items() if k != 'raw_url'}
             return self.send(200 if data else 404, data or {'error': 'This playback session has ended.'})
         match = re.fullmatch(r'/hls/([a-f0-9]{32})/((?:index|master|captions)\.m3u8|(?:caption\d{8}|captions)\.vtt|init\.mp4|seg\d{8}\.(?:ts|m4s))', path)
         if match:
@@ -1904,6 +2154,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(404, {'error': 'This stream segment is not ready.'})
             mime = 'application/vnd.apple.mpegurl' if path.endswith('.m3u8') else ('text/vtt; charset=utf-8' if path.endswith('.vtt') else 'video/mp2t' if path.endswith('.ts') else 'video/mp4')
             return self.send(200, data, mime) if path.endswith('.m3u8') else self.send_media(data, mime)
+        raw = re.fullmatch(r'/ts/([a-f0-9]{32})/([a-f0-9]{48})/stream\.ts', path)
+        if raw:
+            return self.serve_raw_ts(raw[1], raw[2])
         if re.fullmatch(r'/backgrounds/[1-9][0-9]{0,3}\.jpg',path):
             file=ROOT/'web'/path.lstrip('/')
             if not file.is_file():return self.send(404,{'error':'Photo not found.'})
@@ -2180,8 +2433,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(429, {'error': 'Your account has reached its simultaneous playback limit.'})
                 item = Playback(channel,*[options[k] for k in ('mode','audio','frame_rate','subtitle','canvas','codec','bitrate_kbps','processing','subtitle_canvas','subtitle_codec','compatibility')],max_height=options['max_height'],deinterlacer=options['deinterlacer'],translation=options['translation'],cpu_preset=options['cpu_preset'],vaapi_quality=options['vaapi_quality'],closed_caption=options['closed_caption'])
                 item.owner = self.principal['owner']
+                item.raw_ts_allowed = raw_ts_principal_allowed(self.principal)
                 SESSIONS[item.id] = item
-            self.send(200, {'id': item.id})
+            payload = {'id': item.id}
+            if isinstance(Playback, type) and isinstance(item, Playback):
+                payload['external'] = item.external_urls()
+            self.send(200, payload)
         except PlaybackUnavailable as exc:
             self.send(503, {'error': str(exc)})
         except recordings.DvrConflict as exc:

@@ -1,3 +1,12 @@
+# Original TS / stream passthrough for Open in VLC — 2026-12-17 (v0.32.13)
+
+1. Local verification after final edits:
+   - `python3 -m unittest discover -s tests` (in `work/mheg-review/source/`, after all Python edits): `410` tests OK (`8` optional-dependency skips). Updated `tests/test_vlc.py` verifies live TV `/stream/channel/<id>?profile=pass` passthrough, recording `/dvrfile/<id>` HTTP `Range` (`206`) passthrough & invalid `416` rejection, stopping FFmpeg transcoding (`passthrough=True`), session-scoped token isolation, restricted viewer exclusion (`raw_url` omitted & `/ts/` `404` before upstream), `tvh_profiles.rewrite_urls`, and Linux launcher acceptance of `.ts` links.
+   - All `26` `tests/*.cjs` Node suites passed (including `tests/test_vlc.cjs` mode persistence / early readiness / Android `video/mp2t` Intent / restricted fallback / app handoff slice and `tests/test_service_worker.cjs`), all `31` `web/*.js` syntax checks passed, and `bash -n install.sh` passed.
+   - `python3 -m unittest discover -s tools/tests`: `20` tests OK.
+2. Unverified / remaining checks:
+   - Interactive live TV and recording playback in physical VLC desktop (Windows/macOS/Linux), iOS (`vlc-x-callback`), and Android (`intent:`) apps and host container deployment remain unexercised until user-confirmed rollout.
+
 # Recording playback fix and live recording controls — 2026-12-17 (v0.32.12)
 
 1. Local test suite in `work/mheg-review/source/` (after final application edit):

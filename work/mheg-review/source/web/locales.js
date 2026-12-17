@@ -2759,5 +2759,19 @@ window.TaoMessages={
  "Recording stopped.":{"zh-Hant": "已停止錄影。", "ja": "録画を停止しました。"},
  "No recording profile is available in Tvheadend.":{"zh-Hant": "Tvheadend 沒有可用的錄影設定檔。", "ja": "Tvheadend で利用可能な録画プロファイルがありません。"},
  "Default instant record time must be between 1 and 1440 whole minutes.":{"zh-Hant": "預設即時錄影時長必須為 1 至 1440 的整數分鐘。", "ja": "クイック録画の既定時間は 1〜1440 の整数分で指定してください。"},
- "Recording settings changed. Latest values loaded; review them and save again.":{"zh-Hant": "錄影設定已變更。已載入最新數值，請確認後再儲存。", "ja": "録画設定が変更されました。最新の値を読み込みましたので確認して再保存してください。"}
+ "Recording settings changed. Latest values loaded; review them and save again.":{"zh-Hant": "錄影設定已變更。已載入最新數值，請確認後再儲存。", "ja": "録画設定が変更されました。最新の値を読み込みましたので確認して再保存してください。"},
+ "VLC stream format":{"zh-Hant": "VLC 串流格式", "ja": "VLC ストリーム形式"},
+ "Transcoded HLS (default)":{"zh-Hant": "轉碼 HLS（預設）", "ja": "トランスコード HLS（既定）"},
+ "Original TS · No transcoding (all tracks)":{"zh-Hant": "原始 TS · 不轉碼（全部軌道）", "ja": "オリジナル TS · 無変換（全トラック）"},
+ "Saved on this device. Original TS passes all live TV and recording tracks directly to VLC without transcoding.":{"zh-Hant": "保存在此裝置。原始 TS 會將直播電視及錄影的全部軌道直接傳送至 VLC，不經轉碼。", "ja": "この端末に保存されます。オリジナル TS はライブと録画の全トラックを無変換で直接 VLC に渡します。"},
+ "Original TS Playback":{"zh-Hant": "原始 TS 播放", "ja": "オリジナル TS 再生"},
+ "Original TS Playback: Open in VLC":{"zh-Hant": "原始 TS 播放：以 VLC 開啟", "ja": "オリジナル TS 再生：VLC で開く"},
+ "Copy stream link":{"zh-Hant": "複製串流連結", "ja": "ストリームリンクをコピー"},
+ "Private stream link":{"zh-Hant": "私人串流連結", "ja": "プライベートストリームリンク"},
+ "Stream link copied.":{"zh-Hant": "已複製串流連結。", "ja": "ストリームリンクをコピーしました。"},
+ "VLC must be installed on this device. All original tracks (video, audio and subtitles) pass through directly without transcoding. Desktop systems need the updated one-time launcher setup below. If VLC does not open, download the playlist and open it with VLC.":{"zh-Hant": "此裝置必須先安裝 VLC。所有原始軌道（視訊、音訊及字幕）均直接透傳，不經轉碼。電腦端需先完成下方更新後的一次性啟動器設定；若無法直接開啟，可下載播放清單並用 VLC 開啟。", "ja": "この端末に VLC をインストールしておく必要があります。映像・音声・字幕を含むすべての元トラックが無変換でそのまま渡されます。パソコンでは下の更新版ランチャー設定が必要です。開けない場合はプレイリストをダウンロードして VLC で開いてください。"},
+ "Run setup on the viewing computer, not the TaoHub server. Linux also requires Python 3 and xdg-utils. Re-run setup once if you previously installed an older launcher and want desktop Original TS links. Add --uninstall on macOS/Linux or -Uninstall on Windows to remove the launcher. Browser or macOS security prompts may still require confirmation.":{"zh-Hant": "請於觀看用的電腦執行設定（勿在 TaoHub 伺服器執行）；Linux 另須具備 Python 3 與 xdg-utils。若曾安裝舊版啟動器而需在電腦開啟原始 TS 連結，請重新執行一次設定。於 macOS／Linux 加上 --uninstall，或於 Windows 加上 -Uninstall 即可移除啟動器；瀏覽器或 macOS 安全提示仍可能需要確認。", "ja": "TaoHub サーバーではなく視聴用のパソコンで設定を実行してください。Linux では Python 3 と xdg-utils も必要です。以前のランチャーを導入済みでオリジナル TS リンクを使う場合は、設定を一度再実行してください。macOS／Linux は --uninstall、Windows は -Uninstall で削除できます。ブラウザーや macOS の確認ダイアログが出る場合があります。"},
+ "Web playback stopped for direct passthrough. VLC receives the original stream with all tracks and no transcoding.":{"zh-Hant": "已停止網頁播放並切換至直接透傳。VLC 會直接接收包含全部軌道的原始串流，不經轉碼。", "ja": "Web 再生を停止して直接パススルーに切り替えました。VLC は無変換ですべてのトラックを含む元ストリームを受信します。"},
+ "Playing original stream in VLC (no transcoding). Use Reconnect to return to TaoHub.":{"zh-Hant": "正在 VLC 播放原始串流（不轉碼）。按「重新連線」即可返回 TaoHub。", "ja": "VLC で元ストリームを無変換再生しています。TaoHub に戻るには「再接続」を使ってください。"},
+ "No current TaoHub stream.":{"zh-Hant": "目前沒有可開啟的 TaoHub 串流。", "ja": "開ける TaoHub ストリームがありません。"}
 };

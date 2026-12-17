@@ -33,7 +33,7 @@ on open location launchURI
         if decodedData is missing value then return
         set streamText to current application's NSString's alloc()'s initWithData:decodedData encoding:(current application's NSUTF8StringEncoding)
         if streamText is missing value then return
-        set matchRange to streamText's rangeOfString:"^https?://[A-Za-z0-9._:\\[\\]-]+/(?:tvh/[a-f0-9]{32}/)?hls/[a-f0-9]{32}/[a-f0-9]{48}/(?:master|index)\\.m3u8$" options:(current application's NSRegularExpressionSearch)
+        set matchRange to streamText's rangeOfString:"^https?://[A-Za-z0-9._:\\[\\]-]+/(?:tvh/[a-f0-9]{32}/)?(?:hls/[a-f0-9]{32}/[a-f0-9]{48}/(?:master|index)\\.m3u8|ts/[a-f0-9]{32}/[a-f0-9]{48}/stream\\.ts)$" options:(current application's NSRegularExpressionSearch)
         if (|length| of matchRange) is not (streamText's |length|()) then return
         set streamURL to streamText as text
         tell application "VLC"

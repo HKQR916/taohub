@@ -27,7 +27,7 @@ def source_of(item):
 def rewrite_urls(value,profile,key=None):
     if isinstance(value,dict):return {k:rewrite_urls(v,profile,k) for k,v in value.items()}
     if isinstance(value,list):return [rewrite_urls(v,profile,key) for v in value]
-    if isinstance(value,str) and key in ('url','artwork','logo','download_url','stream_url','thumbnail') and value.startswith(('/hls/','/api/','/artwork/','/logo/','/logos/','/channel-logo/')):
+    if isinstance(value,str) and key in ('url','raw_url','artwork','logo','download_url','stream_url','thumbnail') and value.startswith(('/hls/','/ts/','/api/','/artwork/','/logo/','/logos/','/channel-logo/')):
         return '/tvh/'+profile+value
     return value
 
@@ -174,7 +174,7 @@ def install(root):
         def do_HEAD(self):self.dispatch('HEAD')
         def do_POST(self):self.dispatch('POST')
         def log_message(self,fmt,*args):
-            safe=tuple(re.sub(r'/(?:hls|api/session|api/captions|api/native-decode)/[^ ?\"]+','/[private]',str(a)) for a in args)
+            safe=tuple(re.sub(r'/(?:hls|ts|api/session|api/captions|api/native-decode)/[^ ?\"]+','/[private]',str(a)) for a in args)
             return BaseHTTPRequestHandler.log_message(self,fmt,*safe)
         def dispatch(self,method):
             original_path=self.path;original_file=self.rfile;body=b'';self._tvh_sensitive=False
@@ -203,11 +203,11 @@ def install(root):
                     if not isinstance(value,dict):raise ValueError('Provide TVH server settings.')
                     data=registry.save(self.principal,value)
                     return original_handlers['default'].send(self,200 if data else 409,data or {'error':'TVH server settings changed. Reload before saving.'})
-                sensitive=(path.startswith('/api/') and path not in GLOBAL and not path.startswith(('/api/interface-fonts','/api/interface-language'))) or path.startswith(('/hls/','/artwork/','/logo/','/logos/','/channel-logo/'))
+                sensitive=(path.startswith('/api/') and path not in GLOBAL and not path.startswith(('/api/interface-fonts','/api/interface-language'))) or path.startswith(('/hls/','/ts/','/artwork/','/logo/','/logos/','/channel-logo/'))
                 profile=requested or 'default';self._tvh_sensitive=sensitive
                 if sensitive:
-                    media=re.fullmatch(r'/hls/([a-f0-9]{32})/([a-f0-9]{48})/[^/]+',path)
-                    session_match=re.match(r'^/(?:api/(?:session|captions|data-broadcast|native-decode)|hls)/([a-f0-9]{32})(?:/|$)',path)
+                    media=re.fullmatch(r'/(?:hls|ts)/([a-f0-9]{32})/([a-f0-9]{48})/[^/]+',path)
+                    session_match=re.match(r'^/(?:api/(?:session|captions|data-broadcast|native-decode)|hls|ts)/([a-f0-9]{32})(?:/|$)',path)
                     item=None
                     if session_match:
                         with root.LOCK:item=root.SESSIONS.get(session_match[1])

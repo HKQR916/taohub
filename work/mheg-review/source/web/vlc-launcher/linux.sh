@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 def stream_url(uri):
  if not isinstance(uri,str) or len(uri)>8192 or not re.fullmatch(r'taohub-vlc://open/[A-Za-z0-9_-]+',uri):raise ValueError('Invalid launch link')
  payload=uri.rsplit('/',1)[1];url=base64.b64decode(payload+'='*(-len(payload)%4),altchars=b'-_',validate=True).decode('ascii')
- if not re.fullmatch(r'https?://[A-Za-z0-9._:\\[\\]-]+/(?:tvh/[a-f0-9]{32}/)?hls/[a-f0-9]{32}/[a-f0-9]{48}/(?:master|index)\\.m3u8',url):raise ValueError('Invalid TaoHub stream')
+ if not re.fullmatch(r'https?://[A-Za-z0-9._:\\[\\]-]+/(?:tvh/[a-f0-9]{32}/)?(?:hls/[a-f0-9]{32}/[a-f0-9]{48}/(?:master|index)\\.m3u8|ts/[a-f0-9]{32}/[a-f0-9]{48}/stream\\.ts)',url):raise ValueError('Invalid TaoHub stream')
  parsed=urlsplit(url)
  if not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.port is not None and not 1<=parsed.port<=65535:raise ValueError('Invalid stream address')
  return url

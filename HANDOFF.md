@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.12. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.13. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,20 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.13 — 2026-12-17
+
+- **Original TS / stream passthrough for Open in VLC (`server.py`, `recordings.py`, `tvh_profiles.py`, `web/*`)**:
+  - Added per-device **Open in VLC** mode selector (`#vlc-stream-mode` in Playback settings + in-dialog `#vlc-dialog-mode`, stored under `taohub-vlc-stream-mode`): **Transcoded HLS (default)** or **Original TS · No transcoding (all tracks)**.
+  - Added session-scoped `/ts/<session_id>/<media_token>/stream.ts` (and `/tvh/<profile>/ts/...` via `tvh_profiles.py`):
+    - **Live TV**: relays Tvheadend `/stream/channel/<id>` with `profile=pass` (all video, audio, subtitle, and data tracks passed through).
+    - **Recordings**: relays `/dvrfile/<recording_id>` with HTTP `Range` (`206`) / `HEAD` / `416` validation.
+    - Calling `Playback.enter_passthrough()` stops server-side FFmpeg/interleaving immediately; `Playback.stop()` closes all active raw streams immediately on Stop, channel switch, logout, sleep timer, or revocation.
+    - Enforces `raw_ts_principal_allowed()` (signed-in admins or unrestricted principals only; restricted viewers keep transcoded HLS only), redacts `/ts/` tokens in logs, and updates all three desktop VLC launcher scripts to accept `.ts` URLs alongside HLS playlists.
+- **Local verification**:
+  - `python3 -m unittest discover -s tests`: `410` tests OK (`8` optional-dependency skips).
+  - All `26` `tests/*.cjs` Node suites, `31` `web/*.js` syntax checks, `bash -n install.sh`, and `20` `tools/tests` passed.
+  - Not yet deployed to `home`, `C`, or `NAS` containers (awaiting user confirmation) and not tested interactively against physical desktop/mobile VLC clients.
 
 ## v0.32.12 — 2026-12-17
 

@@ -86,8 +86,9 @@ project made for you to enjoy.
 - **AVS+ playback:** Flip on the optional `--avs-plus` media build if you watch
   AVS+ feeds — like a Zhongshan DTMB broadcast!
 - **Cozy everyday conveniences:** Auto-reconnect when a stream stalls past your
-  timeout, drift off with the sleep timer, or toss the HLS stream straight over
-  to your local VLC player.
+  timeout, drift off with the sleep timer, or toss either HLS or the untouched
+  **Original TS** stream (all tracks, no transcoding) straight over to your local
+  VLC player.
 - **Dress up your screen:** Flip between classic and TV-style themes, mix and
   match separate fonts for Chinese, Japanese and English, set server defaults, or
   tweak your own personal look with bundled Noto, LXGW WenKai and Liberation fonts.
@@ -405,7 +406,7 @@ and remaining physical-device notes.
 
 All application source, tests and Docker builds live inside
 `work/mheg-review/source/` — please keep that directory structure intact! This
-tour follows the v0.32.12 source snapshot; the screenshots are from an example
+tour follows the v0.32.13 source snapshot; the screenshots are from an example
 setup, so your own channels and device behavior may vary.
 
 ## Credits and notices

@@ -16,7 +16,7 @@ function applyInterfaceTheme(theme){
 const video = $('#video');
 let captionPlayer=null,recordingUI=null;
 let externalPlayback=false;
-const vlcUI=TaoVLC.mount({before:$('#stop'),onHandoff:handoffToExternal,onResume:()=>{if(selected)play(selected,'reconnect');},t:taoText});
+const vlcUI=TaoVLC.mount({before:$('#stop'),modeSelect:$('#vlc-stream-mode'),onHandoff:handoffToExternal,onResume:()=>{if(selected)play(selected,'reconnect');},t:taoText});
 let allChannels = [], allTags = [], nowEvents = {}, selected = null, session = null, hls = null;
 let filter = 'all', generation = 0, heartbeat = null;
 let sleepTimer=null;
@@ -419,17 +419,17 @@ function updateProcessingControls(){
  if($('#deinterlacer').value==='vaapi_bob'&&$('#mode').value!=='vaapi')$('#deinterlacer').value='bwdif';
  text($('#deinterlace-message'),copy||radio?taoText('Deinterlacing does not apply to this output.'):$('#deinterlacer').value==='vaapi_bob'?taoText('Intel GPU: VAAPI decode → bob → scale → encode. DVB / ARIB subtitle composition uses CPU and frame transfers. Source codec support is required.'):deinterlacerNames[$('#deinterlacer').value]+taoText(' uses CPU decoding / deinterlacing')+($('#mode').value==='vaapi'?taoText(' and Intel GPU encoding.'):taoText(' and CPU encoding.'))+taoText(' Auto preserves 50 / 59.94 / 60 fps; account limits still apply.'));
  $('#codec').disabled=sourceRadio;$('#bitrate').disabled=copy||radio;$('#resolution').disabled=copy||radio;
- if(preferenceBusy)document.querySelectorAll('.settings select:not(#fullscreen-mode)').forEach(s=>s.disabled=true);
+ if(preferenceBusy)document.querySelectorAll('.settings select:not(#fullscreen-mode):not(#vlc-stream-mode)').forEach(s=>s.disabled=true);
  const hevc=$('#codec').value==='h265';
  const supported=!!video.canPlayType('video/mp4; codecs="hvc1.1.6.L123.B0"')||!!window.MediaSource?.isTypeSupported('video/mp4; codecs="hvc1.1.6.L123.B0"');
  text($('#codec-message'),radio?taoText('Audio-only AAC output. No video decoding, video encoding or subtitle processing.'):compatible?taoText('iPhone / iPad mode: H.264 Main, up to 720p / 60 fps and 4 Mbps, AAC-LC. Auto preserves 50 / 59.94 / 60 fps deinterlacing. DVB / ARIB subtitles remain available.'):copy?taoText('Original video keeps the source codec, bitrate and frame rate.'):hevc?(taoText('H.265 requires browser and encoder support. ')+(!supported?taoText('This browser did not report HEVC support; use H.264 if playback fails.'):taoText('Video bitrate is a target, excluding audio and overhead.'))):taoText('Video bitrate is a target, excluding audio and streaming overhead.'));
  if(copy||radio){$('#subtitle').value='off';text($('#subtitle-message'),radio?taoText('Radio streams play as audio only. Video and subtitle settings do not apply.'):taoText('Original video keeps the source frame rate. Select Intel or CPU processing for DVB / ARIB subtitles.'));}
  if(sourceInfo)text($('#source-format'),describeSource(sourceInfo));
 }
-function handoffToExternal(){
+function handoffToExternal(info){
  if(!session)return;if(selected?.recording){recordingPosition=recordingTime();recordingPaused=true;}externalPlayback=true;clearInterval(heartbeat);heartbeat=null;clearInterval(watchdog);watchdog=null;clearTimeout(startupTimer);startupTimer=null;reconnectRecovery.stop();
  if(hls){hls.destroy();hls=null;}video.pause();video.removeAttribute('src');video.load();captionPlayer?.stop();captionPlayer=null;
- $('#placeholder').hidden=false;$('#play-ready').hidden=true;message(taoText('Playing in an external player. Use Reconnect to return to TaoHub.'));
+ $('#placeholder').hidden=false;$('#play-ready').hidden=true;message(taoText(info?.raw?'Playing original stream in VLC (no transcoding). Use Reconnect to return to TaoHub.':'Playing in an external player. Use Reconnect to return to TaoHub.'));
 }
 async function release() {
   vlcUI.clear();externalPlayback=false;
@@ -495,18 +495,20 @@ async function play(channel,reason='watch',seek=null) {
     const data=await api(isRecording?'/api/recordings/play':'/api/play',{...(isRecording?{recording:channel.id,offset:recordingOffset}:{channel:channel.id}),subtitle_translation:$('#subtitle-translation').value,mode:$('#mode').value,audio:Number($('#audio').value),frame_rate:$('#frame-rate').value,codec:$('#codec').value,audio_bitrate_kbps:Number($('#audio-bitrate').value)||160,compatibility:$('#compatibility').value,bitrate_kbps:Number($('#bitrate').value),max_height:Number($('#resolution').value),deinterlacer:$('#deinterlacer').value,...subtitleRequest()});
     if(token!==generation){await api('/api/stop',{id:data.id});return;}
     session=data.id;
+    vlcUI.setStream(data,{early:true});
     if(isRecording)updateRecording(data.recording);
     if(sleepTimer.check())return;
     await sleepTimer.sync();if(token!==generation)return;
     let stream;
     for(let i=0;i<50;i++) {
-      if(token!==generation)return;
+      if(token!==generation||(typeof externalPlayback!=='undefined'&&externalPlayback))return;
       stream=await api('/api/session/'+data.id);
-      if(token!==generation)return;
+      if(token!==generation||(typeof externalPlayback!=='undefined'&&externalPlayback))return;
       if(stream.error)throw new Error(stream.error);
       if(stream.ready)break;
       await new Promise(resolve=>setTimeout(resolve,1000));
     }
+    if(typeof externalPlayback!=='undefined'&&externalPlayback)return;
     if(!stream?.ready)throw new Error(taoText('Stream preparation timed out. Please try again.'));
     vlcUI.setStream(stream);
     audioOnly=!!stream.output?.audio_only;
