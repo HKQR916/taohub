@@ -1,3 +1,36 @@
+# Searchable DVR channel dropdown CSS layout fix — 2026-12-19 (v0.32.16)
+
+## Scope
+
+- Fixed three layout issues in `web/style.css` inside `#dvr-manager` reported from a real-browser screenshot:
+  - Replaced Flexbox on `.dvr-channel-options` with `display: block; max-height: 220px; overflow-y: auto; overflow-x: hidden` and set `display: block; min-height: 34px` on `.dvr-channel-option` so long channel lists scroll cleanly without compressing rows.
+  - Raised selector specificity to `dialog .dvr-channel-search:not([type=checkbox])` (and matching `html[data-theme=hello]` override) so global `dialog input:not([type=checkbox])` rules no longer inflate padding/font size or push the focus ring out of `.dvr-channel-menu`.
+  - Aligned `.dvr-form>.dvr-field` and `.dvr-form>.dvr-field>label` margins with sibling `dialog label` rows.
+- Bumped `/style.css?v=dvr-search-20261219b`, `sw.js` cache `taohub-public-dvr-search-20261219b`, displayed version `v0.32.16`, and `tests/test_service_worker.cjs`.
+
+## Verified locally
+
+Run from `work/mheg-review/source/`:
+
+- `python3 -m unittest discover -s tests` → **411 tests passed** in 85.465s (**8 skipped**: existing optional real-media/dependency skips).
+- All **26** `tests/*.cjs` Node suites → **passed**.
+- All **31** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+
+## Deployed & verified hosts (`home`, `C`, `NAS`, port `8787` instances only)
+
+- Per-host candidate image tests (`home`, `C`, `NAS`):
+  - Python candidate suite (`test_dvr_management`, `test_recordings`, `test_access`, `test_tvh_profiles`): **69 tests OK (skipped=2)** on each host (`home` `26.594s`, `C` `25.971s`, `NAS` `29.864s`).
+  - Node candidate suites (`tests/test_dvr_ui.cjs`, `tests/test_service_worker.cjs`, `tests/test_i18n.cjs`, `tests/test_recording_playback.cjs`): **passed** on each host.
+- Post-activation container verification (`home` `settings_preserved=13`, `C` `settings_preserved=13`, `NAS` `settings_preserved=4`):
+  - `runtime_preserved=true`, `payload_hashes=4`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`, and `/app/web/style.css` verified containing `.dvr-channel-options{display:block` and `min-height:34px`.
+- External HTTP/HTTPS checks across all 5 endpoints (LAN + Tailscale for `home` and `C`, LAN for `NAS`):
+  - HTTP `200` on `/` and `/sw.js` (`taohub-public-dvr-search-20261219b`), HTTP `401` on `/api/me`, `/api/recordings/manage`, `/api/recordings/settings`, `/recordings.js`.
+
+## Remaining / unverified
+
+- Visual confirmation in the user's browser (hard refresh / reload after service worker update) remains pending.
+
 # Searchable channel selector in recording forms — 2026-12-19 (v0.32.15)
 
 ## Scope

@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.15. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.16. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,19 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.16 — 2026-12-19
+
+- **Fixed searchable DVR channel dropdown CSS (`web/style.css`, `web/index.html`, `web/sw.js`)**:
+  - Replaced Flexbox on `.dvr-channel-options` with block scrolling (`display: block; max-height: 220px; overflow-y: auto; overflow-x: hidden`) and `min-height: 34px` on `.dvr-channel-option` so long channel lists never squish rows vertically.
+  - Raised specificity to `dialog .dvr-channel-search:not([type=checkbox])` (including `html[data-theme=hello]`) to fix oversized search input padding/font and floating focus ring.
+  - Aligned `.dvr-form>.dvr-field` / `>label` spacing with sibling dialog fields.
+  - Bumped `/style.css?v=dvr-search-20261219b`, SW cache `taohub-public-dvr-search-20261219b`, and displayed version `v0.32.16`.
+- **Verified**:
+  - Local: `411` Python unit tests OK (`8` optional skips), `26` Node suites, `31` `web/*.js` syntax checks, `bash -n install.sh`.
+  - Port `8787` instances on `home`, `C`, and `NAS`: candidate `69` Python tests OK (`2` `lavfi` skips) + `4` Node suites per host; post-activation checks (`payload_hashes=4`, `runtime_preserved=true`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`) and all 5 external endpoints passed.
+- **Pending**:
+  - Visual confirmation in the user's real browser after refresh.
 
 ## v0.32.15 — 2026-12-19
 

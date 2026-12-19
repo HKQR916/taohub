@@ -1,3 +1,10 @@
+### v0.32.16 — Fix searchable DVR channel dropdown CSS layout and scroll clipping
+
+- **Fixed vertical option squishing**: Changed `.dvr-channel-options` in `web/style.css` from Flexbox (`display: flex; flex-direction: column`) to `display: block; overflow-y: auto; overflow-x: hidden` and gave `.dvr-channel-option` `display: block; min-height: 34px; line-height: 1.4; padding: 8px 10px` so long channel lists scroll cleanly instead of compressing option rows.
+- **Fixed search box sizing & focus ring**: Raised selector specificity to `dialog .dvr-channel-search:not([type=checkbox])` so `dialog input:not([type=checkbox])` no longer overrides its padding/font size, and tightened `outline-offset` inside `.dvr-channel-menu`.
+- **Aligned field label spacing**: Added `.dvr-form>.dvr-field{margin:14px 0 6px;min-width:0}` and `.dvr-form>.dvr-field>label{margin:0;font-size:12px}` so the `Channel` label lines up with sibling fields.
+- Bumped stylesheet query tag to `/style.css?v=dvr-search-20261219b`, SW cache to `taohub-public-dvr-search-20261219b`, and displayed version to `v0.32.16`.
+
 ### v0.32.15 — Searchable channel selector (number or name) in recording forms
 
 - **Searchable channel dropdown in recording modals**: Upgraded the channel selector inside **Recording settings**, **Autorec settings**, and **Time Record settings** (`web/recordings.js`) with a custom searchable picker backed by the hidden `#dvr-channel` `<select>`. Supports searching by channel number (including leading-zero stripping and full-width digit normalization via `NFKC`), channel name, multi-token queries, exact/prefix ranking, `All channels` in Autorec, keyboard navigation (`ArrowDown` / `ArrowUp` / `Enter` / `Escape`), and safe plain-text rendering.
