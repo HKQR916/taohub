@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.14. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.15. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,17 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.15 — 2026-12-19
+
+- **Searchable channel selector in recording forms (`web/recordings.js`, `web/style.css`, `web/locales.js`)**:
+  - Added a searchable dropdown wrapper around the hidden `#dvr-channel` `<select>` in **Recording settings**, **Autorec settings**, and **Time Record settings**, supporting channel number (including leading-zero and `NFKC` full-width digit normalization), channel name, multi-token matching, exact/prefix ranking, `All channels` in Autorec, keyboard navigation (`ArrowDown` / `ArrowUp` / `Enter` / `Escape`), and safe plain-text rendering.
+  - Fixed `openAddModal()` comparing `active()` to itself instead of `previousSource`, so switching Tvheadend servers reloads DVR channels/state properly.
+  - Bumped SW cache to `taohub-public-dvr-search-20261219`, asset tags to `?v=dvr-search-20261219`, and displayed version to `v0.32.15`.
+- **Verified locally**:
+  - `411` Python unit tests OK (`8` optional media/dependency skips), `26` Node suites (including expanded `tests/test_dvr_ui.cjs`), `31` `web/*.js` syntax checks, `bash -n install.sh`, `20` `tools/tests` OK.
+- **Pending**:
+  - Interactive real-browser visual/touch check on `#dvr-manager` and deployment to active hosts (`home`, `C`, `NAS`, not deployed in this turn).
 
 ## v0.32.14 — 2026-12-17
 

@@ -2775,5 +2775,6 @@ window.TaoMessages={
  "Run setup on the viewing computer, not the TaoHub server. Linux also requires Python 3 and xdg-utils. Re-run setup once if you previously installed an older launcher and want desktop Original TS links. Add --uninstall on macOS/Linux or -Uninstall on Windows to remove the launcher. Browser or macOS security prompts may still require confirmation.":{"zh-Hant": "請於觀看用的電腦執行設定（勿在 TaoHub 伺服器執行）；Linux 另須具備 Python 3 與 xdg-utils。若曾安裝舊版啟動器而需在電腦開啟原始 TS 連結，請重新執行一次設定。於 macOS／Linux 加上 --uninstall，或於 Windows 加上 -Uninstall 即可移除啟動器；瀏覽器或 macOS 安全提示仍可能需要確認。", "ja": "TaoHub サーバーではなく視聴用のパソコンで設定を実行してください。Linux では Python 3 と xdg-utils も必要です。以前のランチャーを導入済みでオリジナル TS リンクを使う場合は、設定を一度再実行してください。macOS／Linux は --uninstall、Windows は -Uninstall で削除できます。ブラウザーや macOS の確認ダイアログが出る場合があります。"},
  "Web playback stopped for direct passthrough. VLC receives the original stream with all tracks and no transcoding.":{"zh-Hant": "已停止網頁播放並切換至直接透傳。VLC 會直接接收包含全部軌道的原始串流，不經轉碼。", "ja": "Web 再生を停止して直接パススルーに切り替えました。VLC は無変換ですべてのトラックを含む元ストリームを受信します。"},
  "Playing original stream in VLC (no transcoding). Use Reconnect to return to TaoHub.":{"zh-Hant": "正在 VLC 播放原始串流（不轉碼）。按「重新連線」即可返回 TaoHub。", "ja": "VLC で元ストリームを無変換再生しています。TaoHub に戻るには「再接続」を使ってください。"},
- "No current TaoHub stream.":{"zh-Hant": "目前沒有可開啟的 TaoHub 串流。", "ja": "開ける TaoHub ストリームがありません。"}
+ "No current TaoHub stream.":{"zh-Hant": "目前沒有可開啟的 TaoHub 串流。", "ja": "開ける TaoHub ストリームがありません。"},
+ "Search by channel number or name":{"zh-Hant": "依頻道號碼或名稱搜尋", "ja": "チャンネル番号または名前で検索"}
 };

@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='taohub-public-vlc-ts-20261217b';
+const CACHE='taohub-public-dvr-search-20261219';
 const PUBLIC=['/touch-gestures.js','/offline.html','/i18n.js','/locales.js','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(c=>c.addAll(PUBLIC)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('harbour-public-')||k.startsWith('taohub-public-')||k.startsWith('taohub-playback-engine-'))&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});

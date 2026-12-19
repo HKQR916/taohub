@@ -1,3 +1,9 @@
+### v0.32.15 — Searchable channel selector (number or name) in recording forms
+
+- **Searchable channel dropdown in recording modals**: Upgraded the channel selector inside **Recording settings**, **Autorec settings**, and **Time Record settings** (`web/recordings.js`) with a custom searchable picker backed by the hidden `#dvr-channel` `<select>`. Supports searching by channel number (including leading-zero stripping and full-width digit normalization via `NFKC`), channel name, multi-token queries, exact/prefix ranking, `All channels` in Autorec, keyboard navigation (`ArrowDown` / `ArrowUp` / `Enter` / `Escape`), and safe plain-text rendering.
+- **TVH source switch reload fix**: Fixed `openAddModal()` comparing `active()` against itself after updating `source`, so switching Tvheadend servers now reloads the channel list and DVR state before opening the recording modal.
+- Added `zh-Hant` / `ja` labels for `"Search by channel number or name"` in `web/locales.js`, added responsive theme-aware styles in `web/style.css`, bumped SW cache to `taohub-public-dvr-search-20261219`, asset query strings to `?v=dvr-search-20261219`, and displayed version to `v0.32.15`.
+
 ### v0.32.14 — Original TS default and instant standby VLC launch (no transcode wait)
 
 - **Original TS default for Open in VLC**: Changed the **Open in VLC** stream format selector default in Playback settings (`#vlc-stream-mode`) and the VLC dialog (`#vlc-dialog-mode`) from transcoded HLS to **Original TS · No transcoding (all tracks · default)** (`ts`), while keeping **Transcoded HLS** (`hls`) selectable. Restricted accounts stay on transcoded HLS automatically.

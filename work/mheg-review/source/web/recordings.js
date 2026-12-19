@@ -218,7 +218,7 @@ window.TaoDvr = (() => {
  };
  let api, getIdentity, onReloadFinished, onStateChange, getLiveContext;
  let dialog, status, state = null, activeTab = 'finished', kind = 'entry', source = null, serial = 0, syncSeq = 0, managePage = 0;
- let mounted = false, settingsLoaded = false, liveBusy = false;
+ let mounted = false, settingsLoaded = false, liveBusy = false, closeChannelMenu = null;
  let dvrSettings = {revision: 0, settings: {instant_record_minutes: 30}, can_edit: false};
 
  const active = () => window.TaoServers?.key('dvr-management') || 'default';
@@ -909,8 +909,205 @@ window.TaoDvr = (() => {
   return minutes < 0 ? '' : String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
  }
 
+ function normalizeChannelQuery(value) {
+  return String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase();
+ }
+
+ function stripLeadingZeros(value) {
+  return /^\d+$/.test(value) ? (value.replace(/^0+/, '') || '0') : value;
+ }
+
+ function filterChannelOptions(items, rawQuery) {
+  const q = normalizeChannelQuery(rawQuery);
+  if (!q) return items;
+  const qIsDigits = /^\d+$/.test(q);
+  const qStripped = stripLeadingZeros(q);
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const matches = [];
+  for (let index = 0; index < items.length; index++) {
+   const item = items[index];
+   const numNorm = normalizeChannelQuery(item.number);
+   const numStripped = numNorm ? stripLeadingZeros(numNorm) : '';
+   const nameNorm = normalizeChannelQuery(item.name);
+   const labelNorm = normalizeChannelQuery(item.label);
+   const ok = tokens.every(tok =>
+    (numNorm && numNorm.includes(tok)) ||
+    (numNorm && /^\d+$/.test(tok) && numStripped.includes(stripLeadingZeros(tok))) ||
+    nameNorm.includes(tok) ||
+    labelNorm.includes(tok)
+   );
+   if (!ok) continue;
+   let rank = 3;
+   if (numNorm && (numNorm === q || (qIsDigits && numStripped === qStripped))) rank = 0;
+   else if (numNorm && (numNorm.startsWith(q) || (qIsDigits && numStripped.startsWith(qStripped)))) rank = 1;
+   else if (nameNorm.startsWith(q)) rank = 2;
+   matches.push({item, rank, index});
+  }
+  matches.sort((a, b) => (a.rank - b.rank) || (a.index - b.index));
+  return matches.map(m => m.item);
+ }
+
+ function buildChannelPicker(select, items) {
+  select.hidden = true;
+  select.tabIndex = -1;
+  select.setAttribute('aria-hidden', 'true');
+  const picker = el('div', undefined, 'dvr-channel-picker');
+  const trigger = el('button', undefined, 'dvr-channel-trigger');
+  trigger.type = 'button';
+  trigger.id = 'dvr-channel-trigger';
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-controls', 'dvr-channel-listbox');
+  const triggerText = el('span', '', 'dvr-channel-trigger-text', true);
+  const caret = el('span', '▾', 'dvr-channel-caret', true);
+  caret.setAttribute('aria-hidden', 'true');
+  trigger.append(triggerText, caret);
+
+  const menu = el('div', undefined, 'dvr-channel-menu');
+  menu.hidden = true;
+  const search = el('input', undefined, 'dvr-channel-search');
+  search.id = 'dvr-channel-search';
+  search.type = 'search';
+  search.autocomplete = 'off';
+  const searchLabel = t('Search by channel number or name');
+  search.placeholder = searchLabel;
+  search.setAttribute('aria-label', searchLabel);
+  const listbox = el('div', undefined, 'dvr-channel-options');
+  listbox.id = 'dvr-channel-listbox';
+  listbox.setAttribute('role', 'listbox');
+  menu.append(search, listbox);
+  picker.append(select, trigger, menu);
+
+  let filtered = items.slice();
+  let activeIndex = 0;
+
+  function syncTrigger() {
+   const current = items.find(item => item.value === String(select.value)) || items[0];
+   triggerText.textContent = current ? current.label : '';
+  }
+
+  function updateActiveOption(scroll = false) {
+   const children = listbox.children || [];
+   for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.getAttribute?.('role') === 'option') {
+     child.classList.toggle('active', i === activeIndex);
+     if (i === activeIndex && scroll) child.scrollIntoView?.({block: 'nearest'});
+    }
+   }
+  }
+
+  function renderOptions() {
+   listbox.replaceChildren();
+   if (!filtered.length) {
+    listbox.append(el('div', 'No matching channels.', 'dvr-channel-empty'));
+    return;
+   }
+   activeIndex = Math.max(0, Math.min(activeIndex, filtered.length - 1));
+   for (let i = 0; i < filtered.length; i++) {
+    const item = filtered[i];
+    const opt = el('button', item.label, 'dvr-channel-option', true);
+    opt.type = 'button';
+    opt.setAttribute('role', 'option');
+    opt.dataset.value = item.value;
+    opt.setAttribute('aria-selected', String(item.value === String(select.value)));
+    opt.classList.toggle('active', i === activeIndex);
+    opt.onclick = event => {
+     event?.stopPropagation?.();
+     selectValue(item.value, true);
+    };
+    listbox.append(opt);
+   }
+  }
+
+  function closeMenu(returnFocus = false) {
+   menu.hidden = true;
+   trigger.setAttribute('aria-expanded', 'false');
+   if (returnFocus) trigger.focus();
+  }
+
+  function openMenu() {
+   menu.hidden = false;
+   trigger.setAttribute('aria-expanded', 'true');
+   search.value = '';
+   filtered = items.slice();
+   const selectedIdx = filtered.findIndex(item => item.value === String(select.value));
+   activeIndex = selectedIdx >= 0 ? selectedIdx : 0;
+   renderOptions();
+   updateActiveOption(true);
+   search.focus();
+  }
+
+  function selectValue(value, close = true) {
+   select.value = String(value);
+   syncTrigger();
+   const children = listbox.children || [];
+   for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.getAttribute?.('role') === 'option') {
+     child.setAttribute('aria-selected', String(child.dataset.value === String(select.value)));
+    }
+   }
+   if (close) closeMenu(true);
+  }
+
+  select.onchange = syncTrigger;
+  picker.onclick = event => { event?.stopPropagation?.(); };
+  trigger.onclick = event => {
+   event?.stopPropagation?.();
+   if (menu.hidden) openMenu();
+   else closeMenu(false);
+  };
+  trigger.onkeydown = event => {
+   if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
+    event.preventDefault();
+    openMenu();
+   }
+  };
+  search.oninput = () => {
+   const q = normalizeChannelQuery(search.value);
+   filtered = filterChannelOptions(items, search.value);
+   if (q) activeIndex = 0;
+   else {
+    const selectedIdx = filtered.findIndex(item => item.value === String(select.value));
+    activeIndex = selectedIdx >= 0 ? selectedIdx : 0;
+   }
+   renderOptions();
+  };
+  search.onkeydown = event => {
+   if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    if (!filtered.length) return;
+    activeIndex = (activeIndex + 1) % filtered.length;
+    updateActiveOption(true);
+   } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (!filtered.length) return;
+    activeIndex = (activeIndex - 1 + filtered.length) % filtered.length;
+    updateActiveOption(true);
+   } else if (event.key === 'Enter') {
+    event.preventDefault();
+    if (filtered[activeIndex]) selectValue(filtered[activeIndex].value, true);
+   } else if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation?.();
+    closeMenu(true);
+   }
+  };
+
+  closeChannelMenu = target => {
+   if (menu.hidden) return;
+   if (target && typeof picker.contains === 'function' && picker.contains(target)) return;
+   closeMenu(false);
+  };
+  syncTrigger();
+  return picker;
+ }
+
  function edit(row, seed = {}) {
   assertSource();
+  closeChannelMenu?.();
+  closeChannelMenu = null;
   if (!dialog.open) dialog.showModal();
   const now = Math.floor(Date.now() / 1000);
   const values = {
@@ -930,18 +1127,50 @@ window.TaoDvr = (() => {
   const inputs = {};
   const keys = ['enabled', ...(kind !== 'entry' ? ['name'] : []), 'title', 'channel', 'config_name', 'start', ...(kind === 'autorec' ? ['start_window', 'minduration', 'maxduration', 'fulltext', 'record', 'maxcount', 'maxsched'] : ['stop']), ...(kind === 'timerec' ? [] : ['start_extra', 'stop_extra']), 'pri', 'comment'];
   for (const key of keys) {
+   if (key === 'channel') {
+    const field = el('div', undefined, 'dvr-field dvr-channel-field');
+    const label = el('label', fields[key]);
+    label.htmlFor = 'dvr-channel-trigger';
+    const input = el('select');
+    input.id = 'dvr-channel';
+    input.name = key;
+    const channelItems = state.channels.map(c => ({
+     value: String(c.id),
+     number: String(c.number ?? ''),
+     name: String(c.name ?? ''),
+     label: String(c.number || '') + ' · ' + c.name,
+     raw: true
+    }));
+    if (kind === 'autorec' && state.all_channels) {
+     channelItems.unshift({value: '', number: '', name: t('All channels'), label: t('All channels'), raw: false});
+    }
+    for (const item of channelItems) {
+     const o = el('option', item.label, undefined, item.raw);
+     o.value = item.value;
+     input.append(o);
+    }
+    if (!channelItems.some(item => item.value === String(values[key]))) {
+     const fallback = {value: String(values[key]), number: '', name: t('Current setting'), label: t('Current setting'), raw: false};
+     channelItems.push(fallback);
+     const o = el('option', fallback.label, undefined, false);
+     o.value = fallback.value;
+     input.append(o);
+    }
+    input.value = String(values[key]);
+    inputs[key] = input;
+    field.append(label, buildChannelPicker(input, channelItems));
+    form.append(field);
+    continue;
+   }
    const label = el('label', fields[key]);
-   const input = ['channel', 'config_name', 'pri', 'record'].includes(key) ? el('select') : el('input');
+   const input = ['config_name', 'pri', 'record'].includes(key) ? el('select') : el('input');
    input.id = 'dvr-' + key;
    if (input.tagName === 'SELECT') {
-    let options = key === 'channel'
-     ? state.channels.map(c => [c.id, String(c.number || '') + ' · ' + c.name])
-     : key === 'config_name'
-      ? state.profiles.map(p => [p.uuid, p.name])
-      : key === 'record'
-       ? [[15, 'Use profile default'], [0, 'Record all'], [1, 'Different episode number'], [2, 'Different subtitle'], [3, 'Different description'], [12, 'Once per month'], [4, 'Once per week'], [5, 'Once per day']]
-       : [[6, 'Use profile default'], [0, 'Important'], [1, 'High'], [2, 'Normal'], [3, 'Low'], [4, 'Unimportant']];
-    if (key === 'channel' && kind === 'autorec' && state.all_channels) options = [['', 'All channels'], ...options];
+    const options = key === 'config_name'
+     ? state.profiles.map(p => [p.uuid, p.name])
+     : key === 'record'
+      ? [[15, 'Use profile default'], [0, 'Record all'], [1, 'Different episode number'], [2, 'Different subtitle'], [3, 'Different description'], [12, 'Once per month'], [4, 'Once per week'], [5, 'Once per day']]
+      : [[6, 'Use profile default'], [0, 'Important'], [1, 'High'], [2, 'Normal'], [3, 'Low'], [4, 'Unimportant']];
     for (const [value, text] of options) {
      const o = el('option', text, undefined, key !== 'pri' && key !== 'record' && value !== '');
      o.value = value;
@@ -1060,6 +1289,7 @@ window.TaoDvr = (() => {
  async function openAddModal() {
   if (!canManage()) return;
   const expected = active();
+  const previousSource = source;
   kind = activeTab === 'autorec' ? 'autorec' : activeTab === 'timerec' ? 'timerec' : 'entry';
   source = expected;
   const token = ++serial;
@@ -1067,7 +1297,7 @@ window.TaoDvr = (() => {
   if (!dialog.open) dialog.showModal();
   status.textContent = t('Loading…');
   try {
-   if (!state || active() !== expected) await reload();
+   if (!state || previousSource !== expected) await reload();
    if (token !== serial || active() !== expected) return;
    edit(null);
   } catch (e) {
@@ -1103,7 +1333,8 @@ window.TaoDvr = (() => {
    dialog = el('dialog', undefined, 'dvr-manager');
    dialog.id = 'dvr-manager';
    dialog.setAttribute('aria-label', t('Recording management'));
-   dialog.addEventListener('close', () => { ++serial; });
+   dialog.addEventListener('close', () => { ++serial; closeChannelMenu?.(); closeChannelMenu = null; });
+   dialog.onclick = event => { closeChannelMenu?.(event?.target); };
    document.body.append(dialog);
    const addBtn = $('dvr-add-primary');
    if (addBtn) addBtn.onclick = openAddModal;

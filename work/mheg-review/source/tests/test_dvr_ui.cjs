@@ -41,7 +41,15 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
    return results;
   }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-  focus() {}
+  focus() { this.focused = true; }
+  scrollIntoView() {}
+  contains(target) {
+   if (this === target) return true;
+   for (const c of this.children || []) {
+    if (c && typeof c === 'object' && c.contains(target)) return true;
+   }
+   return false;
+  }
   addEventListener(name, fn) { this[name + 'Listener'] = fn; }
   showModal() { this.open = true; }
   close() { this.open = false; this.closeListener?.(); }
@@ -106,6 +114,17 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
   recordings: [{id: '1'.repeat(32), channel: channel.id, channel_name: channel.name, title: 'Finished Show', description: 'Desc', start: 1900000000, duration: 3600, size: 1048576}]
  };
 
+ const multiChannels = [
+  {id: '1'.repeat(32), name: 'Pearl', number: 1},
+  channel,
+  {id: '2'.repeat(32), name: 'Jade News 81', number: 181},
+  {id: '3'.repeat(32), name: 'Drama HD', number: 810}
+ ];
+ const multiState = {
+  ...state,
+  scope: 'multi-scope',
+  channels: multiChannels
+ };
  const window = {TaoServers: {key: name => name + ':' + active, url: p => p}};
  const context = {window, document, console, Date, Set, Error, confirm: () => true};
  vm.createContext(context);
@@ -120,7 +139,8 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
    return JSON.parse(JSON.stringify(dvrSettings));
   }
   if (body) writes.push(JSON.parse(JSON.stringify(body)));
-  return body ? {saved: true} : JSON.parse(JSON.stringify(state));
+  const dvrState = active === 'multi' ? multiState : state;
+  return body ? {saved: true} : JSON.parse(JSON.stringify(dvrState));
  };
 
  let currentLive = null;
@@ -233,6 +253,127 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
  await form.onsubmit({preventDefault() {}});
  assert.equal(writes.length, 5, 'Source switches must not write');
 
+ // Searchable channel dropdown in Recording settings, Autorec, and Time Record
+ active = 'multi';
+ const getPicker = () => {
+  const trigger = document.getElementById('dvr-channel-trigger');
+  const search = document.getElementById('dvr-channel-search');
+  const listbox = document.getElementById('dvr-channel-listbox');
+  const select = document.getElementById('dvr-channel');
+  const menu = find(document.getElementById('dvr-manager'), n => n.className === 'dvr-channel-menu');
+  const labelText = find(trigger, n => n.className === 'dvr-channel-trigger-text');
+  const optionButtons = () => listbox.children.filter(n => n.getAttribute('role') === 'option');
+  const keydown = (target, key) => {
+   let prevented = false, stopped = false;
+   target.onkeydown({key, preventDefault() { prevented = true; }, stopPropagation() { stopped = true; }});
+   return {prevented, stopped};
+  };
+  const typeQuery = q => { search.value = q; search.oninput(); };
+  return {trigger, search, listbox, select, menu, labelText, optionButtons, keydown, typeQuery};
+ };
+
+ // Entry modal: exact, leading-zero, full-width number ranking, name search, multi-token, XSS-safe text
+ dvr.selectTab('upcoming');
+ await document.getElementById('dvr-add-primary').click();
+ let picker = getPicker();
+ assert.equal(picker.select.hidden, true);
+ assert.equal(picker.menu.hidden, true);
+ assert.equal(picker.labelText.textContent, '1 · Pearl');
+ picker.trigger.click();
+ assert.equal(picker.menu.hidden, false);
+ assert.equal(picker.trigger.getAttribute('aria-expanded'), 'true');
+ assert.deepEqual(picker.optionButtons().map(o => o.textContent), ['1 · Pearl', '81 · <img onerror=evil>', '181 · Jade News 81', '810 · Drama HD']);
+
+ for (const query of ['81', '081', '８１']) {
+  picker.typeQuery(query);
+  assert.deepEqual(picker.optionButtons().map(o => o.textContent), ['81 · <img onerror=evil>', '810 · Drama HD', '181 · Jade News 81'], 'Query ' + query + ' ranking');
+ }
+ picker.typeQuery('drama');
+ assert.deepEqual(picker.optionButtons().map(o => o.textContent), ['810 · Drama HD']);
+ picker.typeQuery('JADE NEWS');
+ assert.deepEqual(picker.optionButtons().map(o => o.textContent), ['181 · Jade News 81']);
+ picker.typeQuery('181 news');
+ assert.deepEqual(picker.optionButtons().map(o => o.textContent), ['181 · Jade News 81']);
+
+ // Non-matching query keeps existing selection on Enter
+ picker.typeQuery('zzz-no-such-channel');
+ assert.equal(picker.optionButtons().length, 0);
+ assert.equal(picker.listbox.children[0].textContent, 'No matching channels.');
+ assert.equal(picker.keydown(picker.search, 'Enter').prevented, true);
+ assert.equal(picker.select.value, '1'.repeat(32));
+
+ // Keyboard navigation: ArrowDown / ArrowUp / Enter selects highlighted option without submitting form
+ picker.typeQuery('81');
+ assert.equal(picker.keydown(picker.search, 'ArrowDown').prevented, true);
+ assert.equal(picker.optionButtons()[1].classList.contains('active'), true);
+ assert.equal(picker.keydown(picker.search, 'ArrowDown').prevented, true);
+ assert.equal(picker.optionButtons()[2].classList.contains('active'), true);
+ assert.equal(picker.keydown(picker.search, 'ArrowUp').prevented, true);
+ assert.equal(picker.optionButtons()[1].classList.contains('active'), true);
+ assert.equal(picker.keydown(picker.search, 'Enter').prevented, true);
+ assert.equal(picker.select.value, '3'.repeat(32));
+ assert.equal(picker.labelText.textContent, '810 · Drama HD');
+ assert.equal(picker.menu.hidden, true);
+ assert.equal(picker.trigger.getAttribute('aria-expanded'), 'false');
+
+ // Escape closes dropdown only, leaving dialog open
+ picker.keydown(picker.trigger, 'ArrowDown');
+ assert.equal(picker.menu.hidden, false);
+ const esc = picker.keydown(picker.search, 'Escape');
+ assert.equal(esc.prevented, true);
+ assert.equal(esc.stopped, true);
+ assert.equal(picker.menu.hidden, true);
+ assert.equal(document.getElementById('dvr-manager').open, true);
+
+ // Outside click inside dialog closes dropdown; clicking a searched option updates backing select & submits
+ picker.trigger.click();
+ assert.equal(picker.menu.hidden, false);
+ document.getElementById('dvr-manager').onclick({target: document.getElementById('dvr-title')});
+ assert.equal(picker.menu.hidden, true);
+
+ picker.trigger.click();
+ picker.typeQuery('181');
+ picker.optionButtons()[0].click();
+ assert.equal(picker.select.value, '2'.repeat(32));
+ assert.equal(picker.labelText.textContent, '181 · Jade News 81');
+ assert.equal(picker.menu.hidden, true);
+ document.getElementById('dvr-title').value = 'Searched Entry';
+ form = find(document.getElementById('dvr-manager'), n => n.tagName === 'FORM');
+ await form.onsubmit({preventDefault() {}});
+ assert.equal(writes[5].kind, 'entry');
+ assert.equal(writes[5].settings.channel, '2'.repeat(32));
+
+ // Autorec modal: includes All channels, searchable by "all"
+ dvr.selectTab('autorec');
+ await document.getElementById('dvr-add-primary').click();
+ picker = getPicker();
+ picker.trigger.click();
+ assert.equal(picker.optionButtons()[0].textContent, 'All channels');
+ picker.typeQuery('all');
+ assert.deepEqual(picker.optionButtons().map(o => o.textContent), ['All channels']);
+ picker.optionButtons()[0].click();
+ assert.equal(picker.select.value, '');
+ document.getElementById('dvr-title').value = 'AnyChannel.*';
+ form = find(document.getElementById('dvr-manager'), n => n.tagName === 'FORM');
+ await form.onsubmit({preventDefault() {}});
+ assert.equal(writes[6].kind, 'autorec');
+ assert.equal(writes[6].settings.channel, '');
+
+ // Time Record modal: searchable by channel name and saves selected channel UUID
+ dvr.selectTab('timerec');
+ await document.getElementById('dvr-add-primary').click();
+ picker = getPicker();
+ picker.trigger.click();
+ picker.typeQuery('810');
+ assert.deepEqual(picker.optionButtons().map(o => o.textContent), ['810 · Drama HD']);
+ picker.optionButtons()[0].click();
+ assert.equal(picker.select.value, '3'.repeat(32));
+ document.getElementById('dvr-title').value = 'Evening Drama';
+ form = find(document.getElementById('dvr-manager'), n => n.tagName === 'FORM');
+ await form.onsubmit({preventDefault() {}});
+ assert.equal(writes[7].kind, 'timerec');
+ assert.equal(writes[7].settings.channel, '3'.repeat(32));
+
  user = {role: 'admin', username: null};
  dvr.access();
  assert.equal(document.getElementById('dvr-tab-bar').hidden, true);
@@ -252,5 +393,5 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
  assert.equal(document.getElementById('dvr-guest-note').hidden, true);
  assert.equal(document.getElementById('dvr-manager').open, false);
 
- console.log('DVR UI: Tvheadend tabs, live instant/program record, default time setting, EPG seed, guest/viewer isolation passed');
+ console.log('DVR UI: Tvheadend tabs, searchable channel selector, live instant/program record, default time setting, EPG seed, guest/viewer isolation passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

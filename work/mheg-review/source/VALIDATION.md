@@ -1,3 +1,26 @@
+# Searchable channel selector in recording forms — 2026-12-19 (v0.32.15)
+
+## Scope
+
+- Replaced the plain channel `<select>` UI in **Recording settings**, **Autorec settings**, and **Time Record settings** (`web/recordings.js`) with a searchable channel picker supporting channel number (with leading-zero and `NFKC` full-width normalization), channel name, multi-token filtering, exact/prefix ranking, `All channels` in Autorec, keyboard navigation (`ArrowDown` / `ArrowUp` / `Enter` / `Escape`), and safe `textContent` rendering while retaining the hidden `#dvr-channel` `<select>` for form submission.
+- Fixed `openAddModal()` in `web/recordings.js` to capture `previousSource = source` before updating `source`, ensuring cached DVR state reloads after switching Tvheadend sources.
+- Updated `web/style.css`, `web/locales.js`, `web/sw.js` (`taohub-public-dvr-search-20261219`), `web/index.html` (`?v=dvr-search-20261219`, `v0.32.15`), `tests/test_service_worker.cjs`, and expanded `tests/test_dvr_ui.cjs`.
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- `python3 -m unittest discover -s tests` → **411 tests passed** in 83.238s (**8 skipped**: existing optional real-media/dependency skips).
+- All **26** `tests/*.cjs` Node suites → **passed** (including expanded searchable channel dropdown coverage in `tests/test_dvr_ui.cjs` and cache assertion in `tests/test_service_worker.cjs`).
+- All **31** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+- From repository root: `python3 -m unittest discover -s tools/tests` → **20 tests passed** in 0.752s.
+
+## Remaining / unverified
+
+- Real-browser visual layout and touch interaction inside `#dvr-manager` (desktop Chromium/WebKit and mobile viewports) remain to be checked interactively.
+- Active live hosts (`home`, `C`, `NAS`) have **not** been deployed with `v0.32.15` yet; deployment awaits explicit user request.
+
 # Original TS default and instant standby VLC launch — 2026-12-17 (v0.32.14)
 
 ## Scope
