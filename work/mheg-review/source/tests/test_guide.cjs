@@ -21,4 +21,14 @@ equal(G.rows(channels,events,{tag:'untagged'}).map(r=>r.channel.id),['three']);
 equal(G.rows(channels,events,{hidden:new Set(['one','two'])}).map(r=>r.channel.id),['three']);
 equal(G.rows(channels,events,{favouritesOnly:true,favourites:new Set(['two'])}).map(r=>r.channel.id),['two']);
 equal(G.rows(channels.slice(0,1),events,{query:'Film'}),[]);
+const multi=[
+ {channelUuid:'two',title:'Late NHK News',start:5000,stop:6000},
+ {channelUuid:'one',title:'Morning News',start:1000,stop:2000},
+ {channelUuid:'three',title:'Radio News',start:3000,stop:4000}
+];
+equal(G.searchResults(channels,multi).map(r=>r.event.title),['Morning News','Radio News','Late NHK News']);
+equal(G.searchResults(channels,multi,{hidden:new Set(['one'])}).map(r=>r.channel.id),['three','two']);
+equal(G.searchResults(channels,multi,{tag:'jp'}).map(r=>r.channel.id),['two']);
+equal(G.searchResults(channels,multi,{tag:'untagged'}).map(r=>r.channel.id),['three']);
+equal(G.searchResults(channels,multi,{favouritesOnly:true,favourites:new Set(['one','two'])}).map(r=>r.channel.id),['one','two']);
 console.log(`${checks} guide assertions passed`);

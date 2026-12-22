@@ -35,7 +35,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from epg import GuideCache, guide_range
+from epg import GuideCache, guide_range, guide_search_query, filter_search_events
 from access import (session_cookie_value, Access, validate_preferences, client_address, inside,
                     default_channel_access, channel_access_restricted, channel_allowed, filter_channels, DEFAULT_PLAYBACK,
                     ENCODER_PRESETS)
@@ -2159,6 +2159,52 @@ class Handler(BaseHTTPRequestHandler):
             # Re-evaluate tags after a potentially slow upstream fetch / shared cache hit.
             permitted = {c['id'] for c in self.permitted_channels()}
             return self.send(200, {'from': start, 'to': stop, 'events': [event(e) for e in items if e.get('channelUuid') in permitted]})
+        if path == '/api/guide/search':
+            q, channel = guide_search_query(query)
+            if channel:
+                self.allowed_channel(channel)
+            permitted_list = self.permitted_channels()
+            permitted_map = {c['id']: c for c in permitted_list}
+            if not permitted_map:
+                return self.send(200, {'query': q, 'events': [], 'truncated': False})
+            revision, config = CONFIG_REVISION, connection_snapshot()
+            refresh = query.get('refresh', ['0'])[0] == '1'
+            fetch = lambda p, params: tvh_json(p, params, connection=config)
+            items, truncated = GUIDE_CACHE.search((revision, config['url']), q, channel, fetch, refresh=refresh)
+            filtered = [e for e in items if e.get('channelUuid') in permitted_map and (not channel or e.get('channelUuid') == channel)]
+            tokens = [tok for tok in q.split() if tok]
+            if not filtered and len(tokens) >= 2:
+                def matches_any_channel(tok):
+                    tl = tok.lower()
+                    return any(tl == str(c.get('number') or '').lower() or tl in str(c.get('name') or '').lower() for c in permitted_list)
+                non_ch_tokens = [tok for tok in tokens if not matches_any_channel(tok)]
+                fallback_term = ' '.join(non_ch_tokens) if non_ch_tokens else max(tokens, key=len)
+                fb_items, fb_truncated = GUIDE_CACHE.search((revision, config['url']), fallback_term, channel, fetch, refresh=refresh)
+                filtered = filter_search_events(fb_items, permitted_map, q)
+                if channel:
+                    filtered = [e for e in filtered if e.get('channelUuid') == channel]
+                truncated = truncated or fb_truncated
+            elif not filtered and not channel and len(tokens) == 1:
+                ql = q.lower()
+                matched_chs = [c for c in permitted_list if ql == str(c.get('number') or '').lower() or ql in str(c.get('name') or '').lower()]
+                if 1 <= len(matched_chs) <= 3:
+                    merged, seen = [], set()
+                    for ch in matched_chs:
+                        ch_items, ch_truncated = GUIDE_CACHE.search((revision, config['url']), '', ch['id'], fetch, refresh=refresh, limit=100)
+                        truncated = truncated or ch_truncated
+                        for row in ch_items:
+                            ident = (row.get('channelUuid'), row.get('start'), row.get('stop'), str(row.get('eventId', row.get('title', ''))))
+                            if ident not in seen:
+                                seen.add(ident)
+                                merged.append(row)
+                    filtered = sorted(merged, key=lambda e: e['start'])
+            if revision != CONFIG_REVISION:
+                return self.send(409, {'error': 'The Tvheadend connection changed. Refresh the guide.'})
+            if self.principal['revision'] != ACCESS.config['revision'] and not self.require():
+                return
+            permitted_map = {c['id']: c for c in self.permitted_channels()}
+            final_items = [e for e in filtered if e.get('channelUuid') in permitted_map and (not channel or e.get('channelUuid') == channel)]
+            return self.send(200, {'query': q, 'events': [event(e) for e in final_items], 'truncated': bool(truncated)})
         if path == '/api/epg':
             channel = self.allowed_channel(query.get('channel', [''])[0])
             now_data = tvh_json('/api/epg/events/grid', {'channel': channel, 'mode': 'now', 'limit': 1})

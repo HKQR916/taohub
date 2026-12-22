@@ -26,3 +26,11 @@ assigned individual focal crops and exported as 8.jpg–145.jpg in archive order
 Original 1.jpg–7.jpg are unchanged. All 145 files are 1920×1080, stripped of original
 EXIF/GPS; only cropping/resizing and JPEG encoding were applied. See
 ../../photo-build/crops.json and photo-import.json for reproducible framing and hashes.
+
+## User upload additions (2026-12-21)
+
+The user supplied another 13 owned photographs, cropped individually to 16:9 and
+exported with Lanczos resize to 1920×1080 as 146.jpg–158.jpg (total 158 photos).
+All 13 exports are progressive RGB JPEGs stripped of original EXIF/GPS metadata;
+only cropping/resizing and JPEG encoding were applied. See `photo-import.json`
+for focal centers, crop boxes, and SHA256 hashes.

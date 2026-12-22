@@ -1,3 +1,28 @@
+# Full-schedule EPG programme search & 13 new backgrounds — 2026-12-21 (v0.32.17)
+
+## Scope
+
+- Added `GET /api/guide/search` (`epg.py`, `server.py`) with bounded upstream search caching (`limit<=500`), regex escaping (`escape_tvh_regex`), multi-token channel+title fallback (`filter_search_events`), zero-grant upstream skip, shared-cache isolation, and post-read connection/principal revision re-checks.
+- Added search scope selector (**All upcoming programmes** / **This time window**) and chronological `.epg-search-list` results in `web/index.html`, `web/guide.js`, `web/guide-ui.js`, `web/style.css`, and `web/locales.js` (including **Show in timeline** jump and existing detail/record actions).
+- Added 13 user-supplied photos cropped individually to 16:9 and resized with Lanczos to `1920×1080` progressive RGB JPEG (empty EXIF) as `web/backgrounds/146.jpg`–`158.jpg` (total `158`). Visually inspected all 6 cropped 3:2 photos (`147.jpg`, `148.jpg`, `150.jpg`, `151.jpg`, `154.jpg`, `155.jpg`) and refined `148.jpg` focal `cy` to `0.455` so both the tallest streetlight arm and red taxi fit cleanly.
+- Updated `web/backgrounds.js`, `web/backgrounds/photo-import.json`, `web/backgrounds/README.md`, `photo-build/README.md`, `web/sw.js` (`taohub-public-epg-search-20261221`), `tests/test_service_worker.cjs`, `tests/test_backgrounds.cjs`, `tests/test_photo_backgrounds.py`, `tests/test_guide.py`, and `tests/test_guide.cjs`.
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- Full suite `python3 -m unittest discover -s tests`: **416 tests run** in 84.124s (**8 skipped**; 1 failure in the new `test_search_rechecks_connection_and_principal_revision` fixture where `viewer`'s `tags` were left empty between assertions). After restoring `tags=['hk']` in `tests/test_guide.py`:
+  - `PYTHONPATH=tests python3 -m unittest test_guide test_photo_backgrounds` → **16 tests passed** in 2.852s (`OK`).
+- All **26** `tests/*.cjs` Node suites → **passed** (including `23 guide assertions passed` and 158-photo verification in `tests/test_backgrounds.cjs`).
+- All **31** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+- From repository root: `python3 -m unittest discover -s tools/tests` → **20 tests passed** in 0.692s.
+
+## Remaining / unverified
+
+- Live Tvheadend multi-day `title` + `fulltext=1` search response behaviour and interactive browser rendering remain to be tested against a real Tvheadend instance.
+- Active live hosts (`home`, `C`, `NAS`) have **not** been deployed with `v0.32.17` yet; deployment awaits explicit user request.
+
 # Searchable DVR channel dropdown CSS layout fix — 2026-12-19 (v0.32.16)
 
 ## Scope

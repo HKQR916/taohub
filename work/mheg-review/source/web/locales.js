@@ -2776,5 +2776,16 @@ window.TaoMessages={
  "Web playback stopped for direct passthrough. VLC receives the original stream with all tracks and no transcoding.":{"zh-Hant": "已停止網頁播放並切換至直接透傳。VLC 會直接接收包含全部軌道的原始串流，不經轉碼。", "ja": "Web 再生を停止して直接パススルーに切り替えました。VLC は無変換ですべてのトラックを含む元ストリームを受信します。"},
  "Playing original stream in VLC (no transcoding). Use Reconnect to return to TaoHub.":{"zh-Hant": "正在 VLC 播放原始串流（不轉碼）。按「重新連線」即可返回 TaoHub。", "ja": "VLC で元ストリームを無変換再生しています。TaoHub に戻るには「再接続」を使ってください。"},
  "No current TaoHub stream.":{"zh-Hant": "目前沒有可開啟的 TaoHub 串流。", "ja": "開ける TaoHub ストリームがありません。"},
- "Search by channel number or name":{"zh-Hant": "依頻道號碼或名稱搜尋", "ja": "チャンネル番号または名前で検索"}
+ "Search by channel number or name":{"zh-Hant": "依頻道號碼或名稱搜尋", "ja": "チャンネル番号または名前で検索"},
+ "Search programmes":{"zh-Hant": "搜尋節目", "ja": "番組を検索"},
+ "Search scope":{"zh-Hant": "搜尋範圍", "ja": "検索範囲"},
+ "All upcoming programmes":{"zh-Hant": "全部即將播出節目", "ja": "今後の全番組"},
+ "This time window":{"zh-Hant": "目前時間範圍", "ja": "表示中の時間帯"},
+ "Searching all upcoming programmes…":{"zh-Hant": "正在搜尋全部即將播出節目…", "ja": "今後の全番組を検索しています…"},
+ "No matching upcoming programmes found.":{"zh-Hant": "找不到符合條件的即將播出節目。", "ja": "条件に一致する今後の番組が見つかりません。"},
+ "Show in timeline":{"zh-Hant": "在時間軸顯示", "ja": "番組表で表示"},
+ "Showing first {count} matching programmes. Refine your search for more specific results.":{"zh-Hant": "目前顯示前 {count} 個符合結果；請輸入更精確的關鍵字以縮小範圍。", "ja": "最初の {count} 件を表示しています。キーワードを絞って再検索してください。"},
+ "{start}–{end} of {total} programmes":{"zh-Hant": "第 {start}–{end} 項，共 {total} 個節目", "ja": "{total} 件中 {start}–{end} 件を表示"},
+ "0 programmes":{"zh-Hant": "0 個節目", "ja": "0 件の番組"},
+ "UPCOMING":{"zh-Hant": "即將播出", "ja": "放送予定"}
 };

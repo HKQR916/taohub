@@ -13,4 +13,6 @@ The script refuses to overwrite files. It performs EXIF orientation correction,
 selected 16:9 crop and Lanczos resize to 1920×1080, exports progressive JPEG without
 original EXIF/GPS, and records source/crop/hash in web/backgrounds/photo-import.json.
 There is no generative editing, retouching or runtime Pillow dependency.
-Backgrounds.js lists the 145 numeric files; tests verify the complete selection.
+Backgrounds.js lists the 158 numeric files (1.jpg–7.jpg original, 8.jpg–145.jpg
+from Photo.zip, and 146.jpg–158.jpg from the 2026-12-21 upload batch recorded in
+web/backgrounds/photo-import.json); tests verify the complete selection.

@@ -35,6 +35,20 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
    .map(channel=>({channel,events:grouped.get(channel.id)||[]}))
    .filter(row=>!query||[row.channel.name,row.channel.number].some(v=>String(v||'').toLocaleLowerCase().includes(query))||row.events.some(e=>matches(e,query)));
  }
- const api={DAY,ZONE,dateKey,dayStart,epoch,days,segments,matches,rows};
+ function searchResults(channels,events,options={}){
+  const allowed=new Map();
+  for(const c of channels){
+   if(options.hidden?.has(c.id))continue;
+   if(options.favouritesOnly&&!options.favourites?.has(c.id))continue;
+   if(options.tag&&options.tag!=='all'){
+    if(options.tag==='untagged'?(c.tags||[]).length:!(c.tags||[]).includes(options.tag))continue;
+   }
+   allowed.set(c.id,c);
+  }
+  return events.filter(e=>allowed.has(e.channelUuid))
+   .map(event=>({channel:allowed.get(event.channelUuid),event}))
+   .sort((a,b)=>(a.event.start-b.event.start)||(Number(a.channel.number||0)-Number(b.channel.number||0)));
+ }
+ const api={DAY,ZONE,dateKey,dayStart,epoch,days,segments,matches,rows,searchResults};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.TaoGuideModel=api;
 })(typeof window==='undefined'?globalThis:window);

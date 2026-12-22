@@ -1,3 +1,9 @@
+### v0.32.17 — Full-schedule EPG programme search and 13 new 1920×1080 backgrounds
+
+- **Full-schedule EPG programme search (`GET /api/guide/search`)**: Added a search scope selector in the Programme guide toolbar defaulting to **All upcoming programmes** (with **This time window** preserved as an option). Searches all upcoming EPG entries across future days (`stop > now`) with bounded caching, regex-escaping (`escape_tvh_regex`), smart multi-token channel+title fallback (`filter_search_events`), strict post-read ACL and connection-revision re-checks, chronological list results with tag/favourites filtering, **Show in timeline** jump button (for events within the 7-day timeline), and existing programme detail / **Watch** / **Record once** / **Create Autorec…** actions.
+- **Background library expansion (`146.jpg`–`158.jpg`, total `158`)**: Added 13 user-supplied owned photographs cropped individually to 16:9 and exported with Lanczos resize to `1920×1080` progressive RGB JPEG without EXIF/GPS metadata. Updated `web/backgrounds.js`, `web/backgrounds/photo-import.json`, `web/backgrounds/README.md`, and `photo-build/README.md`.
+- Added `zh-Hant` / `ja` translations in `web/locales.js`, responsive theme-aware styles in `web/style.css`, bumped SW cache to `taohub-public-epg-search-20261221`, asset query tags to `?v=epg-search-20261221`, and displayed version to `v0.32.17`.
+
 ### v0.32.16 — Fix searchable DVR channel dropdown CSS layout and scroll clipping
 
 - **Fixed vertical option squishing**: Changed `.dvr-channel-options` in `web/style.css` from Flexbox (`display: flex; flex-direction: column`) to `display: block; overflow-y: auto; overflow-x: hidden` and gave `.dvr-channel-option` `display: block; min-height: 34px; line-height: 1.4; padding: 8px 10px` so long channel lists scroll cleanly instead of compressing option rows.

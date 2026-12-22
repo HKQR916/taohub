@@ -1,10 +1,10 @@
 const assert=require('node:assert/strict');
 const bg=require('../web/backgrounds.js');
-assert.equal(bg.files.length,145);
+assert.equal(bg.files.length,158);
 const fs=require('node:fs'),path=require('node:path');
 assert.deepEqual(fs.readdirSync(path.resolve(__dirname,'../web/backgrounds')).filter(n=>/^\d+\.jpg$/.test(n)).map(n=>Number(n.slice(0,-4))).sort((a,b)=>a-b),bg.files);
-for(let previous=1;previous<=145;previous++)for(let i=0;i<100;i++)assert.notEqual(bg.pick(previous),previous);
-assert.equal(bg.pick(null,()=>0),1);assert.equal(bg.pick(null,()=>.99999),145);
+for(let previous=1;previous<=158;previous++)for(let i=0;i<100;i++)assert.notEqual(bg.pick(previous),previous);
+assert.equal(bg.pick(null,()=>0),1);assert.equal(bg.pick(null,()=>.99999),158);
 let interval,ms;const elements=[];
 function el(){const classes=new Set();return {className:'',hidden:false,setAttribute(){},append(){},classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),toggle(x,on){if(on)classes.add(x);else classes.delete(x);},contains:x=>classes.has(x)}};}
 global.document={createElement(){const e=el();elements.push(e);return e;}};global.addEventListener=()=>{};

@@ -6,8 +6,11 @@ window.TaoGuide={create(context){
  const fmt=s=>new Date(s*1000).toLocaleTimeString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong',hour:'2-digit',minute:'2-digit',hour12:false});
  const stamp=s=>new Date(s*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong',weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
  let selectedTime=Math.floor(Date.now()/1800000)*1800,page=0,events=[],loadedKey='',loadedAt=0,seq=0,watchSeq=0,side='channels',watchKey='',watchAt=0,detail=null,debounce;
- const size=30,span=3*3600;
+ let searchEvents=[],searchKey='',searchAt=0,searchSeq=0,searchTruncated=false,searchPage=0;
+ const size=30,span=3*3600,searchPageSize=50;
  const currentScope=()=>String(context.scope());
+ const isFullSearch=()=>($('#guide-search-scope')?.value||'all')==='all'&&Boolean($('#guide-search').value.trim());
+ const fmtSearch=(template,vars)=>taoText(template).replace(/\{(\w+)\}/g,(m,k)=>String(vars[k]??m));
  function dates(select){const previous=select.value;select.replaceChildren(...M.days().map(d=>new Option(d.label,d.value)));select.value=[...select.options].some(o=>o.value===previous)?previous:M.dateKey(Date.now()/1000);}
  function controls(){dates($('#guide-date'));$('#guide-date').value=M.dateKey(selectedTime);$('#guide-time').value=fmt(selectedTime);dates($('#watch-guide-date'));}
  function validSelection(){const days=M.days();return selectedTime>=days[0].start&&selectedTime<days[0].start+7*M.DAY;}
@@ -53,6 +56,60 @@ window.TaoGuide={create(context){
    const line=make('div','epg-now-line');line.setAttribute('aria-hidden','true');track.append(line);row.append(label,track);table.append(row);
   }
   grid.append(table);grid.scrollLeft=scroll;clock();
+ }
+ function renderSearch(){
+  if($('#guide-view').hidden)return;
+  const results=M.searchResults(context.channels(),searchEvents,{hidden:context.hidden(),tag:$('#guide-tag').value,favouritesOnly:$('#guide-favourites').checked,favourites:context.favourites()});
+  const pages=Math.max(1,Math.ceil(results.length/searchPageSize));searchPage=Math.min(searchPage,pages-1);
+  $('#guide-page-count').textContent=results.length?fmtSearch('{start}–{end} of {total} programmes',{start:searchPage*searchPageSize+1,end:Math.min(results.length,(searchPage+1)*searchPageSize),total:results.length}):taoText('0 programmes');
+  $('#guide-prev-page').disabled=searchPage===0;$('#guide-next-page').disabled=searchPage>=pages-1;
+  $('#guide-status').textContent=searchTruncated?fmtSearch('Showing first {count} matching programmes. Refine your search for more specific results.',{count:searchEvents.length}):'';
+  const grid=$('#guide-grid');grid.replaceChildren();
+  if(!results.length){grid.append(make('p','empty-state',taoText('No matching upcoming programmes found.')));return;}
+  const list=make('div','epg-search-list'),now=Date.now()/1000,days=M.days(now),minStart=days[0].start,maxStart=days[0].start+7*M.DAY;
+  for(const {channel:c,event:e} of results.slice(searchPage*searchPageSize,(searchPage+1)*searchPageSize)){
+   const row=make('div','epg-search-row'),main=make('button','epg-search-main');main.type='button';
+   const active=e.start<=now&&e.stop>now;
+   const meta=make('div','epg-search-meta');
+   meta.append(make('time','',stamp(e.start)+' – '+fmt(e.stop)),make('span','epg-search-channel',String(c.number||'TV')+' · '+c.name));
+   meta.append(make('span','epg-search-badge'+(active?' on-air':''),taoText(active?'ON NOW':'UPCOMING')));
+   main.append(meta,make('strong','',e.title||taoText('Untitled programme')));
+   const summary=e.summary||e.description||'';
+   if(summary)main.append(make('span','epg-search-summary',summary));
+   main.onclick=()=>showDetail(c,e);
+   row.append(main);
+   if(e.start>=minStart&&e.start<maxStart){
+    const jump=make('button','subtle epg-jump-btn',taoText('Show in timeline'));jump.type='button';
+    jump.onclick=()=>{selectedTime=Math.floor(e.start/1800)*1800;const scopeSel=$('#guide-search-scope');if(scopeSel)scopeSel.value='window';$('#guide-search').value='';page=0;searchPage=0;controls();load();};
+    row.append(jump);
+   }
+   list.append(row);
+  }
+  grid.append(list);
+ }
+ async function loadSearch(force=false){
+  if($('#guide-view').hidden)return;
+  const q=$('#guide-search').value.trim();
+  if(!q){searchEvents=[];searchKey='';searchTruncated=false;render();return;}
+  const scope=currentScope(),key=scope+':'+q.toLocaleLowerCase();
+  if(!force&&searchKey===key&&Date.now()-searchAt<30000){renderSearch();return;}
+  const token=++searchSeq;searchKey='';searchTruncated=false;
+  $('#guide-status').textContent=taoText('Searching all upcoming programmes…');
+  $('#guide-grid').replaceChildren(make('p','empty-state',taoText('Searching all upcoming programmes…')));
+  $('#guide-grid').setAttribute('aria-busy','true');
+  $('#guide-prev-page').disabled=true;$('#guide-next-page').disabled=true;
+  try{
+   const data=await context.api('/api/guide/search?'+new URLSearchParams({q,refresh:force?1:0}));
+   if(token!==searchSeq||scope!==currentScope()||$('#guide-view').hidden||!isFullSearch()||$('#guide-search').value.trim()!==q)return;
+   searchEvents=Array.isArray(data.events)?data.events:[];
+   searchTruncated=Boolean(data.truncated);
+   searchKey=key;searchAt=Date.now();
+   renderSearch();
+  }catch(e){
+   if(token===searchSeq&&scope===currentScope()&&!$('#guide-view').hidden&&isFullSearch())unavailable(e);
+  }finally{
+   if(token===searchSeq)$('#guide-grid').setAttribute('aria-busy','false');
+  }
  }
  function unavailable(error){$('#guide-grid').replaceChildren(make('p','empty-state',taoText('Programme information could not be loaded. Use Refresh to try again.')));$('#guide-status').textContent=error.message;$('#guide-page-count').textContent='';$('#guide-prev-page').disabled=true;$('#guide-next-page').disabled=true;}
  async function load(force=false){
@@ -111,10 +168,13 @@ window.TaoGuide={create(context){
  $('#guide-date').onchange=choose;$('#guide-time').onchange=choose;
  $('#guide-now').onclick=()=>{selectedTime=Math.floor(Date.now()/1800000)*1800;page=0;controls();load();};
  $('#guide-earlier').onclick=()=>move(-1800);$('#guide-later').onclick=()=>move(1800);
- $('#guide-refresh').onclick=()=>load(true);
- $('#guide-search').oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>{page=0;render();},150);};
- $('#guide-tag').onchange=$('#guide-favourites').onchange=()=>{page=0;render();};
- $('#guide-prev-page').onclick=()=>{--page;render();$('#guide-grid').scrollTop=0;};$('#guide-next-page').onclick=()=>{++page;render();$('#guide-grid').scrollTop=0;};
+ $('#guide-refresh').onclick=()=>isFullSearch()?loadSearch(true):load(true);
+ $('#guide-search').oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>{page=0;searchPage=0;if(isFullSearch())loadSearch();else render();},isFullSearch()?250:150);};
+ $('#guide-search').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(debounce);page=0;searchPage=0;if(isFullSearch())loadSearch();else render();}};
+ if($('#guide-search-scope'))$('#guide-search-scope').onchange=()=>{clearTimeout(debounce);page=0;searchPage=0;if(isFullSearch())loadSearch();else render();};
+ $('#guide-tag').onchange=$('#guide-favourites').onchange=()=>{page=0;searchPage=0;if(isFullSearch())renderSearch();else render();};
+ $('#guide-prev-page').onclick=()=>{if(isFullSearch()){--searchPage;renderSearch();}else{--page;render();}$('#guide-grid').scrollTop=0;};
+ $('#guide-next-page').onclick=()=>{if(isFullSearch()){++searchPage;renderSearch();}else{++page;render();}$('#guide-grid').scrollTop=0;};
  $('#watch-tab-remote').onclick=()=>sidebar('remote');
  $('#watch-tab-channels').onclick=()=>sidebar('channels');$('#watch-tab-guide').onclick=$('#show-channel-guide').onclick=()=>sidebar('guide');
  const sideTabs=['channels','guide','remote'];
@@ -122,11 +182,13 @@ window.TaoGuide={create(context){
  $('#watch-guide-date').onchange=()=>loadWatch();$('#watch-guide-full').onclick=()=>{closeDetail();context.fullGuide();};
  $('#close-programme').onclick=closeDetail;$('#programme-dialog').addEventListener('close',()=>{detail=null;});
  $('#programme-watch').onclick=()=>{const c=detail?.channel;closeDetail();if(c&&context.channels().some(item=>item.id===c.id)&&!context.hidden().has(c.id))context.watch(c);};
- setInterval(()=>{clock();if(!document.hidden){if(!$('#guide-view').hidden)load();if(side==='guide')loadWatch();}},30000);
- return {sidebar,open(){tags();controls();load();},close(){++seq;++watchSeq;$('#guide-grid').setAttribute('aria-busy','false');},watch(){loadWatch();},refresh(){loadedKey='';watchKey='';load();loadWatch(true);},changed(){
+ setInterval(()=>{clock();if(!document.hidden){if(!$('#guide-view').hidden&&!isFullSearch())load();if(side==='guide')loadWatch();}},30000);
+ return {sidebar,open(){tags();controls();if(isFullSearch())loadSearch();else load();},close(){++seq;++searchSeq;++watchSeq;$('#guide-grid').setAttribute('aria-busy','false');},watch(){loadWatch();},refresh(){loadedKey='';searchKey='';watchKey='';if(isFullSearch())loadSearch(true);else load();loadWatch(true);},changed(){
   if(detail&&(!context.channels().some(c=>c.id===detail.channel.id)||context.hidden().has(detail.channel.id)))closeDetail();
-  tags();if(loadedKey&&loadedKey!==currentScope()+':'+selectedTime){events=[];loadedKey='';}if(!$('#guide-view').hidden)load();
-  if(loadedKey)render();
+  tags();if(loadedKey&&loadedKey!==currentScope()+':'+selectedTime){events=[];loadedKey='';}
+  if(searchKey&&!searchKey.startsWith(currentScope()+':')){searchEvents=[];searchKey='';searchTruncated=false;}
+  if(!$('#guide-view').hidden){if(isFullSearch())loadSearch();else load();}
+  if(loadedKey&&!isFullSearch())render();
   if(!context.selected()){++watchSeq;watchKey='';$('#watch-guide-events').replaceChildren();}else loadWatch();
  }};
 }};

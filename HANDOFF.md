@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.16. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.17. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,19 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.17 — 2026-12-21
+
+- **Full-schedule EPG programme search (`epg.py`, `server.py`, `web/guide.js`, `web/guide-ui.js`, `web/index.html`, `web/style.css`, `web/locales.js`)**:
+  - Added `GET /api/guide/search` searching upcoming programmes across all available days (`stop > now`) with bounded caching, regex escaping, multi-token channel+title fallback, strict ACL/cache isolation, and post-read revision re-checks.
+  - Added **Search scope** selector (default **All upcoming programmes**, optional **This time window**) with chronological results, tag/favourites filtering, **Show in timeline** jump, and existing programme detail/watch/record actions.
+- **Background library (`146.jpg`–`158.jpg`, total `158`)**:
+  - Added 13 individually cropped `1920×1080` progressive RGB JPEG photos (EXIF stripped) and updated `web/backgrounds.js`, `photo-import.json`, and background READMEs. Visually verified the 6 cropped 3:2 frames (`148.jpg` refined to `cy=0.455`).
+  - Bumped SW cache to `taohub-public-epg-search-20261221`, asset query tags to `?v=epg-search-20261221`, and displayed version to `v0.32.17`.
+- **Verified locally**:
+  - Full Python suite (`416` run, `8` optional skips; 1 new test fixture restored `tags=['hk']` then `test_guide` + `test_photo_backgrounds` ran `16` OK in `2.852s`), `26` Node suites (`23` guide assertions + `158`-photo check), `31` `web/*.js` syntax checks, `bash -n install.sh`, `20` `tools/tests` OK.
+- **Pending**:
+  - Real Tvheadend multi-day search check, interactive browser verification, and deployment to `home`, `C`, `NAS` (not deployed in this turn).
 
 ## v0.32.16 — 2026-12-19
 

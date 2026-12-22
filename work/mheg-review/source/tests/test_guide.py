@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 import test_access as base
 from test_access import app, CHANNEL
-from epg import GuideCache, guide_range
+from epg import GuideCache, guide_range, guide_search_query, filter_search_events, escape_tvh_regex
 from access import default_channel_access
 
 OTHER='b'*32
@@ -108,5 +108,90 @@ class GuideHTTPTests(unittest.TestCase):
             code,body,_=self.request(self.path+'&channel='+CHANNEL,user='viewer');self.assertEqual(code,200);self.assertEqual(json.loads(body)['events'],[])
         app.GUIDE_CACHE.clear()
         with patch.object(app,'tvh_json',side_effect=TimeoutError):self.assertEqual(self.request(self.path,user='viewer')[0],502)
+
+    def test_search_validation_acl_and_zero_grants_skip_upstream(self):
+        self.assertEqual(self.request('/api/guide/search?q=News')[0],401)
+        self.assertEqual(self.request('/api/guide/search?q=',user='viewer')[0],400)
+        self.assertEqual(self.request('/api/guide/search?q='+('a'*201),user='viewer')[0],400)
+        with patch.object(app,'tvh_json') as upstream:
+            self.assertEqual(self.request('/api/guide/search?q=News&channel='+OTHER,user='viewer')[0],403)
+            self.access.config['accounts'][1]['channel_access']['tags']=[]
+            code,body,_=self.request('/api/guide/search?q=News',user='viewer')
+            self.assertEqual(code,200);self.assertEqual(json.loads(body)['events'],[])
+            upstream.assert_not_called()
+
+    def test_search_multi_day_escaping_shared_cache_isolation_and_truncated(self):
+        future=self.start+3*86400
+        rows=[
+            dict(channelUuid=CHANNEL,title='NHK News (HD)',summary='Evening bulletin',eventId=10,start=future,stop=future+1800),
+            dict(channelUuid=OTHER,title='NHK News (HD)',summary='Hidden channel',eventId=11,start=future+60,stop=future+1860),
+        ]
+        calls=[]
+        def fetch(path,params,**kwargs):
+            calls.append(params)
+            return dict(entries=rows,totalCount=600)
+        with patch.object(app,'tvh_json',side_effect=fetch):
+            admin_code,admin_body,_=self.request('/api/guide/search?q=NHK+News+(HD)',user='admin')
+            viewer_code,viewer_body,_=self.request('/api/guide/search?q=NHK+News+(HD)',user='viewer')
+        self.assertEqual(admin_code,200);self.assertEqual(viewer_code,200)
+        admin_data=json.loads(admin_body);viewer_data=json.loads(viewer_body)
+        self.assertEqual(len(admin_data['events']),2)
+        self.assertEqual(len(viewer_data['events']),1)
+        self.assertEqual(viewer_data['events'][0]['channelUuid'],CHANNEL)
+        self.assertTrue(viewer_data['truncated'])
+        self.assertEqual(len(calls),1)
+        self.assertEqual(calls[0]['title'],escape_tvh_regex('NHK News (HD)'))
+        self.assertEqual(calls[0]['fulltext'],1)
+        self.assertNotIn(b'Hidden channel',viewer_body)
+
+    def test_search_multi_token_channel_and_title_fallback(self):
+        future=self.start+4*86400
+        calls=[]
+        def fetch(path,params,**kwargs):
+            calls.append(params.get('title',''))
+            if params.get('title')=='Allowed News':
+                return dict(entries=[],totalCount=0)
+            return dict(entries=[
+                dict(channelUuid=CHANNEL,title='Evening News',eventId=21,start=future,stop=future+1800),
+                dict(channelUuid=OTHER,title='Evening News',eventId=22,start=future,stop=future+1800),
+            ],totalCount=2)
+        with patch.object(app,'tvh_json',side_effect=fetch):
+            code,body,_=self.request('/api/guide/search?q=Allowed+News',user='viewer')
+        self.assertEqual(code,200)
+        data=json.loads(body)
+        self.assertEqual([e['eventId'] for e in data['events']],[21])
+        self.assertEqual(calls,['Allowed News','News'])
+
+    def test_search_rechecks_connection_and_principal_revision(self):
+        future=self.start+2*86400
+        event_row=dict(channelUuid=CHANNEL,title='Special',eventId=30,start=future,stop=future+1800)
+        def revoke(path,params,**kwargs):
+            self.access.config['accounts'][1]['channel_access']=dict(mode='selected',scope=app.visibility_scope(),tags=[],channels=[],excluded=[])
+            self.access.config['revision']+=1
+            return dict(entries=[event_row],totalCount=1)
+        with patch.object(app,'tvh_json',side_effect=revoke):
+            code,body,_=self.request('/api/guide/search?q=Special',user='viewer')
+        self.assertEqual(code,200);self.assertEqual(json.loads(body)['events'],[])
+        app.GUIDE_CACHE.clear()
+        self.access.config['accounts'][1]['channel_access']['tags']=['hk']
+        orig_rev=app.CONFIG_REVISION
+        def bump(path,params,**kwargs):
+            app.CONFIG_REVISION+=1
+            return dict(entries=[event_row],totalCount=1)
+        try:
+            with patch.object(app,'tvh_json',side_effect=bump):
+                self.assertEqual(self.request('/api/guide/search?q=Special',user='viewer')[0],409)
+        finally:
+            app.CONFIG_REVISION=orig_rev
+
+    def test_search_filter_helper_matches_tokens_across_fields(self):
+        ch_map={CHANNEL:dict(id=CHANNEL,name='NHK General',number=101)}
+        ev=[
+            dict(channelUuid=CHANNEL,title='World News',summary='Daily update',start=100,stop=200),
+            dict(channelUuid=CHANNEL,title='Cooking Show',summary='Soup',start=300,stop=400),
+            dict(channelUuid=OTHER,title='World News',summary='Other',start=100,stop=200),
+        ]
+        res=filter_search_events(ev,ch_map,'101 news')
+        self.assertEqual([r['title'] for r in res],['World News'])
 
 if __name__=='__main__':unittest.main()

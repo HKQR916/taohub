@@ -2620,5 +2620,252 @@
       1080
     ],
     "sha256": "a4c446f3ffe15ed44bdd57e063c86ca320cdafbc1e7a5958b4f0fabc26bac7af"
+  },
+  {
+    "number": 146,
+    "source": "user-upload-20261221/01.jpg",
+    "center": [
+      0.5,
+      0.5
+    ],
+    "crop": [
+      1,
+      0,
+      1023,
+      575
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "b96a1a70fe13902e39d9d2725d4884804e682ae9bb58ca8e163abd168dee5b38"
+  },
+  {
+    "number": 147,
+    "source": "user-upload-20261221/02.jpg",
+    "center": [
+      0.5,
+      0.44
+    ],
+    "crop": [
+      0,
+      11,
+      1024,
+      587
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "401de06d16f314804925e0609a1fd0b825c5921d728b993f840889b97e4ba4b5"
+  },
+  {
+    "number": 148,
+    "source": "user-upload-20261221/03.jpg",
+    "center": [
+      0.5,
+      0.455
+    ],
+    "crop": [
+      0,
+      21,
+      1024,
+      597
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "6b19efb1551a28f58c146787da7cf785f6b6a193f23826440a93f049a7b23899"
+  },
+  {
+    "number": 149,
+    "source": "user-upload-20261221/04.jpg",
+    "center": [
+      0.5,
+      0.5
+    ],
+    "crop": [
+      1,
+      0,
+      1023,
+      575
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "86277a2002f5472e70d80a9e3d901bcd776572e148617178d7dad896495f21ca"
+  },
+  {
+    "number": 150,
+    "source": "user-upload-20261221/05.jpg",
+    "center": [
+      0.5,
+      0.45
+    ],
+    "crop": [
+      0,
+      18,
+      1024,
+      594
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "d6227138d0c9be674e001cc60858c2f34cee4fcd527cdfaafa311f41ed2292d9"
+  },
+  {
+    "number": 151,
+    "source": "user-upload-20261221/06.jpg",
+    "center": [
+      0.5,
+      0.42
+    ],
+    "crop": [
+      0,
+      0,
+      1024,
+      576
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "b707bfe568127e85db46929b12c17087616af34c71ef1e3840144eb8c33e9168"
+  },
+  {
+    "number": 152,
+    "source": "user-upload-20261221/07.jpg",
+    "center": [
+      0.5,
+      0.5
+    ],
+    "crop": [
+      0,
+      0,
+      1024,
+      576
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "5322447e7628558f22c9822fd4fc650e0e09ae81824b79f9104c58968e7bd2b4"
+  },
+  {
+    "number": 153,
+    "source": "user-upload-20261221/08.jpg",
+    "center": [
+      0.5,
+      0.5
+    ],
+    "crop": [
+      0,
+      0,
+      1024,
+      576
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "d874e5d058d682f0f2bca253a31424bbdd4115aa761f9744c8497b5a3a9fbe68"
+  },
+  {
+    "number": 154,
+    "source": "user-upload-20261221/09.jpg",
+    "center": [
+      0.5,
+      0.52
+    ],
+    "crop": [
+      0,
+      66,
+      1024,
+      642
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "3683c4f14baa2b270ae9596a62defeddbdc754da2908d8a2c5cd3894fb52f7ec"
+  },
+  {
+    "number": 155,
+    "source": "user-upload-20261221/10.jpg",
+    "center": [
+      0.5,
+      0.57
+    ],
+    "crop": [
+      0,
+      100,
+      1024,
+      676
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "ac22e14a5cf722de8c3f2abdc8ca885efc8a468f04de97fd7e0531426de01a37"
+  },
+  {
+    "number": 156,
+    "source": "user-upload-20261221/11.jpg",
+    "center": [
+      0.5,
+      0.5
+    ],
+    "crop": [
+      0,
+      0,
+      1024,
+      576
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "9f352022ad8924884a9b255436c1a175c4e4f524ffd921a6ffbb1b87ceaebbf2"
+  },
+  {
+    "number": 157,
+    "source": "user-upload-20261221/12.jpg",
+    "center": [
+      0.5,
+      0.5
+    ],
+    "crop": [
+      1,
+      0,
+      1023,
+      575
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "330d609dba9ea96137ab04e4e315c2a46a2837fafc1fb4223597552983358128"
+  },
+  {
+    "number": 158,
+    "source": "user-upload-20261221/13.jpg",
+    "center": [
+      0.5,
+      0.5
+    ],
+    "crop": [
+      0,
+      0,
+      1024,
+      576
+    ],
+    "size": [
+      1920,
+      1080
+    ],
+    "sha256": "ab09ad2a6c5b4de1056dd8a3168c2b64550ccda58c5daa96b98e4011a796cfdf"
   }
 ]
