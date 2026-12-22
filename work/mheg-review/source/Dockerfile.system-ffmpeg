@@ -29,7 +29,7 @@ COPY --from=cc-build /opt/taohub-cc/bin/ /usr/local/bin/
 COPY --from=cc-build /opt/taohub-cc/lib/libgpac.so* /usr/local/lib/
 COPY --from=cc-build /opt/taohub-cc/share/source/ /usr/local/share/taohub-cc-source/
 RUN ldconfig && ccextractor --version
-COPY server.py native_decode.py tvh_profiles.py font_settings.py receiver_storage.py tv_settings.py bml_network.py atsc.py access.py epg.py translation.py benchmark.py datacast.py mheg5.py hls_captions.py recordings.py logos.py bml-decoder.cjs /app/
+COPY server.py native_decode.py tvh_profiles.py font_settings.py timezone_settings.py receiver_storage.py tv_settings.py bml_network.py atsc.py access.py epg.py translation.py benchmark.py datacast.py mheg5.py hls_captions.py recordings.py logos.py bml-decoder.cjs /app/
 COPY licenses /app/licenses
 COPY web /app/web
 COPY --chmod=755 system-ffmpeg/ /opt/system-ffmpeg/

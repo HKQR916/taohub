@@ -5,10 +5,13 @@ The shared cache holds upstream data only; callers must apply current ACLs.
 """
 from collections import OrderedDict
 from concurrent.futures import Future
+from datetime import datetime, timedelta
 import json
 import re
 import threading
 import time
+from zoneinfo import ZoneInfo
+import timezone_settings
 
 
 def escape_tvh_regex(text):
@@ -47,14 +50,24 @@ def filter_search_events(events, channels_by_id, query_text):
 
 def guide_range(query, now=None):
     now = time.time() if now is None else now
-    day = int((now + 8 * 3600) // 86400) * 86400 - 8 * 3600
+    tz_raw = (query.get('tz', [''])[0] or '').strip() or timezone_settings.DEFAULT_TIMEZONE
+    tz_name = timezone_settings.validate_timezone(tz_raw)
+    zi = ZoneInfo(tz_name)
+    now_local = datetime.fromtimestamp(now, tz=zi)
+    day_dt = datetime(now_local.year, now_local.month, now_local.day, tzinfo=zi)
+    day_prev_dt = datetime(now_local.year, now_local.month, now_local.day, tzinfo=zi) - timedelta(days=1)
+    day_p7_dt = datetime(now_local.year, now_local.month, now_local.day, tzinfo=zi) + timedelta(days=7)
+    day_p8_dt = datetime(now_local.year, now_local.month, now_local.day, tzinfo=zi) + timedelta(days=8)
+    day_prev = int(day_prev_dt.timestamp())
+    day_p7 = int(day_p7_dt.timestamp())
+    day_p8 = int(day_p8_dt.timestamp())
     try:
         start, stop = int(query['from'][0]), int(query['to'][0])
     except (KeyError, ValueError, TypeError, IndexError):
         raise ValueError('Choose a valid guide date and time.') from None
     channel = query.get('channel', [''])[0]
-    maximum = 86400 if channel else 4 * 3600
-    if start < day - 86400 or start >= day + 7 * 86400 or not 0 < stop - start <= maximum or stop > day + 8 * 86400:
+    maximum = 25 * 3600 if channel else 4 * 3600
+    if start < day_prev or start >= day_p7 or not 0 < stop - start <= maximum or stop > day_p8:
         raise ValueError('Choose a date within seven days and a shorter guide window.')
     return start, stop, channel
 

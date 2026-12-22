@@ -3,15 +3,39 @@
  'use strict';
 var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
  const DAY=86400,ZONE=8*3600;
- const dateKey=seconds=>new Date((seconds+ZONE)*1000).toISOString().slice(0,10);
- const dayStart=seconds=>Math.floor((seconds+ZONE)/DAY)*DAY-ZONE;
- function epoch(date,clock){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(clock))return NaN;
-  const value=Date.parse(date+'T'+clock+':00+08:00')/1000;
+ const tzHelper=()=>root.TaoTimezone||null;
+ const resolveTz=tz=>tz||tzHelper()?.current?.()||'Asia/Hong_Kong';
+ const dateKey=(seconds,tz)=>{
+  const helper=tzHelper(),zone=resolveTz(tz);
+  if(helper?.dateKey&&zone)return helper.dateKey(seconds,zone);
+  return new Date((seconds+ZONE)*1000).toISOString().slice(0,10);
+ };
+ const dayStart=(seconds,tz)=>{
+  const helper=tzHelper(),zone=resolveTz(tz);
+  if(helper?.dayStart&&zone)return helper.dayStart(seconds,zone);
+  return Math.floor((seconds+ZONE)/DAY)*DAY-ZONE;
+ };
+ function epoch(date,clock,tz){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}(?::\d{2})?$/.test(clock))return NaN;
+  const helper=tzHelper(),zone=resolveTz(tz);
+  if(helper?.zonedEpoch&&zone)return helper.zonedEpoch(date,clock,zone);
+  const full=clock.length===5?clock+':00':clock;
+  const value=Date.parse(date+'T'+full+'+08:00')/1000;
   return Number.isFinite(value)&&dateKey(value)===date?value:NaN;
  }
- function days(now=Date.now()/1000){
-  return Array.from({length:7},(_,i)=>{const start=dayStart(now)+i*DAY;return {value:dateKey(start),start,label:(i===0?taoText('Today · '):'')+new Date(start*1000).toLocaleDateString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong',weekday:'short',day:'2-digit',month:'short'})};});
+ function nextDayStart(startEpoch,tz){
+  const helper=tzHelper(),zone=resolveTz(tz);
+  if(helper?.nextDayStart&&zone)return helper.nextDayStart(startEpoch,zone);
+  return startEpoch+DAY;
+ }
+ function days(now=Date.now()/1000,tz){
+  const helper=tzHelper(),zone=resolveTz(tz);
+  const out=[];let start=dayStart(now,zone);
+  for(let i=0;i<7;i++){
+   out.push({value:dateKey(start,zone),start,label:(i===0?taoText('Today · '):'')+new Date(start*1000).toLocaleDateString(globalThis.TaoI18n?.language||'en-GB',{timeZone:zone,weekday:'short',day:'2-digit',month:'short'})});
+   start=nextDayStart(start,zone);
+  }
+  return out;
  }
  function segments(events,start,stop){
   const result=[];let cursor=start;
@@ -49,6 +73,6 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
    .map(event=>({channel:allowed.get(event.channelUuid),event}))
    .sort((a,b)=>(a.event.start-b.event.start)||(Number(a.channel.number||0)-Number(b.channel.number||0)));
  }
- const api={DAY,ZONE,dateKey,dayStart,epoch,days,segments,matches,rows,searchResults};
+ const api={DAY,ZONE,dateKey,dayStart,nextDayStart,epoch,days,segments,matches,rows,searchResults};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.TaoGuideModel=api;
 })(typeof window==='undefined'?globalThis:window);

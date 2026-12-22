@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.17. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.18. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,19 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.18 — 2026-12-21
+
+- **Linux IANA timezone switcher, admin defaults & timezone-aware DVR (`timezone_settings.py`, `web/timezone.js`, `server.py`, `epg.py`, `recordings.py`)**:
+  - Uses standard-library Python `zoneinfo` (with 60s `list_timezones()` cache) and browser `Intl.DateTimeFormat` for automatic DST. BML (Tokyo), MHEG-5 (Hong Kong), UTC epochs, and `tao-gags.js` remain untouched.
+  - Added `GET /api/timezone`, `POST /api/timezone` (signed-in account sync; guests save in browser), `POST /api/timezone/defaults` (admin `default_timezone` + `server_timezone`, revisioned `409`), topbar `#open-timezone-top`, sidebar `#open-timezone`, and searchable `#timezone-dialog`.
+  - Integrated active timezone into clocks, EPG (`23h`/`25h` DST day boundaries), recordings lists, and added searchable **Timezone** selector with live DST/server-time preview and authoritative backend conversion in Recording, Autorec, and Time Record modals.
+  - Added `timezone_settings.py` to `Dockerfile`, `Dockerfile.cpu`, and `Dockerfile.system-ffmpeg`; bumped SW cache to `taohub-public-tz-20261221`, asset tags to `?v=tz-20261221`, and displayed version to `v0.32.18`.
+- **Verified**:
+  - Local: `422` Python unit tests OK (`8` optional skips) in `74.534s`, `27` Node suites, `32` `web/*.js` syntax checks, `bash -n install.sh`, `20` `tools/tests` OK.
+  - Port `8787` instances on `home`, `C`, and `NAS`: candidate `75` Python tests OK (`2` `lavfi` skips) + `5` Node suites per host; post-activation checks (`payload_hashes=19`, `runtime_preserved=true`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`) and all 5 external endpoints passed.
+- **Pending**:
+  - Interactive browser check of `#timezone-dialog` and real Tvheadend cross-timezone Autorec / Time Record creation.
 
 ## v0.32.17 — 2026-12-21
 

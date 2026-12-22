@@ -1,3 +1,38 @@
+# Linux IANA timezone switcher, admin default & timezone-aware DVR — 2026-12-21 (v0.32.18)
+
+## Scope
+
+- Added `timezone_settings.py` (standard-library `zoneinfo` validation, auto-DST `zone_info`/`local_to_epoch`/`convert_rule_times`, revisioned `timezone.json` persistence, 60-second `list_timezones()` bucket cache).
+- Wired `GET /api/timezone`, `POST /api/timezone`, `POST /api/timezone/defaults`, and authenticated `/timezone.js` in `server.py`; updated `epg.py` (`guide_range` with optional `tz` and 25h fall-back DST single-channel day support); updated `recordings.py` (`server_timezone`, authoritative `start_local`/`stop_local` and rule/weekday conversion, plus `_server_timezone(app)` stub fallback); added `timezone_settings.py` to `Dockerfile`, `Dockerfile.cpu`, and `Dockerfile.system-ffmpeg`.
+- Added `web/timezone.js` and integrated timezone switching & live refresh across `web/index.html`, `web/style.css`, `web/locales.js`, `web/guide.js`, `web/guide-ui.js`, `web/app.js`, and `web/recordings.js` (including searchable **Timezone** selector and live preview in Recording, Autorec, and Time Record modals). BML (Tokyo), MHEG-5 (Hong Kong), UTC epochs, and `tao-gags.js` remain unchanged.
+- Added `tests/test_timezone.py`, `tests/test_timezone.cjs`, and bumped `sw.js` cache to `taohub-public-tz-20261221` (`tests/test_service_worker.cjs`).
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- `python3 -m unittest discover -s tests` → **422 tests passed** in 74.534s (**8 skipped**: existing optional real-media/dependency skips).
+- `PYTHONPATH=tests python3 -m unittest test_timezone test_dvr_management` → **21 tests passed** in 1.064s (down from 23.351s before caching `list_timezones()`).
+- All **27** `tests/*.cjs` Node suites → **passed** (including `tests/test_timezone.cjs` verifying winter/summer DST offsets, `zonedEpoch`, `convertRuleClock`, and 23h/25h guide day boundaries).
+- All **32** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+- From repository root: `python3 -m unittest discover -s tools/tests` → **20 tests passed** in 0.444s.
+
+## Deployed & verified hosts (`home`, `C`, `NAS`, port `8787` instances only)
+
+- Per-host candidate image tests (`home`, `C`, `NAS`):
+  - Python candidate suite (`test_timezone`, `test_guide`, `test_dvr_management`, `test_access`, `test_recordings`): **75 tests OK (skipped=2)** on each host (`home` `17.968s`, `C` `17.613s`, `NAS` `18.997s`).
+  - Node candidate suites (`tests/test_timezone.cjs`, `tests/test_guide.cjs`, `tests/test_dvr_ui.cjs`, `tests/test_service_worker.cjs`, `tests/test_i18n.cjs`): **passed** on each host.
+- Post-activation container verification (`home` `settings_preserved=13`, `C` `settings_preserved=13`, `NAS` `settings_preserved=4`):
+  - `runtime_preserved=true`, `payload_hashes=19`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`.
+- External HTTP/HTTPS checks across all 5 endpoints (LAN + Tailscale for `home` and `C`, LAN for `NAS`):
+  - HTTP `200` on `/`, `/sw.js` (`taohub-public-tz-20261221`), and `/locales.js` (containing `預設顯示時區` and `既定の表示タイムゾーン`).
+  - HTTP `401` on anonymous `/api/me`, `/api/timezone`, `/api/timezone/defaults`, and `/timezone.js`.
+
+## Remaining / unverified
+
+- Interactive real-browser testing of `#timezone-dialog` and cross-timezone live Tvheadend Autorec / Time Record creation remains pending.
+
 # Full-schedule EPG programme search & 13 new backgrounds — 2026-12-21 (v0.32.17)
 
 ## Scope

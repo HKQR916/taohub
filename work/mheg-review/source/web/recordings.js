@@ -77,7 +77,7 @@ window.TaoRecordings = {
     const sizeLabel = !compact ? formatSize(row.size) : '';
     meta.textContent = [
      row.channel_name,
-     new Date(row.start * 1000).toLocaleString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: 'Asia/Hong_Kong'}),
+     new Date(row.start * 1000).toLocaleString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: globalThis.TaoTimezone?.current?.() || 'Asia/Hong_Kong'}),
      clock(row.duration),
      sizeLabel
     ].filter(Boolean).join(' · ');
@@ -182,6 +182,7 @@ window.TaoRecordings = {
   if (watchSearchInput) watchSearchInput.oninput = render;
   const refreshBtn = $('recordings-refresh');
   if (refreshBtn) refreshBtn.onclick = () => open(true);
+  globalThis.TaoTimezone?.onChange?.(() => render());
 
   return {
    open,
@@ -347,8 +348,9 @@ window.TaoDvr = (() => {
 
  function timeSummary(row, rowKind) {
   if (rowKind === 'entry') {
-   const start = row.start ? new Date(row.start * 1000).toLocaleString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: 'Asia/Hong_Kong'}) : '';
-   const stop = row.stop ? new Date(row.stop * 1000).toLocaleTimeString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit', hour12: false}) : '';
+   const zone = globalThis.TaoTimezone?.current?.() || 'Asia/Hong_Kong';
+   const start = row.start ? new Date(row.start * 1000).toLocaleString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: zone}) : '';
+   const stop = row.stop ? new Date(row.stop * 1000).toLocaleTimeString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false}) : '';
    const dur = formatDuration(row.duration || ((row.stop || 0) - (row.start || 0)));
    const size = formatSize(row.filesize);
    return [start + (stop ? ' – ' + stop : ''), dur, size].filter(Boolean).join(' · ');
@@ -606,7 +608,7 @@ window.TaoDvr = (() => {
  }
 
  function clockTime(epoch) {
-  return new Date(epoch * 1000).toLocaleTimeString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit', hour12: false});
+  return new Date(epoch * 1000).toLocaleTimeString(globalThis.TaoI18n?.language || 'en-GB', {timeZone: globalThis.TaoTimezone?.current?.() || 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit', hour12: false});
  }
 
  function activeRecordingForChannel(channelId) {
@@ -1110,6 +1112,9 @@ window.TaoDvr = (() => {
   closeChannelMenu = null;
   if (!dialog.open) dialog.showModal();
   const now = Math.floor(Date.now() / 1000);
+  const tzApi = globalThis.TaoTimezone || null;
+  const serverTz = state.server_timezone || tzApi?.serverTimezone?.() || 'Asia/Hong_Kong';
+  let modalTz = tzApi?.current?.() || 'Asia/Hong_Kong';
   const values = {
    enabled: true, title: kind === 'entry' ? {eng: ''} : '', channel: state.channels[0]?.id || '',
    config_name: state.profiles[0]?.uuid || '', name: '', comment: '',
@@ -1118,15 +1123,71 @@ window.TaoDvr = (() => {
    minduration: 0, maxduration: 0, fulltext: false, record: 15, start_extra: -1, stop_extra: -1,
    pri: 6, maxcount: 0, maxsched: 0, ...row, ...seed
   };
+  if (kind !== 'entry' && row && tzApi?.convertRuleClock && modalTz !== serverTz) {
+   const conv = tzApi.convertRuleClock(values.start, values.stop, values.start_window, values.weekdays, serverTz, modalTz);
+   values.start = conv.start;
+   values.stop = conv.stop;
+   values.start_window = conv.start_window;
+   values.weekdays = conv.weekdays;
+  }
   modalHeader(kind === 'autorec' ? 'Autorec settings' : kind === 'timerec' ? 'Time Record settings' : 'Recording settings');
   const form = el('form', undefined, 'dvr-form');
-  form.append(el('p', kind === 'entry' ? 'Start and end use your device’s local time.' : 'Rule times use the Tvheadend server’s timezone. An end time earlier than the start runs overnight.', 'field-hint'));
+  form.append(el('p', kind === 'entry' ? 'Start and end use the selected timezone (auto DST).' : taoFormat('Rule times use the selected timezone and are converted automatically to the Tvheadend server timezone ({serverTz}) with DST.', {serverTz}), 'field-hint'));
   if (kind === 'autorec') {
    form.append(el('p', 'The title is a regular expression. EPG titles start as an exact match; you can edit the rule before saving. Leave time limits empty for any time.', 'field-hint'));
   }
   const inputs = {};
-  const keys = ['enabled', ...(kind !== 'entry' ? ['name'] : []), 'title', 'channel', 'config_name', 'start', ...(kind === 'autorec' ? ['start_window', 'minduration', 'maxduration', 'fulltext', 'record', 'maxcount', 'maxsched'] : ['stop']), ...(kind === 'timerec' ? [] : ['start_extra', 'stop_extra']), 'pri', 'comment'];
+  let tzSelect = null;
+  const tzPreview = tzApi ? el('p', '', 'dvr-tz-preview', true) : null;
+  const keys = ['enabled', ...(kind !== 'entry' ? ['name'] : []), 'title', 'channel', 'config_name', ...(tzApi ? ['timezone'] : []), 'start', ...(kind === 'autorec' ? ['start_window', 'minduration', 'maxduration', 'fulltext', 'record', 'maxcount', 'maxsched'] : ['stop']), ...(kind === 'timerec' ? [] : ['start_extra', 'stop_extra']), 'pri', 'comment'];
   for (const key of keys) {
+   if (key === 'timezone') {
+    const field = el('div', undefined, 'dvr-field dvr-tz-field');
+    const label = el('label', 'Timezone');
+    label.htmlFor = 'dvr-timezone-trigger';
+    tzSelect = el('select');
+    tzSelect.id = 'dvr-timezone';
+    const items = tzApi.listItems(false);
+    const picker = tzApi.buildPicker(tzSelect, items, {
+     triggerId: 'dvr-timezone-trigger',
+     onChange: nextTz => {
+      const prevTz = modalTz;
+      if (nextTz === prevTz) return;
+      if (kind === 'entry') {
+       for (const f of ['start', 'stop']) {
+        const inp = inputs[f];
+        if (!inp || !inp.value) continue;
+        const [dPart, cPart] = inp.value.split('T');
+        const ep = tzApi.zonedEpoch(dPart, cPart || '00:00:00', prevTz);
+        if (Number.isFinite(ep)) inp.value = tzApi.formatDateTimeLocal(ep, nextTz);
+       }
+      } else {
+       const parseClock = inp => {
+        if (!inp || !inp.value) return -1;
+        const [h, m] = inp.value.split(':').map(Number);
+        return h * 60 + m;
+       };
+       const curDays = days.filter(i => i.checked).map(i => Number(i.value));
+       const conv = tzApi.convertRuleClock(parseClock(inputs.start), parseClock(inputs.stop), parseClock(inputs.start_window), curDays, prevTz, nextTz);
+       if (inputs.start) inputs.start.value = clock(conv.start);
+       if (inputs.stop) inputs.stop.value = clock(conv.stop);
+       if (inputs.start_window) inputs.start_window.value = clock(conv.start_window);
+       if (Array.isArray(conv.weekdays)) {
+        for (const cb of days) cb.checked = conv.weekdays.includes(Number(cb.value));
+       }
+      }
+      modalTz = nextTz;
+      updateTzPreview();
+     }
+    });
+    tzSelect.value = items.some(i => i.value === modalTz) ? modalTz : serverTz;
+    modalTz = tzSelect.value;
+    picker.sync();
+    field.append(label, picker.element);
+    form.append(field);
+    if (tzPreview) form.append(tzPreview);
+    continue;
+   }
    if (key === 'channel') {
     const field = el('div', undefined, 'dvr-field dvr-channel-field');
     const label = el('label', fields[key]);
@@ -1187,7 +1248,7 @@ window.TaoDvr = (() => {
     input.checked = !!values[key];
    } else if (['start', 'stop', 'start_window'].includes(key)) {
     input.type = kind === 'entry' ? 'datetime-local' : 'time';
-    input.value = kind === 'entry' ? localDate(values[key]) : clock(values[key]);
+    input.value = kind === 'entry' ? (tzApi?.formatDateTimeLocal ? tzApi.formatDateTimeLocal(values[key], modalTz) : localDate(values[key])) : clock(values[key]);
     input.required = kind !== 'autorec';
     if (kind === 'entry') input.step = 1;
    } else {
@@ -1224,6 +1285,34 @@ window.TaoDvr = (() => {
    form.append(group);
   }
   if (kind !== 'timerec') form.append(el('p', 'Padding -1 uses the profile default. Zero duration/count limits use Tvheadend defaults.', 'field-hint'));
+  function updateTzPreview() {
+   if (!tzPreview || !tzApi) return;
+   if (kind === 'entry') {
+    const [dPart, cPart] = (inputs.start?.value || '').split('T');
+    const ep = dPart ? tzApi.zonedEpoch(dPart, cPart || '00:00:00', modalTz) : Date.now() / 1000;
+    const ref = Number.isFinite(ep) ? ep : Date.now() / 1000;
+    tzPreview.textContent = taoFormat('Scheduled UTC offset: {tz} ({offset})', {tz: modalTz, offset: tzApi.formatOffset(tzApi.offsetMinutes(ref, modalTz))});
+   } else {
+    const parseClock = inp => {
+     if (!inp || !inp.value) return -1;
+     const [h, m] = inp.value.split(':').map(Number);
+     return h * 60 + m;
+    };
+    const conv = tzApi.convertRuleClock(parseClock(inputs.start), parseClock(inputs.stop), parseClock(inputs.start_window), days.filter(i => i.checked).map(i => Number(i.value)), modalTz, serverTz);
+    const parts = [];
+    if (conv.start >= 0) parts.push(clock(conv.start));
+    if (conv.stop >= 0) parts.push('– ' + clock(conv.stop));
+    if (conv.start_window >= 0) parts.push('(≤ ' + clock(conv.start_window) + ')');
+    tzPreview.textContent = taoFormat('Saved as Tvheadend server time ({serverTz}): {summary}', {serverTz, summary: parts.join(' ') || t('Any')});
+   }
+  }
+  if (tzApi) {
+   for (const k of ['start', 'stop', 'start_window']) {
+    if (inputs[k]) inputs[k].onchange = updateTzPreview;
+   }
+   for (const cb of days) cb.onchange = updateTzPreview;
+   updateTzPreview();
+  }
   const save = el('button', 'Save', 'primary');
   save.type = 'submit';
   const actions = el('div', undefined, 'form-actions');
@@ -1235,9 +1324,19 @@ window.TaoDvr = (() => {
    status.textContent = '';
    try {
     const settings = {};
+    let startLocal = '', stopLocal = '';
     for (const [key, input] of Object.entries(inputs)) {
      let value = input.type === 'checkbox' ? input.checked : input.type === 'number' || ['pri', 'record'].includes(key) ? Number(input.value) : input.value;
-     if (input.type === 'datetime-local') value = Math.floor(new Date(value).getTime() / 1000);
+     if (input.type === 'datetime-local') {
+      if (key === 'start') startLocal = value;
+      if (key === 'stop') stopLocal = value;
+      if (tzApi?.zonedEpoch) {
+       const [dPart, cPart] = String(value || '').split('T');
+       value = tzApi.zonedEpoch(dPart, cPart || '00:00:00', modalTz);
+      } else {
+       value = Math.floor(new Date(value).getTime() / 1000);
+      }
+     }
      if (input.type === 'time') {
       const [h, m] = input.value.split(':').map(Number);
       value = input.value ? h * 60 + m : -1;
@@ -1248,7 +1347,15 @@ window.TaoDvr = (() => {
      settings[key] = value;
     }
     if (kind !== 'entry') settings.weekdays = days.filter(i => i.checked).map(i => Number(i.value));
-    await request({scope: state.scope, kind, action: 'save', uuid: row?.uuid, revision: row?.revision, settings});
+    const payload = {scope: state.scope, kind, action: 'save', uuid: row?.uuid, revision: row?.revision, settings};
+    if (tzApi) {
+     payload.timezone = modalTz;
+     if (kind === 'entry') {
+      if (startLocal) payload.start_local = startLocal;
+      if (stopLocal) payload.stop_local = stopLocal;
+     }
+    }
+    await request(payload);
     dialog.close();
     await refreshAfterWrite();
    } catch (e) {
@@ -1352,6 +1459,7 @@ window.TaoDvr = (() => {
    if (cancelSettings) cancelSettings.onclick = () => $('dvr-settings-dialog')?.close();
    const settingsForm = $('dvr-settings-form');
    if (settingsForm) settingsForm.onsubmit = saveSettingsForm;
+   globalThis.TaoTimezone?.onChange?.(() => { if (activeTab !== 'finished') renderManagePanel(); });
   }
   access();
  }

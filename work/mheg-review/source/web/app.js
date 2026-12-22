@@ -71,7 +71,8 @@ let favourites;
 try { favourites = new Set(JSON.parse(localStorage.getItem(window.TaoServers?.key('harbour-favourites')||'harbour-favourites') || '[]')); }
 catch { favourites = new Set(); }
 const text = (element, value) => element.textContent = value;
-const time = seconds => new Date(seconds * 1000).toLocaleTimeString(globalThis.TaoI18n?.language||'en-GB', {timeZone:'Asia/Hong_Kong', hour:'2-digit', minute:'2-digit', hour12:false});
+const activeTz = () => globalThis.TaoTimezone?.current?.() || 'Asia/Hong_Kong';
+const time = seconds => new Date(seconds * 1000).toLocaleTimeString(globalThis.TaoI18n?.language||'en-GB', {timeZone:activeTz(), hour:'2-digit', minute:'2-digit', hour12:false});
 async function api(path, body, timeout=0) {
   const controller=timeout?new AbortController():null,timer=controller?setTimeout(()=>controller.abort(),timeout):null;
   try {
@@ -640,7 +641,11 @@ $('#channels-form').onsubmit=async event=>{
 document.querySelectorAll('[data-filter]').forEach(button=>button.onclick=()=>{filter=button.dataset.filter;document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));});renderChannels();});
 // Native iOS playback may outlive the page during fullscreen / app transitions.
 // Explicit Stop and the server's idle reaper own teardown; pagehide is not Stop.
-function clock(){text($('#clock'),new Date().toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong',month:'long',day:'numeric',weekday:'long'})+'\n'+new Date().toLocaleTimeString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong',hour:'2-digit',minute:'2-digit',hour12:false}));}
+function clock(){
+ const now=Date.now()/1000,zone=activeTz();
+ text($('#clock'),globalThis.TaoTimezone?.formatClockHeader?globalThis.TaoTimezone.formatClockHeader(now,zone,globalThis.TaoI18n?.language):new Date(now*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:zone,month:'long',day:'numeric',weekday:'long'})+'\n'+new Date(now*1000).toLocaleTimeString(globalThis.TaoI18n?.language||'en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hour12:false}));
+}
+globalThis.TaoTimezone?.onChange?.(()=>{clock();render();watchDetails();});
 clock();setInterval(clock,30000);
 async function init() {
  try {
@@ -743,7 +748,7 @@ function rememberChannel(){
 }
 function activeEvent(channel){return HarbourCatalog.current(nowEvents[channel.id]);}
 function watchHeading(){
- if(!selected)return;window.TaoRetro?.update({id:selected.id,number:selected.recording?'REC':selected.number,name:selected.recording?.channel_name||selected.name,title:selected.recording?.title||activeEvent(selected)?.title||'',recording:!!selected.recording,schedule:!selected.recording&&activeEvent(selected)?time(activeEvent(selected).start)+' – '+time(activeEvent(selected).stop):''});if(selected.recording){text($('#watch-title'),selected.recording.title);text($('#watch-channel'),selected.recording.channel_name+' · '+new Date(selected.recording.start*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:'Asia/Hong_Kong'}));document.title=selected.recording.title+' · TaoHub';window.TaoDvr?.updateLiveControls?.();return;}const e=activeEvent(selected);text($('#watch-title'),e?.title||selected.name);
+ if(!selected)return;window.TaoRetro?.update({id:selected.id,number:selected.recording?'REC':selected.number,name:selected.recording?.channel_name||selected.name,title:selected.recording?.title||activeEvent(selected)?.title||'',recording:!!selected.recording,schedule:!selected.recording&&activeEvent(selected)?time(activeEvent(selected).start)+' – '+time(activeEvent(selected).stop):''});if(selected.recording){text($('#watch-title'),selected.recording.title);text($('#watch-channel'),selected.recording.channel_name+' · '+new Date(selected.recording.start*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:activeTz()}));document.title=selected.recording.title+' · TaoHub';window.TaoDvr?.updateLiveControls?.();return;}const e=activeEvent(selected);text($('#watch-title'),e?.title||selected.name);
  text($('#watch-channel'),selected.name+(e?' · '+time(e.start)+' – '+time(e.stop):''));
  const fav=favourites.has(selected.id);text($('#watch-favourite'),fav?taoText('★ Favourited'):taoText('☆ Favourite'));$('#watch-favourite').setAttribute('aria-pressed',String(fav));
  document.title=(e?.title||selected.name)+' · TaoHub';

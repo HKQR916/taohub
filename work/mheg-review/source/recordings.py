@@ -14,6 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from access import atomic_json
+import timezone_settings
 
 UUID = re.compile(r'^[a-f0-9]{32}$')
 
@@ -456,6 +457,11 @@ def dvr_settings(kind, conf):
     return dict(conf)
 
 
+def _server_timezone(app):
+    tz_settings = getattr(app, 'TIMEZONE_SETTINGS', None)
+    return tz_settings.snapshot(include_list=False)['server_timezone'] if tz_settings else timezone_settings.DEFAULT_TIMEZONE
+
+
 def management(app, handler, body=None):
     if handler.principal.get('role')!='admin' or not handler.principal.get('username'):
         raise app.ChannelAccessDenied('Recording management requires a signed-in administrator.')
@@ -472,7 +478,25 @@ def management(app, handler, body=None):
         if kind!='entry' and action in ('remove','stop'):raise ValueError('Invalid rule operation.')
         if identity and (not isinstance(body.get('revision'),str) or not re.fullmatch('[a-f0-9]{64}',body['revision'])):
             raise ValueError('Refresh recording settings before saving.')
-        if action=='save':conf=dvr_settings(kind,body.get('settings'))
+        if action=='save':
+            raw_settings=body.get('settings')
+            req_tz=(body.get('timezone') or '').strip() if isinstance(body.get('timezone'),str) else ''
+            if req_tz:
+                req_tz=timezone_settings.validate_timezone(req_tz)
+                if kind=='entry' and isinstance(raw_settings,dict):
+                    raw_settings=dict(raw_settings)
+                    if body.get('start_local'):raw_settings['start']=timezone_settings.local_to_epoch(body['start_local'],req_tz)
+                    if body.get('stop_local'):raw_settings['stop']=timezone_settings.local_to_epoch(body['stop_local'],req_tz)
+            conf=dvr_settings(kind,raw_settings)
+            if req_tz and kind!='entry':
+                server_tz=_server_timezone(app)
+                if req_tz!=server_tz:
+                    n_start,n_stop,n_window,n_days,_=timezone_settings.convert_rule_times(
+                        conf.get('start',-1),conf.get('stop',-1),conf.get('start_window',-1),conf.get('weekdays'),req_tz,server_tz)
+                    if 'start' in conf:conf['start']=n_start
+                    if 'stop' in conf:conf['stop']=n_stop
+                    if 'start_window' in conf:conf['start_window']=n_window
+                    if 'weekdays' in conf:conf['weekdays']=n_days
         if action=='save' and not identity:
             if not {'channel','config_name','title'}<=conf.keys():raise ValueError('Channel, profile and title are required.')
             if not (any(v.strip() for v in conf['title'].values()) if kind=='entry' else conf['title'].strip()):raise ValueError('A recording title or title pattern is required.')
@@ -534,7 +558,7 @@ def management(app, handler, body=None):
         return row
     with DVR_LOCK:
         if body is None:
-            profiles=grid('config');result={'scope':scope,'profiles':[{'uuid':p['uuid'],'name':p.get('name') or 'Default'} for p in profiles],
+            profiles=grid('config');result={'scope':scope,'server_timezone':_server_timezone(app),'profiles':[{'uuid':p['uuid'],'name':p.get('name') or 'Default'} for p in profiles],
                 'channels':[{'id':c['id'],'name':c.get('name',''),'number':c.get('number','')} for c in handler.permitted_channels()],
                 'all_channels':not app.channel_access_restricted(handler.channel_rule())}
             for group in DVR_FIELDS:

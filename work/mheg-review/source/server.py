@@ -41,6 +41,7 @@ from access import (session_cookie_value, Access, validate_preferences, client_a
                     ENCODER_PRESETS)
 from translation import TranslationConfig, TranslationRuntime, CaptionSession, presentation as translation_presentation
 from font_settings import FontSettings
+import timezone_settings
 from tv_settings import TVSettings
 import bml_network
 from mheg5 import MhegSession
@@ -90,6 +91,7 @@ CC_SETTINGS = TVSettings(DATA_DIR, "cc")
 RECEIVER_SETTINGS = TVSettings(DATA_DIR, "receiver")
 DVR_SETTINGS = recordings.DvrSettings(DATA_DIR)
 FONT_SETTINGS = FontSettings(DATA_DIR)
+TIMEZONE_SETTINGS = timezone_settings.TimezoneSettings(DATA_DIR)
 ARTWORK_SECRET = secrets.token_bytes(32)
 
 
@@ -2017,6 +2019,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.native_stream(direct[1], query)
         if path == '/api/interface-fonts':
             return self.send(200, FONT_SETTINGS.snapshot(self.principal['username'], self.principal['role'] == 'admin'))
+        if path == '/api/timezone':
+            return self.send(200, TIMEZONE_SETTINGS.snapshot(self.principal['username'], self.principal['role'] == 'admin'))
         if path == '/api/recordings/download':
             return recordings.download(sys.modules[__name__],self,query.get('recording',[''])[0])
         if path == '/api/recordings/preferences':
@@ -2278,7 +2282,7 @@ class Handler(BaseHTTPRequestHandler):
             file=ROOT/'web'/path.lstrip('/')
             if not file.is_file():return self.send(404,{'error':'Photo not found.'})
             return self.send(200,file.read_bytes(),'image/jpeg')
-        allowed = {'/retro-player.js':'retro-player.js', '/retro-player.css':'retro-player.css', '/tvh-servers.js':'tvh-servers.js', '/backgrounds.js':'backgrounds.js', '/tv-settings.js':'tv-settings.js', '/recordings.js': 'recordings.js', '/data-remote.js': 'data-remote.js', '/data-settings.js': 'data-settings.js', '/datacast.js': 'datacast.js', '/bml-frame.html': 'bml-frame.html', '/captions.js': 'captions.js', '/': 'index.html', '/app.js': 'app.js', '/translation-ui.js': 'translation-ui.js', '/playback-defaults.js': 'playback-defaults.js', '/reconnect.js': 'reconnect.js', '/player.js': 'player.js', '/player-layout.js': 'player-layout.js', '/ghost.js': 'ghost.js', '/tao-gags.js': 'tao-gags.js', '/catalog.js': 'catalog.js', '/guide.js': 'guide.js', '/guide-ui.js': 'guide-ui.js', '/access-ui.js': 'access-ui.js', '/channel-access.js': 'channel-access.js', '/style.css': 'style.css',
+        allowed = {'/retro-player.js':'retro-player.js', '/retro-player.css':'retro-player.css', '/tvh-servers.js':'tvh-servers.js', '/backgrounds.js':'backgrounds.js', '/tv-settings.js':'tv-settings.js', '/recordings.js': 'recordings.js', '/data-remote.js': 'data-remote.js', '/data-settings.js': 'data-settings.js', '/datacast.js': 'datacast.js', '/bml-frame.html': 'bml-frame.html', '/captions.js': 'captions.js', '/': 'index.html', '/app.js': 'app.js', '/translation-ui.js': 'translation-ui.js', '/playback-defaults.js': 'playback-defaults.js', '/reconnect.js': 'reconnect.js', '/player.js': 'player.js', '/player-layout.js': 'player-layout.js', '/ghost.js': 'ghost.js', '/tao-gags.js': 'tao-gags.js', '/catalog.js': 'catalog.js', '/guide.js': 'guide.js', '/guide-ui.js': 'guide-ui.js', '/timezone.js': 'timezone.js', '/access-ui.js': 'access-ui.js', '/channel-access.js': 'channel-access.js', '/style.css': 'style.css',
                    '/vendor/hls.min.js': 'vendor/hls.min.js'}
         allowed['/sleep-timer.js'] = 'sleep-timer.js'
         allowed['/sleep-timer.js'] = 'sleep-timer.js'
@@ -2309,8 +2313,17 @@ class Handler(BaseHTTPRequestHandler):
                 if type(remember) is not bool:raise ValueError('Invalid saved sign-in option.')
                 self.session_cookie(ACCESS.login(self.principal, remember), remember)
                 return self.send(200, self.me())
-            if not self.require(admin=self.path in ('/api/native-decode', '/api/access', '/api/channel-visibility', '/api/settings', '/api/settings/test', '/api/transcoding-defaults', '/api/subtitle-translation', '/api/interface-language/policy', '/api/interface-fonts/defaults', '/api/cc-settings', '/api/receiver-settings')):
+            if not self.require(admin=self.path in ('/api/native-decode', '/api/access', '/api/channel-visibility', '/api/settings', '/api/settings/test', '/api/transcoding-defaults', '/api/subtitle-translation', '/api/interface-language/policy', '/api/interface-fonts/defaults', '/api/timezone/defaults', '/api/cc-settings', '/api/receiver-settings')):
                 return
+            if self.path in ('/api/timezone', '/api/timezone/defaults'):
+                defaults = self.path.endswith('/defaults')
+                if not defaults and not self.principal['username']:
+                    return self.send(403, {'error': 'Device timezone is saved in this browser.'})
+                saved = TIMEZONE_SETTINGS.save(body, self.principal['username'], defaults,
+                    [a['username'] for a in ACCESS.config['accounts'] if a['enabled']])
+                if saved is None:
+                    return self.send(409, {'error': 'Timezone settings changed. Reopen this dialog and review your changes.'})
+                return self.send(200, TIMEZONE_SETTINGS.snapshot(self.principal['username'], self.principal['role'] == 'admin'))
             if self.path in ('/api/interface-fonts', '/api/interface-fonts/defaults'):
                 defaults = self.path.endswith('/defaults')
                 if not defaults and not self.principal['username']:

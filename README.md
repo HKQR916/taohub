@@ -406,7 +406,7 @@ and remaining physical-device notes.
 
 All application source, tests and Docker builds live inside
 `work/mheg-review/source/` — please keep that directory structure intact! This
-tour follows the v0.32.17 source snapshot; the screenshots are from an example
+tour follows the v0.32.18 source snapshot; the screenshots are from an example
 setup, so your own channels and device behavior may vary.
 
 ## Credits and notices

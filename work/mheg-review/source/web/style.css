@@ -76,6 +76,15 @@ body[data-page=watch] main,body[data-page=guide] main{padding-top:calc(var(--chr
 .epg-search-summary{font-size:12px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .epg-jump-btn{flex:none;font-size:11px;padding:7px 11px;white-space:nowrap}
 html[data-theme=hello] .epg-search-badge.on-air{background:#1c3846;border-color:#2c5e75;color:#b9e9ff}
+html[data-theme=hello] .epg-search-badge.on-air{background:#1c3846;border-color:#2c5e75;color:#b9e9ff}
+.tz-top-btn{font-size:11px;padding:7px 10px;white-space:nowrap;flex-shrink:0}
+#timezone-dialog{width:min(560px,calc(100vw - 24px));overflow:visible}
+#timezone-dialog fieldset{margin-top:16px}
+.tz-picker{position:relative;width:100%}
+.tz-field{display:flex;flex-direction:column;gap:7px;margin:12px 0}
+.tz-field>label{margin:0;font-size:12px}
+.dvr-tz-preview{font-size:11px;color:var(--muted);margin:0;grid-column:1/-1}
+@media(max-width:600px){.tz-top-btn{padding:6px 8px;font-size:10px}#timezone-dialog{padding:18px}}
 @media(max-width:600px){.epg-search-row{flex-direction:column;align-items:stretch;gap:8px;padding:12px}.epg-jump-btn{align-self:flex-start}}
 @media(max-width:600px){.epg-row{height:86px}.epg-header{height:38px}}
 /* v0.16 live controls: playback time and VOD timeline are intentionally absent. */
