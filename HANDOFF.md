@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.18. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.19. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,18 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.19 — 2026-12-22
+
+- **Mobile responsive layout fixes (`web/style.css`, `web/index.html`, `web/sw.js`, `tests/test_service_worker.cjs`)**:
+  - Fixed mobile `.topbar` wrapping/clipping by sizing `#open-timezone-top` and `.language-control select` across `<= 760px`, `<= 599px`, `<= 400px` breakpoints (hiding `#open-timezone-top` at `<= 359px` and in `data-remote-open`; timezone stays accessible in the sidebar menu).
+  - Fixed `.guide-toolbar .guide-scope-label` mobile cascade override (`min-width: 0; flex: 1 0 40%`), stacked `#recordings-view .browse-heading` and `.dvr-panel-toolbar` on `<= 600px`, raised mobile search inputs to `16px` against iOS auto-zoom, switched `#timezone-dialog` to `overflow: auto`, made `.dvr-channel-menu` inline (`position: static`) inside `#timezone-dialog` and on `<= 600px`, and removed a duplicate `.epg-search-badge.on-air` rule.
+  - Bumped `/style.css?v=mobile-layout-20261222`, SW cache to `taohub-public-mobile-layout-20261222`, and displayed version to `v0.32.19` (`#tao-version` and `.about-version`).
+- **Verified**:
+  - Local: `16/16` headless Chrome checks (`320×568` to `1280×800` × `classic`/`hello` with admin controls), `422` Python unit tests OK (`8` optional skips) in `75.627s`, `27` Node suites, `32` `web/*.js` syntax checks, `bash -n install.sh`, `20` `tools/tests` OK.
+  - Port `8787` instances on `home`, `C`, and `NAS`: candidate `test_service_worker.cjs` + `test_i18n.cjs` passed per host; post-activation checks (`payload_hashes=4`, `runtime_preserved=true`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`) and all 5 external endpoints passed.
+- **Pending**:
+  - Physical iPhone Safari / Android Chrome device verification (virtual keyboard, safe-area insets, touch feel) remains to be confirmed by the user.
 
 ## v0.32.18 — 2026-12-21
 

@@ -1,3 +1,10 @@
+### v0.32.19 — Mobile responsive layout fixes for topbar, EPG toolbar, recordings heading, and inline pickers
+
+- **Topbar mobile overflow & wrapping fix (`web/style.css`)**: Tightened mobile `.topbar` padding/gaps, bounded `#open-timezone-top` and `.language-control select` widths across `<= 760px`, `<= 599px`, and `<= 400px` breakpoints (hiding `#open-timezone-top` on `<= 359px` and inside `data-remote-open`, where timezone remains accessible from the menu drawer), so admin controls (`#account-button`, `#open-settings`) stay cleanly on the first row with zero wrapping or clipping.
+- **EPG toolbar & recordings heading responsiveness (`web/style.css`)**: Restored mobile wrapping precedence for `.guide-toolbar .guide-scope-label` at `<= 600px` (`min-width: 0; flex: 1 0 40%`), stacked `#recordings-view .browse-heading` vertically with flexible action buttons, stacked `.dvr-panel-toolbar` fields full width, and bumped mobile search inputs to `16px` to prevent iOS Safari focus auto-zoom.
+- **Scrollable `#timezone-dialog` & inline mobile pickers (`web/style.css`)**: Changed `#timezone-dialog` from `overflow: visible` to `overflow: auto` and switched `.dvr-channel-menu` inside `#timezone-dialog` (and globally at `<= 600px`) to `position: static` with bounded scroll height so dropdowns never clip off short mobile viewports. Removed a duplicate `html[data-theme=hello] .epg-search-badge.on-air` rule.
+- Bumped stylesheet query tag to `/style.css?v=mobile-layout-20261222`, SW cache to `taohub-public-mobile-layout-20261222` (`tests/test_service_worker.cjs`), and displayed version to `v0.32.19` in both `#tao-version` and `.about-version`.
+
 ### v0.32.18 — Linux IANA timezone switcher, admin default, and timezone-aware recordings/rules
 
 - **Linux IANA timezone engine (`timezone_settings.py`, `web/timezone.js`)**: Uses standard-library Python `zoneinfo` and browser `Intl.DateTimeFormat` with automatic Daylight Saving Time (DST) offsets and a 60-second bucket cache for `list_timezones()`. Preserves BML Tokyo time, MHEG-5 Hong Kong time, UTC epochs, and `tao-gags.js` unchanged.

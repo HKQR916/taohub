@@ -1,3 +1,34 @@
+# Mobile responsive layout fixes — 2026-12-22 (v0.32.19)
+
+## Scope
+
+- Updated `web/style.css` (removed duplicate `html[data-theme=hello] .epg-search-badge.on-air` rule; changed `#timezone-dialog` to `overflow: auto` with inline `.dvr-channel-menu`; tightened mobile `.topbar`, `#open-timezone-top`, `.language-control`, `.guide-toolbar .guide-scope-label`, `#recordings-view .browse-heading`, `.dvr-panel-toolbar`, and `<= 600px` inline `.dvr-channel-menu` / `16px` search inputs; preserved BML Tokyo time, MHEG-5 Hong Kong time, UTC epochs, and `tao-gags.js`).
+- Bumped `/style.css?v=mobile-layout-20261222`, `#tao-version` and `.about-version` to `v0.32.19` in `web/index.html`, and SW cache to `taohub-public-mobile-layout-20261222` in `web/sw.js` and `tests/test_service_worker.cjs`.
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- Headless Chrome multi-viewport & theme audit (`320×568`, `360×780`, `375×667`, `375×812`, `390×844`, `430×932`, `768×1024`, `1280×800` × `classic` / `hello` with admin controls visible): **16/16 checks passed** (`wrapped=[]`, `clipped=[]`, `topbarOverlapsNav=false`, `overflowX=0` on Home/Guide/Recordings/Watch/`data-remote-open`, balanced `.guide-scope-label`/`#guide-tag` widths at `375px`, stacked `#recordings-view .browse-heading` at `<= 600px`, `#timezone-dialog` `overflow: auto` with inline static `.dvr-channel-menu` and no bottom/horizontal clipping).
+- `python3 -m unittest discover -s tests` → **422 tests passed** in 75.627s (**8 skipped**: existing optional real-media/dependency skips).
+- All **27** `tests/*.cjs` Node suites → **passed**.
+- All **32** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+- From repository root: `python3 -m unittest discover -s tools/tests` → **20 tests passed** in 0.450s.
+
+## Deployed & verified hosts (`home`, `C`, `NAS`, port `8787` instances only)
+
+- Per-host candidate image checks (`home`, `C`, `NAS`): `tests/test_service_worker.cjs` and `tests/test_i18n.cjs` **passed** on each host.
+- Post-activation container verification (`home` `settings_preserved=13`, `C` `settings_preserved=13`, `NAS` `settings_preserved=4`):
+  - `runtime_preserved=true`, `payload_hashes=4`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`.
+- External HTTP/HTTPS checks across all 5 endpoints (LAN + Tailscale for `home` and `C`, LAN for `NAS`):
+  - HTTP `200` on `/`, `/sw.js` (`taohub-public-mobile-layout-20261222`), and `/style.css?v=mobile-layout-20261222` (`v0.32.19: Mobile responsive fixes`).
+  - HTTP `401` on anonymous `/api/me`, `/api/timezone`, and `/api/recordings`.
+
+## Remaining / unverified
+
+- Headless Chrome mobile viewport testing does not replace physical iPhone Safari / Android Chrome verification (touch ergonomics, virtual keyboard resizing, OS orientation lock, and safe-area insets).
+
 # Linux IANA timezone switcher, admin default & timezone-aware DVR — 2026-12-21 (v0.32.18)
 
 ## Scope

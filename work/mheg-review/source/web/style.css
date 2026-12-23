@@ -76,9 +76,9 @@ body[data-page=watch] main,body[data-page=guide] main{padding-top:calc(var(--chr
 .epg-search-summary{font-size:12px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .epg-jump-btn{flex:none;font-size:11px;padding:7px 11px;white-space:nowrap}
 html[data-theme=hello] .epg-search-badge.on-air{background:#1c3846;border-color:#2c5e75;color:#b9e9ff}
-html[data-theme=hello] .epg-search-badge.on-air{background:#1c3846;border-color:#2c5e75;color:#b9e9ff}
 .tz-top-btn{font-size:11px;padding:7px 10px;white-space:nowrap;flex-shrink:0}
-#timezone-dialog{width:min(560px,calc(100vw - 24px));overflow:visible}
+#timezone-dialog{width:min(560px,calc(100vw - 24px));overflow:auto}
+#timezone-dialog .dvr-channel-menu{position:static;margin-top:6px;box-shadow:none}
 #timezone-dialog fieldset{margin-top:16px}
 .tz-picker{position:relative;width:100%}
 .tz-field{display:flex;flex-direction:column;gap:7px;margin:12px 0}
@@ -425,3 +425,43 @@ html[data-theme=hello] .recording-row:hover{background:var(--soft)}
  .recording-entry-actions>:last-child{border-right:0}
 }
 @media(max-width:600px){.dvr-form{grid-template-columns:minmax(0,1fr)}.dvr-manager{padding:16px}.dvr-actions button{flex:1;min-width:100px}}
+/* v0.32.19: Mobile responsive fixes for topbar, EPG toolbar, recordings heading, and inline pickers. */
+@media(max-width:850px){
+ .data-remote-open .topbar #open-timezone-top{display:none}
+ .data-remote-open .topbar .language-control{margin-left:auto}
+}
+@media(max-width:760px){
+ .topbar{padding:8px 12px;gap:8px 6px}
+ .topbar #open-timezone-top{margin-left:auto;padding:5px 7px;font-size:11px;max-width:78px;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0}
+ .topbar #account-button{margin-left:0;width:28px;flex-shrink:0}
+ .topbar #open-settings{width:28px;flex-shrink:0}
+ .topbar .language-control{flex:0 1 auto;min-width:0}
+ .topbar .language-control select{width:100%;max-width:84px;padding:5px 4px;font-size:11px}
+}
+@media(max-width:600px){
+ .guide-toolbar .guide-scope-label{min-width:0;flex:1 0 40%}
+ .guide-toolbar input[type=search]{font-size:16px}
+ #recordings-view .browse-heading{flex-direction:column;align-items:stretch;gap:12px}
+ .recordings-head-actions{gap:8px}
+ .recordings-head-actions button{flex:1 1 auto}
+ .dvr-panel-toolbar{gap:10px}
+ .dvr-panel-toolbar label{flex:1 1 100%;max-width:none}
+ .dvr-panel-toolbar #dvr-count{margin-left:0;padding-bottom:0}
+ .dvr-channel-menu{position:static;margin-top:6px;box-shadow:none}
+ .dvr-channel-options{max-height:190px}
+ dialog .dvr-channel-search:not([type=checkbox]){font-size:16px}
+}
+@media(max-width:599px){
+ .brand{font-size:24px}
+ .brand-tv{padding:2px 5px 3px;margin-left:4px}
+ .topbar #open-timezone-top{max-width:68px;padding:5px 6px;font-size:10px}
+ .topbar .language-control select{max-width:74px;font-size:11px}
+}
+@media(max-width:400px){
+ .topbar #open-timezone-top{max-width:64px}
+ .topbar .language-control select{max-width:68px}
+}
+@media(max-width:359px){
+ .topbar #open-timezone-top{display:none}
+ .topbar .language-control{margin-left:auto}
+}
