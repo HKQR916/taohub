@@ -192,7 +192,9 @@ async function loadChannels(refresh=false) {
     $('#tag-message').hidden=!data.tag_error;text($('#tag-message'),data.tag_error||'');
     text($('#connection'),taoText('Tvheadend connected')); $('#connection').classList.add('online');
     if(!selected)message('');
-    await loadNow();route();
+    await loadNow();
+    if(window.TaoDvr?.canManage())window.TaoDvr.sync(false).catch(()=>{});
+    route();
   } catch(error) {if(epoch!==connectionEpoch||requestToken!==catalogGeneration)return;text($('#connection'),taoText('Connection failed'));$('#connection').classList.remove('online');message(error.message+taoText(' Open Connection settings to update your server or sign in.'));text($('#channels'),error.message);}
   finally {if(requestToken===catalogGeneration)$('#refresh').disabled=false;}
 }
@@ -204,34 +206,51 @@ async function loadNow() {
   catch {} // EPG failure must not prevent live playback.
   finally {nowBusy=false;}
 }
+let lastWatchEpg=null;
+function renderWatchProgrammes() {
+  if(!lastWatchEpg||!selected||selected.recording||selected.id!==lastWatchEpg.channel.id)return;
+  const {channel,events:items}=lastWatchEpg;
+  $('#programmes').replaceChildren();
+  if(!items.length){text($('#programmes'),taoText('No program information'));const note=document.createElement('p');note.className='tao-inline-gag';note.lang='zh-Hant';note.textContent=window.TaoGags?.line('no_programme')||'';$('#programmes').append(note);return;}
+  for(const e of items){
+    const rec=window.TaoDvr?.statusForEvent?window.TaoDvr.statusForEvent(channel.id,e):(e?.dvrState==='recording'||e?.dvrState==='scheduled'?e.dvrState:null);
+    const row=document.createElement('article');row.className='programme'+(rec?' rec-'+rec:'');
+    const timing=document.createElement('time');timing.textContent=time(e.start)+' – '+time(e.stop);
+    const body=document.createElement('div');
+    const badges=document.createElement('div');badges.className='programme-badges';
+    const current=document.createElement('span');current.className='current';
+    const active=e.start<=Date.now()/1000 && e.stop>Date.now()/1000;current.textContent=active?taoText('ON NOW'):taoText('UP NEXT');
+    badges.append(current);
+    if(rec){
+      const badge=document.createElement('span');badge.className='rec-badge rec-'+rec;
+      const dot=document.createElement('span');dot.className='rec-dot';dot.setAttribute('aria-hidden','true');
+      badge.append(dot,document.createTextNode(rec==='recording'?taoText('Recording now'):taoText('Scheduled to record')));
+      badges.append(badge);
+    }
+    const title=document.createElement('h3');title.textContent=e.title;
+    const detail=document.createElement('p');detail.textContent=e.description||e.summary||'';
+    body.append(badges,title,detail);
+    if(active){const progress=document.createElement('div');progress.className='progress';const bar=document.createElement('i');bar.style.width=Math.max(0,Math.min(100,100*(Date.now()/1000-e.start)/(e.stop-e.start)))+'%';progress.append(bar);body.append(progress);}
+    if(window.TaoDvr?.canManage()){
+      const actions=document.createElement('div');actions.className='programme-actions';
+      const recBtn=document.createElement('button');recBtn.type='button';recBtn.className='subtle';
+      recBtn.textContent=active?taoText('● Record program'):taoText('Record once');
+      recBtn.onclick=()=>{if(active)window.TaoDvr.recordProgram(channel,e).catch(()=>{});else window.TaoDvr.fromEpg(channel,e,false).catch(err=>message(err.message));};
+      actions.append(recBtn);body.append(actions);
+    }
+    row.append(timing,body);$('#programmes').append(row);
+  }
+}
 async function loadEpg(channel,quiet=false) {
   const epoch=connectionEpoch;
-  if(channel.recording){$('#programmes').textContent=channel.recording.description||taoText('No programme description.');return;}
+  if(channel.recording){lastWatchEpg=null;$('#programmes').textContent=channel.recording.description||taoText('No programme description.');return;}
   if(!quiet)text($('#programmes'),taoText('Loading programme information…'));
   try {
     const data=await api('/api/epg?channel='+encodeURIComponent(channel.id),undefined,5000);
     if(epoch!==connectionEpoch||selected?.id!==channel.id) return;
     const live=HarbourCatalog.nowMap(data.events)[channel.id];if(live)nowEvents[channel.id]=live;else delete nowEvents[channel.id];renderChannels();watchHeading();
-    $('#programmes').replaceChildren();
-    if(!data.events.length) {text($('#programmes'),taoText('No program information'));const note=document.createElement('p');note.className='tao-inline-gag';note.lang='zh-Hant';note.textContent=window.TaoGags?.line('no_programme')||'';$('#programmes').append(note);return;}
-    for(const e of data.events) {
-      const row=document.createElement('article');row.className='programme';
-      const timing=document.createElement('time');timing.textContent=time(e.start)+' – '+time(e.stop);
-      const body=document.createElement('div');const current=document.createElement('span');current.className='current';
-      const active=e.start<=Date.now()/1000 && e.stop>Date.now()/1000;current.textContent=active?taoText('ON NOW'):taoText('UP NEXT');
-      const title=document.createElement('h3');title.textContent=e.title;
-      const detail=document.createElement('p');detail.textContent=e.description||e.summary||'';
-      body.append(current,title,detail);
-      if(active){const progress=document.createElement('div');progress.className='progress';const bar=document.createElement('i');bar.style.width=Math.max(0,Math.min(100,100*(Date.now()/1000-e.start)/(e.stop-e.start)))+'%';progress.append(bar);body.append(progress);}
-      if(window.TaoDvr?.canManage()){
-       const actions=document.createElement('div');actions.className='programme-actions';
-       const recBtn=document.createElement('button');recBtn.type='button';recBtn.className='subtle';
-       recBtn.textContent=active?taoText('● Record program'):taoText('Record once');
-       recBtn.onclick=()=>{if(active)window.TaoDvr.recordProgram(channel,e).catch(()=>{});else window.TaoDvr.fromEpg(channel,e,false).catch(err=>message(err.message));};
-       actions.append(recBtn);body.append(actions);
-      }
-      row.append(timing,body);$('#programmes').append(row);
-    }
+    lastWatchEpg={channel,events:data.events};
+    renderWatchProgrammes();
   } catch(error){if(selected?.id===channel.id)text($('#programmes'),error.message);}
 }
 function fpsLabel(value){const [a,b='1']=String(value).split('/').map(Number);return (a/b).toFixed(3).replace(/\.?0+$/,'');}
@@ -715,7 +734,7 @@ async function loadServerStatus(){try{const s=await api('/api/status');
 let homePage='home',homeLimit=48;
 let recentIds=[];
 recordingUI=TaoRecordings.create({api,selected:()=>selected,watch:row=>playRecording(row)});
-TaoDvr.mount({api,identity:()=>identity,onReloadFinished:()=>recordingUI.open(false),onStateChange:()=>recordingUI.render(),getLiveContext:()=>({channel:selected&&!selected.recording?selected:null,event:selected&&!selected.recording?activeEvent(selected):null,notify:message})});
+TaoDvr.mount({api,identity:()=>identity,onReloadFinished:()=>recordingUI.open(false),onStateChange:()=>{recordingUI.render();guide.renderDvr?.();searchUI.renderDvr?.();renderWatchProgrammes?.();},getLiveContext:()=>({channel:selected&&!selected.recording?selected:null,event:selected&&!selected.recording?activeEvent(selected):null,notify:message})});
 const guide=TaoGuide.create({remote:()=>{mobileRemote.show();if(session&&!audioOnly&&!datacast.active)datacast.open(session);},api,channels:()=>allChannels,tags:()=>allTags,hidden:()=>hiddenChannels,favourites:()=>favourites,selected:()=>selected?.recording?null:selected,scope:()=>connectionEpoch+':'+(visibilityState?.scope||'')+':'+(catalogRevision||''),watch:channel=>play(channel),fullGuide:()=>navigatePage('guide')});
 const searchUI=TaoSearch.create({api,channels:()=>allChannels,tags:()=>allTags,hidden:()=>hiddenChannels,favourites:()=>favourites,nowEvents:()=>nowEvents,scope:()=>connectionEpoch+':'+(visibilityState?.scope||'')+':'+(catalogRevision||''),watch:channel=>play(channel),showDetail:(channel,event)=>guide.detail(channel,event),jumpToGuide:start=>navigatePage('guide').then(()=>guide.jumpTo(start)),openSearchPage:hash=>navigateSearch(hash),onHashSync:hash=>{lastRoute=hash;}});
 function syncWatchTag(){

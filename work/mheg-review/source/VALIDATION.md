@@ -1,3 +1,37 @@
+# Recording & Scheduled status indicators across Search and EPG — 2026-12-23 (v0.32.23)
+
+## Scope
+
+- Updated `server.py` (normalized `dvrState`/`dvrUuid` in `event()`, `GUIDE_CACHE.clear()` on `POST /api/recordings/manage`) and `recordings.py` (preserved positive `broadcast` ID on permitted `entry` rows).
+- Added `matchEventStatus`, `matchChannelRecording`, `statusForEvent`, and `statusForChannel` in `web/recordings.js`, and wired admin startup sync and `onStateChange` badge refreshes across `guide`, `searchUI`, and Watch Now & Next in `web/app.js`.
+- Added red pulsing `● REC` / `● Recording now` vs emerald green `● Scheduled` / `● Scheduled to record` badges and accent borders/tints in `web/guide-ui.js`, `web/search-ui.js`, `web/app.js`, `web/style.css` (Classic + Hello themes), and `web/locales.js` (`zh-Hant` / `ja`).
+- Bumped `?v=rec-badge-20261223`, `v0.32.23`, and SW cache `taohub-public-rec-badge-20261223` (`web/index.html`, `web/sw.js`, `tests/test_service_worker.cjs`), and added tests in `tests/test_guide.py` and `tests/test_dvr_ui.cjs`.
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- Headless Chrome screenshots against real `server.py` (`1280×800` desktop Classic & Hello themes, `390×844` mobile) visually inspected:
+  - `#guide-view` timeline and EPG full search list clearly distinguish red pulsing `● REC` / `● Recording now` and emerald green `● Scheduled` / `● Scheduled to record` programmes; stale `dvrState` on an unmatched channel was cleared by the authoritative admin DVR list.
+  - `#search-suggest` popover shows `● REC` on recording channels and active live programmes, and `● Scheduled` on scheduled upcoming programmes.
+  - `#/search?q=NHK` SERP shows red `Recording now` channel card and distinct red/green programme cards with zero horizontal overflow (`390/390` on mobile for both Search and Guide).
+- `python3 -m unittest discover -s tests` → **425 tests passed** in 75.829s (**8 skipped**: existing optional real-media/dependency skips).
+- All **28** `tests/*.cjs` Node suites → **passed**.
+- All **34** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+- From repository root: `python3 -m unittest discover -s tools/tests` → **20 tests passed** in 0.465s.
+
+## Deployed & verified hosts (`home`, `C`, `NAS`, port `8787` instances only)
+
+- Bundled `v0.32.22` (live upcoming search suggest preview) and `v0.32.23` (recording status badges) into a single 13-file staged rollout preserving each host's existing Compose overlays, media binaries, environment, and data volumes:
+  - Candidate checks passed inside isolated containers on all three hosts (`72` Python tests, `2` expected production FFmpeg lavfi skips; `5` Node suites: `test_dvr_ui.cjs`, `test_search.cjs`, `test_guide.cjs`, `test_service_worker.cjs`, `test_i18n.cjs`).
+  - Backups, activation, and post-checks succeeded on `home` (`settings_preserved=13`), `C` (`settings_preserved=13`), and `NAS` (`settings_preserved=4`), with `payload_hashes=13`, `runtime_preserved=true`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`, and `/tmp` staging cleaned up.
+  - All `5` external HTTP/Tailscale HTTPS endpoints verified serving HTTP `200`, `/sw.js` with `taohub-public-rec-badge-20261223`, and `/locales.js` with `Recording now` / `錄影中` / `已預約錄影`.
+
+## Remaining / unverified
+
+- Physical desktop and mobile browser confirmation after cache refresh remains pending for the user.
+
 # Live upcoming preview inside top search suggestions — 2026-12-23 (v0.32.22)
 
 ## Scope

@@ -24,6 +24,24 @@ window.TaoSearch = {
     else parent.append(document.createTextNode(part.text));
    }
   };
+  const recStatus = (channelId, ev) => {
+   if (window.TaoDvr?.statusForEvent) return window.TaoDvr.statusForEvent(channelId, ev);
+   return ev?.dvrState === 'recording' || ev?.dvrState === 'scheduled' ? ev.dvrState : null;
+  };
+  const channelRecStatus = (channelId, ev) => {
+   if (window.TaoDvr?.statusForChannel) return window.TaoDvr.statusForChannel(channelId, ev);
+   return ev?.dvrState === 'recording' ? 'recording' : null;
+  };
+  const makeRecBadge = (status, compact = false) => {
+   const badge = make('span', 'rec-badge rec-' + status + (compact ? ' rec-compact' : ''));
+   const dot = make('span', 'rec-dot');
+   dot.setAttribute('aria-hidden', 'true');
+   const label = compact
+    ? (status === 'recording' ? t('REC') : t('Scheduled'))
+    : (status === 'recording' ? t('Recording now') : t('Scheduled to record'));
+   badge.append(dot, document.createTextNode(label));
+   return badge;
+  };
 
   const SCOPES = ['all', 'now', 'upcoming', 'channels'];
   const SCOPE_LABELS = { all: 'All', now: 'On now', upcoming: 'Upcoming', channels: 'Channels' };
@@ -310,7 +328,8 @@ window.TaoSearch = {
     if (chMatches.length) {
      box.append(make('p', 'search-suggest-heading', t(q ? 'Channels' : 'Quick channels')));
      for (const { channel: c, event: ev } of chMatches) {
-      const row = make('button', 'search-suggest-row');
+      const chRec = channelRecStatus(c.id, ev);
+      const row = make('button', 'search-suggest-row' + (chRec === 'recording' ? ' rec-recording' : ''));
       row.type = 'button';
       row.append(make('span', 'search-suggest-badge', String(c.number || 'TV')));
       const copy = make('span', 'search-suggest-copy');
@@ -322,7 +341,9 @@ window.TaoSearch = {
        sub.append(document.createTextNode(ev.title));
        copy.append(sub);
       }
-      row.append(copy, make('span', 'search-suggest-meta', t('Watch live')));
+      row.append(copy);
+      if (chRec === 'recording') row.append(makeRecBadge('recording', true));
+      row.append(make('span', 'search-suggest-meta', t('Watch live')));
       addItem(row, () => context.watch(c));
      }
     }
@@ -339,7 +360,8 @@ window.TaoSearch = {
      box.append(make('p', 'search-suggest-heading', t('On now')));
      for (const { channel: c, event: ev } of liveMatches) {
       shownLiveKeys.add(`${ev.channelUuid}|${ev.start}|${ev.stop}|${ev.eventId ?? ev.title ?? ''}`);
-      const row = make('button', 'search-suggest-row');
+      const rec = recStatus(c.id, ev);
+      const row = make('button', 'search-suggest-row' + (rec ? ' rec-' + rec : ''));
       row.type = 'button';
       row.append(make('span', 'search-suggest-badge live', '●'));
       const copy = make('span', 'search-suggest-copy');
@@ -348,6 +370,7 @@ window.TaoSearch = {
       const sub = make('small', 'search-suggest-sub', `${c.number || 'TV'} · ${c.name} · ${clockFmt(ev.start)} – ${clockFmt(ev.stop)}`);
       copy.append(strong, sub);
       row.append(copy);
+      if (rec) row.append(makeRecBadge(rec, true));
       addItem(row, () => context.showDetail(c, ev));
      }
     }
@@ -371,7 +394,8 @@ window.TaoSearch = {
      const preview = upcoming.slice(0, 5);
      if (preview.length) {
       for (const { channel: c, event: ev } of preview) {
-       const row = make('button', 'search-suggest-row');
+       const rec = recStatus(c.id, ev);
+       const row = make('button', 'search-suggest-row' + (rec ? ' rec-' + rec : ''));
        row.type = 'button';
        row.append(make('span', 'search-suggest-badge upcoming', String(c.number || 'TV')));
        const copy = make('span', 'search-suggest-copy');
@@ -380,6 +404,7 @@ window.TaoSearch = {
        const sub = make('small', 'search-suggest-sub', `${c.name} · ${stampFmt(ev.start)} – ${clockFmt(ev.stop)}`);
        copy.append(strong, sub);
        row.append(copy);
+       if (rec) row.append(makeRecBadge(rec, true));
        addItem(row, () => context.showDetail(c, ev));
       }
       if (upcoming.length > preview.length || cached.truncated) {
@@ -428,13 +453,17 @@ window.TaoSearch = {
   }
 
   function buildChannelCard(channel, ev) {
-   const card = make('article', 'gsearch-channel-card');
+   const chRec = channelRecStatus(channel.id, ev);
+   const card = make('article', 'gsearch-channel-card' + (chRec === 'recording' ? ' rec-recording' : ''));
    const head = make('div', 'gsearch-channel-head');
    head.append(make('span', 'gsearch-channel-num', String(channel.number || 'TV')));
    const copy = make('div', 'gsearch-channel-copy');
+   const titleRow = make('div', 'gsearch-channel-title-row');
    const title = make('strong', 'gsearch-channel-name');
    appendHighlighted(title, channel.name, state.q || state.ch);
-   copy.append(title);
+   titleRow.append(title);
+   if (chRec === 'recording') titleRow.append(makeRecBadge('recording', false));
+   copy.append(titleRow);
    const tagNames = (channel.tags || []).map(id => tagMap.get(id)).filter(Boolean);
    if (tagNames.length) copy.append(make('span', 'gsearch-channel-tags', tagNames.join(' · ')));
    if (ev?.title) {
@@ -479,7 +508,8 @@ window.TaoSearch = {
   }
 
   function buildProgrammeItem(channel, ev, now) {
-   const item = make('article', 'gsearch-item');
+   const rec = recStatus(channel.id, ev);
+   const item = make('article', 'gsearch-item' + (rec ? ' rec-' + rec : ''));
    const isOnNow = ev.start <= now && ev.stop > now;
    const crumb = make('div', 'gsearch-breadcrumb');
    crumb.append(
@@ -488,6 +518,7 @@ window.TaoSearch = {
     make('time', 'gsearch-crumb-time', `${stampFmt(ev.start)} – ${clockFmt(ev.stop)} (${tzAbbr(ev.start)})`),
     make('span', 'epg-search-badge' + (isOnNow ? ' on-air' : ''), t(isOnNow ? 'ON NOW' : 'UPCOMING')),
    );
+   if (rec) crumb.append(makeRecBadge(rec, false));
    item.append(crumb);
 
    const titleBtn = make('button', 'gsearch-title');
@@ -875,6 +906,12 @@ window.TaoSearch = {
    refresh() {
     searchKey = '';
     if (isSearchVisible()) load(true);
+   },
+   renderDvr() {
+    searchAt = 0;
+    if (!suggestOpen) suggestCache.clear();
+    if (suggestOpen) renderSuggest();
+    if (isSearchVisible()) renderResults();
    },
    changed() {
     populateTagSelect();

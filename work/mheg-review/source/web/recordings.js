@@ -616,6 +616,62 @@ window.TaoDvr = (() => {
   return state.entry?.find(r => r.channel === channelId && r.sched_status === 'recording') || null;
  }
 
+ function matchEventStatus(entries, channelId, event, nowSec = Date.now() / 1000) {
+  if (!Array.isArray(entries) || !channelId || !event) return null;
+  const eventId = event.eventId != null ? Number(event.eventId) : NaN;
+  const eStart = Number(event.start);
+  const eStop = Number(event.stop);
+  const hasEventRange = Number.isFinite(eStart) && Number.isFinite(eStop) && eStop > eStart;
+  let matchedScheduled = false;
+  for (const r of entries) {
+   if (!r || r.channel !== channelId) continue;
+   const isRec = r.sched_status === 'recording';
+   const isSched = r.enabled !== false && (r.sched_status === 'scheduled' || r.sched_status === 'nostate');
+   if (!isRec && !isSched) continue;
+   const rBroadcast = r.broadcast != null ? Number(r.broadcast) : NaN;
+   if (Number.isFinite(eventId) && eventId > 0 && Number.isFinite(rBroadcast) && rBroadcast > 0 && rBroadcast === eventId) {
+    if (isRec) return 'recording';
+    matchedScheduled = true;
+    continue;
+   }
+   const rStart = Number(r.start);
+   const rStop = Number(r.stop);
+   if (hasEventRange && Number.isFinite(rStart) && Number.isFinite(rStop) && rStop > rStart) {
+    const overlap = Math.min(eStop, rStop) - Math.max(eStart, rStart);
+    if (overlap <= 0) continue;
+    const minDur = Math.min(eStop - eStart, rStop - rStart);
+    if (isRec) {
+     if (eStart <= nowSec + 300 && eStop >= nowSec - 60 && (overlap >= 60 || overlap >= minDur * 0.5)) return 'recording';
+     if (eStart > nowSec + 300 && overlap >= minDur * 0.5) matchedScheduled = true;
+    } else if (overlap >= minDur * 0.5) {
+     matchedScheduled = true;
+    }
+   }
+  }
+  return matchedScheduled ? 'scheduled' : null;
+ }
+
+ function matchChannelRecording(entries, channelId) {
+  if (!Array.isArray(entries) || !channelId) return null;
+  return entries.some(r => r && r.channel === channelId && r.sched_status === 'recording') ? 'recording' : null;
+ }
+
+ function hasLoadedState() {
+  return Boolean(canManage() && state && source === active() && Array.isArray(state.entry));
+ }
+
+ function statusForEvent(channelId, event, nowSec = Date.now() / 1000) {
+  if (hasLoadedState()) return matchEventStatus(state.entry, channelId, event, nowSec);
+  if (event?.dvrState === 'recording') return 'recording';
+  if (event?.dvrState === 'scheduled') return 'scheduled';
+  return null;
+ }
+
+ function statusForChannel(channelId, liveEvent) {
+  if (hasLoadedState()) return matchChannelRecording(state.entry, channelId);
+  return liveEvent?.dvrState === 'recording' ? 'recording' : null;
+ }
+
  function updateLiveControls() {
   const instantBtn = $('live-instant-record');
   const programBtn = $('live-record-program');
@@ -1502,6 +1558,10 @@ window.TaoDvr = (() => {
   instantRecord,
   recordProgram,
   stopChannelRecording,
+  matchEventStatus,
+  matchChannelRecording,
+  statusForEvent,
+  statusForChannel,
   closePage() { ++syncSeq; },
   entryFor(id) { return canManage() && state && source === active() ? state.entry?.find(r => r.uuid === id) || null : null; },
   performEntryAction

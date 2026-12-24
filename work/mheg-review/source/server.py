@@ -2504,7 +2504,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == '/api/recordings/preferences':
                 return self.send(200,recordings.preferences(sys.modules[__name__],self,body.get('recording'),body.get('settings',{})))
             if self.path == '/api/recordings/manage':
-                return self.send(200,recordings.management(sys.modules[__name__],self,body))
+                result = recordings.management(sys.modules[__name__],self,body)
+                GUIDE_CACHE.clear()
+                return self.send(200,result)
             if self.path == '/api/recordings/settings':
                 if self.principal['role'] != 'admin' or not self.principal.get('username'):
                     return self.send(403, {'error': 'Recording settings require a signed-in administrator.'})
@@ -2657,10 +2659,26 @@ def artwork_reference(value, channel=None):
     return '/artwork/' + scope + '/' + match[1]
 
 
+_DVR_STATE_MAP = {
+    'recording': 'recording',
+    'scheduled': 'scheduled',
+    'completed': 'completed',
+    'recordingError': 'failed',
+    'completedError': 'failed',
+    'missed': 'failed',
+}
+
+
 def event(item):
     result = {key: item.get(key) for key in ('eventId', 'channelUuid', 'title', 'start', 'stop', 'summary', 'description')}
     result['artwork'] = next((ref for key in ('imageStill', 'imageBackdrop', 'image', 'imagePoster')
                               if (ref := artwork_reference(item.get(key), item.get('channelUuid')))), None)
+    dvr_state = _DVR_STATE_MAP.get(item.get('dvrState'))
+    if dvr_state:
+        result['dvrState'] = dvr_state
+    dvr_uuid = item.get('dvrUuid')
+    if isinstance(dvr_uuid, str) and re.fullmatch(r'[a-f0-9]{32}', dvr_uuid):
+        result['dvrUuid'] = dvr_uuid
     return result
 
 

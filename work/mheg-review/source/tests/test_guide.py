@@ -223,4 +223,41 @@ class GuideHTTPTests(unittest.TestCase):
             self.assertEqual(self.request(p,user=None)[0],401)
             self.assertEqual(self.request(p,user='viewer')[0],200)
 
+    def test_dvr_state_serialization_and_cache_invalidation(self):
+        rec_uuid='d'*32
+        ev_rec=app.event(dict(eventId=1,channelUuid=CHANNEL,title='Live Rec',start=100,stop=200,dvrState='recording',dvrUuid=rec_uuid))
+        self.assertEqual(ev_rec['dvrState'],'recording')
+        self.assertEqual(ev_rec['dvrUuid'],rec_uuid)
+        ev_sched=app.event(dict(eventId=2,channelUuid=CHANNEL,title='Sched',start=200,stop=300,dvrState='scheduled'))
+        self.assertEqual(ev_sched['dvrState'],'scheduled')
+        self.assertNotIn('dvrUuid',ev_sched)
+        self.assertEqual(app.event(dict(eventId=3,channelUuid=CHANNEL,title='Err',start=300,stop=400,dvrState='recordingError'))['dvrState'],'failed')
+        self.assertEqual(app.event(dict(eventId=4,channelUuid=CHANNEL,title='Done',start=400,stop=500,dvrState='completed'))['dvrState'],'completed')
+        ev_clean=app.event(dict(eventId=5,channelUuid=CHANNEL,title='Plain',start=500,stop=600,dvrState='unknown',dvrUuid='not-a-uuid'))
+        self.assertNotIn('dvrState',ev_clean)
+        self.assertNotIn('dvrUuid',ev_clean)
+        now=int(self.start)
+        def fetch(path,params,**kwargs):
+            return dict(entries=[
+                dict(channelUuid=CHANNEL,title='Rec Show',eventId=51,start=now+60,stop=now+1800,dvrState='recording',dvrUuid=rec_uuid),
+                dict(channelUuid=CHANNEL,title='Sched Show',eventId=52,start=now+1800,stop=now+3600,dvrState='scheduled'),
+            ],totalCount=2)
+        with patch.object(app,'tvh_json',side_effect=fetch):
+            code,body,_=self.request(f'/api/guide?from={now}&to={now+10800}',user='viewer')
+            self.assertEqual(code,200)
+            events=json.loads(body)['events']
+            self.assertEqual([e.get('dvrState') for e in events],['recording','scheduled'])
+            self.assertEqual(events[0].get('dvrUuid'),rec_uuid)
+            code,body,_=self.request('/api/guide/search?q=Show',user='viewer')
+            self.assertEqual(code,200)
+            self.assertEqual([e.get('dvrState') for e in json.loads(body)['events']],['recording','scheduled'])
+        import sys
+        with patch.dict(sys.modules,{app.__name__:app}), \
+             patch.object(app.recordings,'management',return_value={'saved':True}) as mgmt, \
+             patch.object(app.GUIDE_CACHE,'clear') as clear_cache:
+            code,body,_=self.request('/api/recordings/manage',{'kind':'entry','action':'save'},user='admin')
+            self.assertEqual(code,200)
+            mgmt.assert_called_once()
+            clear_cache.assert_called_once()
+
 if __name__=='__main__':unittest.main()

@@ -2857,5 +2857,8 @@ window.TaoMessages={
  "Untitled programme":{"zh-Hant": "未命名節目", "ja": "無題の番組"},
  "Searching upcoming programmes…":{"zh-Hant": "正在搜尋即將播出節目…", "ja": "今後の番組を検索しています…"},
  "No upcoming programmes found.":{"zh-Hant": "找不到即將播出的相關節目。", "ja": "該当する今後の番組が見つかりません。"},
- "See all {count} upcoming programmes →":{"zh-Hant": "查看全部 {count} 個即將播出節目 →", "ja": "今後の番組 {count} 件をすべて見る →"}
+ "See all {count} upcoming programmes →":{"zh-Hant": "查看全部 {count} 個即將播出節目 →", "ja": "今後の番組 {count} 件をすべて見る →"},
+ "Recording now":{"zh-Hant": "錄影中", "ja": "録画中"},
+ "Scheduled to record":{"zh-Hant": "已預約錄影", "ja": "録画予約済"},
+ "REC":{"zh-Hant": "錄影中", "ja": "録画中"}
 };

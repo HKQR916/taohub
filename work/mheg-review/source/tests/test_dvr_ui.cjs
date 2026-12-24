@@ -374,6 +374,31 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
  assert.equal(writes[7].kind, 'timerec');
  assert.equal(writes[7].settings.channel, '3'.repeat(32));
 
+ // Recording / scheduled event status matching & authoritative override
+ const ch1 = '1'.repeat(32), ch2 = '2'.repeat(32), badgeNow = 10000;
+ const dvrEntries = [
+  {channel: ch1, broadcast: 101, start: 9800, stop: 11600, sched_status: 'recording', enabled: true},
+  {channel: ch1, broadcast: 102, start: 12000, stop: 13800, sched_status: 'scheduled', enabled: true},
+  {channel: ch1, broadcast: 103, start: 14000, stop: 15800, sched_status: 'scheduled', enabled: false},
+  {channel: ch1, start: 9900, stop: 14000, sched_status: 'recording', enabled: true},
+  {channel: ch2, start: 16000, stop: 17800, sched_status: 'scheduled', enabled: true},
+ ];
+ assert.equal(dvr.matchEventStatus(dvrEntries, ch1, {eventId: 101, start: 9800, stop: 11600}, badgeNow), 'recording');
+ assert.equal(dvr.matchEventStatus(dvrEntries, ch1, {eventId: 102, start: 12000, stop: 13800}, badgeNow), 'scheduled');
+ assert.equal(dvr.matchEventStatus(dvrEntries, ch1, {eventId: 103, start: 14000, stop: 15800}, badgeNow), null, 'disabled entry ignored');
+ assert.equal(dvr.matchEventStatus(dvrEntries, ch1, {eventId: 201, start: 9900, stop: 11000}, badgeNow), 'recording', 'overlap on current show');
+ assert.equal(dvr.matchEventStatus(dvrEntries, ch1, {eventId: 202, start: 11000, stop: 14000}, badgeNow), 'scheduled', 'future show spanned by active recording shows scheduled');
+ assert.equal(dvr.matchEventStatus(dvrEntries, ch2, {eventId: 301, start: 17750, stop: 19550}, badgeNow), null, 'short padding overlap does not match neighbor');
+ assert.equal(dvr.matchEventStatus(dvrEntries, ch2, {eventId: 302, start: 16000, stop: 17800}, badgeNow), 'scheduled', 'full overlap without broadcast id matches scheduled');
+ assert.equal(dvr.matchChannelRecording(dvrEntries, ch1), 'recording');
+ assert.equal(dvr.matchChannelRecording(dvrEntries, ch2), null);
+
+ // Authoritative admin loaded state overrides stale dvrState; unauthenticated/viewer falls back to event.dvrState
+ user = {role: 'admin', username: 'admin'};
+ dvr.access();
+ await dvr.sync(true);
+ assert.equal(dvr.statusForEvent(ch1, {eventId: 999, start: 20000, stop: 21800, dvrState: 'scheduled'}, badgeNow), null, 'stale dvrState cleared when authoritative DVR list has no match');
+
  user = {role: 'admin', username: null};
  dvr.access();
  assert.equal(document.getElementById('dvr-tab-bar').hidden, true);
@@ -383,6 +408,9 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
  assert.equal(document.getElementById('live-record-program').hidden, true);
  assert.equal(document.getElementById('dvr-guest-note').hidden, false, 'LAN guest sees sign-in notice');
  assert.equal(document.getElementById('dvr-panel-finished').hidden, false);
+ assert.equal(dvr.statusForEvent(ch1, {eventId: 999, start: 20000, stop: 21800, dvrState: 'recording'}, badgeNow), 'recording', 'guest falls back to event.dvrState');
+ assert.equal(dvr.statusForEvent(ch1, {eventId: 999, start: 20000, stop: 21800, dvrState: 'scheduled'}, badgeNow), 'scheduled', 'guest falls back to event.dvrState');
+ assert.equal(dvr.statusForChannel(ch1, {dvrState: 'recording'}), 'recording');
 
  user = {role: 'viewer', username: 'fixture'};
  dvr.access();
@@ -392,6 +420,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
  assert.equal(document.getElementById('live-record-program').hidden, true);
  assert.equal(document.getElementById('dvr-guest-note').hidden, true);
  assert.equal(document.getElementById('dvr-manager').open, false);
+ assert.equal(dvr.statusForEvent(ch1, {eventId: 999, start: 20000, stop: 21800, dvrState: 'scheduled'}, badgeNow), 'scheduled', 'viewer falls back to event.dvrState');
 
- console.log('DVR UI: Tvheadend tabs, searchable channel selector, live instant/program record, default time setting, EPG seed, guest/viewer isolation passed');
+ console.log('DVR UI: Tvheadend tabs, searchable channel selector, live instant/program record, default time setting, EPG seed, recording status badges, guest/viewer isolation passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

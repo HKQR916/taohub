@@ -8,12 +8,34 @@ window.TaoGuide={create(context){
  const tzOffset=(s=Date.now()/1000)=>window.TaoTimezone?.formatOffset&&window.TaoTimezone?.offsetMinutes?window.TaoTimezone.formatOffset(window.TaoTimezone.offsetMinutes(s,tz())):'UTC+08:00';
  const fmt=s=>new Date(s*1000).toLocaleTimeString(globalThis.TaoI18n?.language||'en-GB',{timeZone:tz(),hour:'2-digit',minute:'2-digit',hour12:false});
  const stamp=s=>new Date(s*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:tz(),weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
- let selectedTime=Math.floor(Date.now()/1800000)*1800,page=0,events=[],loadedKey='',loadedAt=0,seq=0,watchSeq=0,side='channels',watchKey='',watchAt=0,detail=null,debounce;
+ let selectedTime=Math.floor(Date.now()/1800000)*1800,page=0,events=[],loadedKey='',loadedAt=0,seq=0,watchSeq=0,side='channels',watchKey='',watchAt=0,watchData=null,detail=null,debounce;
  let searchEvents=[],searchKey='',searchAt=0,searchSeq=0,searchTruncated=false,searchPage=0;
  const size=30,span=3*3600,searchPageSize=50;
  const currentScope=()=>String(context.scope());
  const isFullSearch=()=>($('#guide-search-scope')?.value||'all')==='all'&&Boolean($('#guide-search').value.trim());
  const fmtSearch=(template,vars)=>taoText(template).replace(/\{(\w+)\}/g,(m,k)=>String(vars[k]??m));
+ const recStatus=(channelId,ev)=>{
+  if(window.TaoDvr?.statusForEvent)return window.TaoDvr.statusForEvent(channelId,ev);
+  return ev?.dvrState==='recording'||ev?.dvrState==='scheduled'?ev.dvrState:null;
+ };
+ const makeRecBadge=(status,compact=false)=>{
+  const badge=make('span','rec-badge rec-'+status+(compact?' rec-compact':''));
+  const dot=make('span','rec-dot');dot.setAttribute('aria-hidden','true');
+  const label=compact?(status==='recording'?taoText('REC'):taoText('Scheduled')):(status==='recording'?taoText('Recording now'):taoText('Scheduled to record'));
+  badge.append(dot,document.createTextNode(label));
+  return badge;
+ };
+ const applyDetailRecBanner=(channel,event)=>{
+  const dialog=$('#programme-dialog');if(!dialog)return;
+  for(const old of dialog.querySelectorAll('[data-dvr-status]'))old.remove();
+  const rec=recStatus(channel.id,event);
+  if(rec){
+   const banner=make('p','programme-rec-status');banner.dataset.dvrStatus='1';
+   banner.append(makeRecBadge(rec,false));
+   const timeEl=$('#programme-detail-time');
+   if(timeEl?.after)timeEl.after(banner);else dialog.append(banner);
+  }
+ };
  function updateTimezoneLabels(){
   const zone=tz(),off=tzOffset();
   const note=$('#guide-tz-note');
@@ -58,9 +80,19 @@ window.TaoGuide={create(context){
    const b=make('button','epg-channel-button');b.setAttribute('aria-label',taoText('Watch ')+c.name+taoText(' live'));b.append(make('span','epg-number',String(c.number||'TV')),make('span','',c.name));b.onclick=()=>context.watch(c);label.append(b);
    const track=make('div','epg-track');track.setAttribute('role','cell');
    for(const part of M.segments(items,start,stop)){
-    const e=part.event,cell=make(e?'button':'div','epg-event'+(!e?' epg-gap':'')+(e&&e.start<=Date.now()/1000&&e.stop>Date.now()/1000?' on-air':'')+(query&&e&&M.matches(e,query)?' search-match':''));
+    const e=part.event,rec=e?recStatus(c.id,e):null;
+    const cell=make(e?'button':'div','epg-event'+(!e?' epg-gap':'')+(e&&e.start<=Date.now()/1000&&e.stop>Date.now()/1000?' on-air':'')+(query&&e&&M.matches(e,query)?' search-match':'')+(rec?' rec-'+rec:''));
     cell.style.left=100*(part.start-start)/span+'%';cell.style.width=100*(part.stop-part.start)/span+'%';
-    if(e){cell.type='button';cell.title=e.title+' · '+fmt(e.start)+' – '+fmt(e.stop);cell.setAttribute('aria-label',`${c.name}: ${e.title}, ${fmt(e.start)} to ${fmt(e.stop)}`);cell.append(make('strong','',e.title||taoText('Untitled programme')),make('time','',fmt(e.start)+' – '+fmt(e.stop)),make('span','epg-summary',e.summary||e.description||''));cell.onclick=()=>showDetail(c,e);}
+    if(e){
+     const recLabel=rec?(rec==='recording'?' · '+taoText('Recording now'):' · '+taoText('Scheduled to record')):'';
+     cell.type='button';cell.title=e.title+' · '+fmt(e.start)+' – '+fmt(e.stop)+recLabel;
+     cell.setAttribute('aria-label',`${c.name}: ${e.title}, ${fmt(e.start)} to ${fmt(e.stop)}${recLabel}`);
+     const headRow=make('div','epg-event-head');
+     headRow.append(make('strong','',e.title||taoText('Untitled programme')));
+     if(rec)headRow.append(makeRecBadge(rec,true));
+     cell.append(headRow,make('time','',fmt(e.start)+' – '+fmt(e.stop)),make('span','epg-summary',e.summary||e.description||''));
+     cell.onclick=()=>showDetail(c,e);
+    }
     else{cell.textContent=taoText('No program information');cell.title=taoText('No program information · ')+fmt(part.start)+' – '+fmt(part.stop);}
     track.append(cell);
    }
@@ -79,11 +111,13 @@ window.TaoGuide={create(context){
   if(!results.length){grid.append(make('p','empty-state',taoText('No matching upcoming programmes found.')));return;}
   const list=make('div','epg-search-list'),now=Date.now()/1000,days=M.days(now,tz()),minStart=days[0].start,maxStart=M.nextDayStart(days[6].start,tz());
   for(const {channel:c,event:e} of results.slice(searchPage*searchPageSize,(searchPage+1)*searchPageSize)){
-   const row=make('div','epg-search-row'),main=make('button','epg-search-main');main.type='button';
+   const rec=recStatus(c.id,e);
+   const row=make('div','epg-search-row'+(rec?' rec-'+rec:'')),main=make('button','epg-search-main');main.type='button';
    const active=e.start<=now&&e.stop>now;
    const meta=make('div','epg-search-meta');
    meta.append(make('time','',stamp(e.start)+' – '+fmt(e.stop)),make('span','epg-search-channel',String(c.number||'TV')+' · '+c.name));
    meta.append(make('span','epg-search-badge'+(active?' on-air':''),taoText(active?'ON NOW':'UPCOMING')));
+   if(rec)meta.append(makeRecBadge(rec,false));
    main.append(meta,make('strong','',e.title||taoText('Untitled programme')));
    const summary=e.summary||e.description||'';
    if(summary)main.append(make('span','epg-search-summary',summary));
@@ -141,30 +175,47 @@ window.TaoGuide={create(context){
   detail={channel,event};$('#programme-detail-channel').textContent=String(channel.number||'TV')+' · '+channel.name;
   $('#programme-detail-title').textContent=event.title||taoText('No program information');$('#programme-detail-time').textContent=stamp(event.start)+' – '+stamp(event.stop);
   $('#programme-detail-description').textContent=[event.summary,event.description].filter((v,i,a)=>v&&a.indexOf(v)===i).join('\n\n')||taoText('No further programme details.');
+  applyDetailRecBanner(channel,event);
   for(const old of $('#programme-dialog').querySelectorAll('[data-dvr-action]'))old.remove();
   for(const [label,auto] of (window.TaoDvr?.canManage()?[['Record once',false],['Create Autorec…',true]]:[])){const b=document.createElement('button');b.type='button';b.dataset.dvrAction='1';b.textContent=taoText(label);b.onclick=()=>{if(currentScope()!==eventScope){closeDetail();return;}closeDetail();window.TaoDvr?.fromEpg(channel,event,auto).catch(e=>alert(e.message));};$('#programme-dialog').append(b);}
   $('#programme-dialog').showModal();
  }
  function closeDetail(){$('#programme-dialog').close();detail=null;}
+ function renderWatchList(preserve=false){
+  if(!watchData)return;
+  const list=$('#watch-guide-events');if(!list)return;
+  const scroll=list.scrollTop;list.replaceChildren();
+  const {channel,start,dayStop,events:items}=watchData;
+  if(!items.length&&window.TaoGags){const note=make('p','tao-inline-gag',TaoGags.line('no_programme'));note.lang='zh-Hant';list.append(note);}
+  let current=null;const now=Date.now()/1000;
+  for(const part of M.segments(items,start,dayStop)){
+   const e=part.event,active=e&&e.start<=now&&e.stop>now,rec=e?recStatus(channel.id,e):null;
+   const row=make(e?'button':'div','watch-guide-event'+(active?' on-air':'')+(!e?' no-programme':'')+(rec?' rec-'+rec:''));
+   row.append(make('time','',fmt(part.start)+' – '+fmt(part.stop)+(part.stop===dayStop?taoText(' (+1 day)'):'')),make('strong','',e?.title||taoText('No program information')));
+   if(e){
+    row.type='button';row.onclick=()=>showDetail(channel,e);
+    const badges=make('div','watch-guide-badges');
+    if(active){badges.append(make('span','current',taoText('ON NOW')));current=row;}
+    else if(e.start>now){badges.append(make('span','schedule-label',taoText('UPCOMING')));}
+    if(rec)badges.append(makeRecBadge(rec,false));
+    if(badges.childNodes.length)row.prepend(badges);
+   }
+   list.append(row);
+  }
+  if(preserve)list.scrollTop=scroll;
+  else if(current)list.scrollTop=Math.max(0,current.offsetTop-list.offsetTop-12);
+ }
  async function loadWatch(force=false){
   if(side!=='guide'||!context.selected()||$('#watch-view').hidden)return;
   const channel=context.selected(),scope=currentScope(),date=$('#watch-guide-date').value,zone=tz(),start=M.epoch(date,'00:00',zone),dayStop=M.nextDayStart(start,zone),key=scope+':'+channel.id+':'+date+':'+zone;
   if(!force&&watchKey===key&&Date.now()-watchAt<60000)return;
-  const preserve=watchKey===key,scroll=$('#watch-guide-events').scrollTop;
-  const token=++watchSeq;watchKey='';$('#watch-guide-title').textContent=channel.name;$('#watch-guide-status').textContent=taoText('Loading schedule…');$('#watch-guide-events').replaceChildren();
+  const preserve=watchKey===key;
+  const token=++watchSeq;watchKey='';watchData=null;$('#watch-guide-title').textContent=channel.name;$('#watch-guide-status').textContent=taoText('Loading schedule…');$('#watch-guide-events').replaceChildren();
   try{const data=await context.api('/api/guide?'+new URLSearchParams({channel:channel.id,from:start,to:dayStop,tz:zone,refresh:force?1:0}));
    if(token!==watchSeq||scope!==currentScope()||context.selected()?.id!==channel.id||side!=='guide'||$('#watch-view').hidden)return;
-   const list=$('#watch-guide-events');$('#watch-guide-status').textContent=fmtSearch('Select a programme for details. All times are in {tz}.',{tz:zone});
-   watchKey=key;watchAt=Date.now();if(!data.events.length&&window.TaoGags){const note=make('p','tao-inline-gag',TaoGags.line('no_programme'));note.lang='zh-Hant';list.append(note);}let current=null;const now=Date.now()/1000;
-   for(const part of M.segments(data.events,start,dayStop)){
-    const e=part.event,active=e&&e.start<=now&&e.stop>now;
-    const row=make(e?'button':'div','watch-guide-event'+(active?' on-air':'')+(!e?' no-programme':''));
-    row.append(make('time','',fmt(part.start)+' – '+fmt(part.stop)+(part.stop===dayStop?taoText(' (+1 day)'):'')),make('strong','',e?.title||taoText('No program information')));
-    if(e){row.type='button';row.onclick=()=>showDetail(channel,e);if(active){row.prepend(make('span','current',taoText('ON NOW')));current=row;}else if(e.start>now)row.prepend(make('span','schedule-label','UPCOMING'));}
-    list.append(row);
-   }
-   if(preserve)list.scrollTop=scroll;
-   else if(current)list.scrollTop=Math.max(0,current.offsetTop-list.offsetTop-12);
+   $('#watch-guide-status').textContent=fmtSearch('Select a programme for details. All times are in {tz}.',{tz:zone});
+   watchKey=key;watchAt=Date.now();watchData={channel,start,dayStop,events:data.events};
+   renderWatchList(preserve);
   }catch(error){if(token===watchSeq&&scope===currentScope()&&context.selected()?.id===channel.id){$('#watch-guide-status').textContent=error.message;$('#watch-guide-events').replaceChildren(make('p','muted',taoText('Schedule unavailable. Switch tabs to retry.')));}}
  }
  function sidebar(value){
@@ -195,12 +246,17 @@ window.TaoGuide={create(context){
  $('#programme-watch').onclick=()=>{const c=detail?.channel;closeDetail();if(c&&context.channels().some(item=>item.id===c.id)&&!context.hidden().has(c.id))context.watch(c);};
  window.TaoTimezone?.onChange?.(()=>{loadedKey='';watchKey='';controls();clock();if(!$('#guide-view').hidden){if(isFullSearch())renderSearch();else load();}if(side==='guide')loadWatch();});
  setInterval(()=>{clock();if(!document.hidden){if(!$('#guide-view').hidden&&!isFullSearch())load();if(side==='guide')loadWatch();}},30000);
- return {sidebar,detail:showDetail,jumpTo(startEpoch){if(Number.isFinite(startEpoch)){selectedTime=Math.floor(startEpoch/1800)*1800;const scopeSel=$('#guide-search-scope');if(scopeSel)scopeSel.value='window';$('#guide-search').value='';page=0;searchPage=0;controls();load();}},open(){tags();controls();if(isFullSearch())loadSearch();else load();},close(){++seq;++searchSeq;++watchSeq;$('#guide-grid').setAttribute('aria-busy','false');},watch(){loadWatch();},refresh(){loadedKey='';searchKey='';watchKey='';if(isFullSearch())loadSearch(true);else load();loadWatch(true);},changed(){
+ return {sidebar,detail:showDetail,renderDvr(){
+  loadedAt=0;searchAt=0;watchAt=0;
+  if(!$('#guide-view').hidden){if(isFullSearch())renderSearch();else render();}
+  if(side==='guide'&&watchData&&!$('#watch-view').hidden)renderWatchList(true);
+  if(detail&&$('#programme-dialog')?.open)applyDetailRecBanner(detail.channel,detail.event);
+ },jumpTo(startEpoch){if(Number.isFinite(startEpoch)){selectedTime=Math.floor(startEpoch/1800)*1800;const scopeSel=$('#guide-search-scope');if(scopeSel)scopeSel.value='window';$('#guide-search').value='';page=0;searchPage=0;controls();load();}},open(){tags();controls();if(isFullSearch())loadSearch();else load();},close(){++seq;++searchSeq;++watchSeq;$('#guide-grid').setAttribute('aria-busy','false');},watch(){loadWatch();},refresh(){loadedKey='';searchKey='';watchKey='';watchData=null;if(isFullSearch())loadSearch(true);else load();loadWatch(true);},changed(){
   if(detail&&(!context.channels().some(c=>c.id===detail.channel.id)||context.hidden().has(detail.channel.id)))closeDetail();
   tags();if(loadedKey&&loadedKey!==currentScope()+':'+selectedTime){events=[];loadedKey='';}
   if(searchKey&&!searchKey.startsWith(currentScope()+':')){searchEvents=[];searchKey='';searchTruncated=false;}
   if(!$('#guide-view').hidden){if(isFullSearch())loadSearch();else load();}
   if(loadedKey&&!isFullSearch())render();
-  if(!context.selected()){++watchSeq;watchKey='';$('#watch-guide-events').replaceChildren();}else loadWatch();
+  if(!context.selected()){++watchSeq;watchKey='';watchData=null;$('#watch-guide-events').replaceChildren();}else loadWatch();
  }};
 }};

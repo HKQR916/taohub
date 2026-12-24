@@ -550,6 +550,8 @@ def management(app, handler, body=None):
             row['failed']=category=='failed'
             row['removed']=category=='removed'
             row['filesize']=max(0,_safe_int(raw.get('filesize'),0))
+            broadcast=_safe_int(raw.get('broadcast'),0)
+            if broadcast>0:row['broadcast']=broadcast
             start_real=_safe_int(raw.get('start_real') or raw.get('start'),0)
             stop_real=_safe_int(raw.get('stop_real') or raw.get('stop'),0)
             row['duration']=min(604800,max(0,(stop_real-start_real) if stop_real>start_real else _safe_int(raw.get('duration'),0)))
