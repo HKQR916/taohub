@@ -2854,5 +2854,8 @@ window.TaoMessages={
  "No matching results found. Try a different keyword or adjust your filters.":{"zh-Hant": "找不到符合條件的結果，請嘗試其他關鍵字或調整篩選條件。", "ja": "一致する結果が見つかりません。別のキーワードか絞り込み条件をお試しください。"},
  "Choose a valid broadcast time range.":{"zh-Hant": "請選擇有效的播出時間範圍。", "ja": "有効な放送時間の範囲を選択してください。"},
  "Instant record":{"zh-Hant": "即時錄影", "ja": "今すぐ録画"},
- "Untitled programme":{"zh-Hant": "未命名節目", "ja": "無題の番組"}
+ "Untitled programme":{"zh-Hant": "未命名節目", "ja": "無題の番組"},
+ "Searching upcoming programmes…":{"zh-Hant": "正在搜尋即將播出節目…", "ja": "今後の番組を検索しています…"},
+ "No upcoming programmes found.":{"zh-Hant": "找不到即將播出的相關節目。", "ja": "該当する今後の番組が見つかりません。"},
+ "See all {count} upcoming programmes →":{"zh-Hant": "查看全部 {count} 個即將播出節目 →", "ja": "今後の番組 {count} 件をすべて見る →"}
 };

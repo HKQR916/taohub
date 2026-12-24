@@ -1,3 +1,9 @@
+### v0.32.22 — Live debounced upcoming programme preview inside top search suggestions
+
+- **Live upcoming results in `#search-suggest` (`web/search-ui.js`)**: Typing a query with **All** or **Upcoming** selected now runs a `250ms` debounced `GET /api/guide/search` request with a 30-second bounded suggestion cache (`20` entries max), race protection, duplicate filtering against **On now** rows, and SERP cache priming so pressing Enter opens `#/search` without double-fetching.
+- Displays up to `5` matching upcoming programmes directly inside the popover with amber-bordered channel badges (`.search-suggest-badge.upcoming`), `<mark>` keyword highlighting, channel & local-timezone broadcast times, and a **See all {count} upcoming programmes →** link when more exist; clicking any row opens `#programme-dialog` with **Watch**, **Record once**, and **Create Autorec…**.
+- Added theme-aware `.search-suggest-badge.upcoming` / `.search-suggest-status` styles in `web/style.css`, `zh-Hant` / `ja` labels in `web/locales.js`, bumped asset query tags to `?v=gsearch-20261223c`, SW cache to `taohub-public-gsearch-20261223c` (`tests/test_service_worker.cjs`), and displayed version to `v0.32.22`.
+
 ### v0.32.21 — Fix `.global-search` CSS selector leak inside search suggestion popover
 
 - Scoped `.global-search input` and `.global-search button` rules in `web/style.css` to direct children (`.global-search>input`, `.global-search>button`, `.global-search>button:hover`) so the topbar search button styling (`width: 54px`, orange background, `font-size: 26px`) no longer leaks onto scope pills or suggestion rows inside `#search-suggest`.

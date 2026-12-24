@@ -494,6 +494,8 @@ input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and
 .search-suggest-icon{flex:none;width:22px;text-align:center;font-size:16px;color:var(--accent)}
 .search-suggest-badge{flex:none;min-width:34px;height:26px;padding:0 6px;border-radius:5px;background:var(--raised);color:var(--text);display:grid;place-items:center;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
 .search-suggest-badge.live{color:var(--accent);background:#332918;font-size:10px}
+.search-suggest-badge.upcoming{background:#23201b;color:var(--accent);border:1px solid #5a4220}
+.search-suggest-status{margin:4px 10px 6px;font-size:12px;color:var(--muted)}
 .search-suggest-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
 .search-suggest-copy strong{font-size:13px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .search-suggest-sub{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -546,6 +548,7 @@ html[data-theme=hello] .search-suggest,html[data-theme=hello] .gsearch-filters,h
 html[data-theme=hello] .gsearch-filters input:not([type=checkbox]),html[data-theme=hello] .gsearch-filters select{background:var(--bg);border-color:var(--line)}
 html[data-theme=hello] .search-scope-pill.active{color:#071419}
 html[data-theme=hello] .search-suggest-badge.live{background:#1c3846;color:#b9e9ff}
+html[data-theme=hello] .search-suggest-badge.upcoming{background:#182b34;color:#8ad4f5;border-color:#2a556a}
 html[data-theme=hello] .gsearch-mark{background:#39a9dc40;color:#fff}
 html[data-theme=hello] .gsearch-title{color:#7fd4ff}
 @media(max-width:760px){

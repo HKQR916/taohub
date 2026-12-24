@@ -1,3 +1,28 @@
+# Live upcoming preview inside top search suggestions — 2026-12-23 (v0.32.22)
+
+## Scope
+
+- Updated `web/search-ui.js` to run a `250ms` debounced `GET /api/guide/search` preview directly inside `#search-suggest` (bounded 20-entry `30s` cache, race protection, deduplication against **On now** rows, SERP cache priming, up to `5` upcoming rows with `<mark>` highlights and **See all {count} upcoming programmes →** footer, clicking opens `#programme-dialog`).
+- Updated `web/style.css` (`.search-suggest-badge.upcoming`, `.search-suggest-status` for classic & hello themes), `web/locales.js` (`zh-Hant` / `ja`), `web/index.html` (`?v=gsearch-20261223c`, `v0.32.22`), `web/sw.js` (`taohub-public-gsearch-20261223c`), and `tests/test_service_worker.cjs`.
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- Headless Chrome screenshots & interaction check against real `server.py` (`1280×800` desktop and `390×844` mobile) typing `"聖誕"`:
+  - Visually inspected both screenshots: all `3` upcoming programme rows rendered directly inside `#search-suggest` with amber-bordered channel badges (`81`, `81`, `11`), `<mark>` highlights, local-timezone timestamps, and `overflowX=0`.
+  - Clicking the first upcoming row opened `#programme-dialog` for `聖誕特別音樂會` with admin DVR buttons (`Record once`, `Create Autorec…`).
+- `python3 -m unittest discover -s tests` → **424 tests passed** in 78.138s (**8 skipped**: existing optional real-media/dependency skips).
+- All **28** `tests/*.cjs` Node suites → **passed**.
+- All **34** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+- From repository root: `python3 -m unittest discover -s tools/tests` → **20 tests passed** in 0.631s.
+
+## Deployment status & remaining / unverified
+
+- **Not deployed** to `home`, `C`, or `NAS` in this turn (source committed and released on GitHub only; awaiting explicit deployment request).
+- Physical desktop/mobile browser confirmation remains pending after deployment.
+
 # Fix `.global-search` CSS selector leak in `#search-suggest` — 2026-12-23 (v0.32.21)
 
 ## Scope

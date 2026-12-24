@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.21. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.22. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,14 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.22 — 2026-12-23
+
+- **Live upcoming preview inside `#search-suggest` (`web/search-ui.js`, `web/style.css`, `web/locales.js`, `web/index.html`, `web/sw.js`, `tests/test_service_worker.cjs`)**:
+  - Typing a query in `#search` under **All** or **Upcoming** now runs a `250ms` debounced `GET /api/guide/search` request (bounded 20-entry `30s` cache, race protection, deduplication against **On now**, SERP cache priming) and shows up to `5` matching upcoming programmes directly inside `#search-suggest` with channel badges, `<mark>` highlights, local-timezone timestamps, and **See all {count} upcoming programmes →**. Clicking a row opens `#programme-dialog` with **Watch**, **Record once**, and **Create Autorec…**.
+  - Bumped asset query tags to `?v=gsearch-20261223c`, SW cache to `taohub-public-gsearch-20261223c`, and version to `v0.32.22`.
+- **Verified locally**: Visually inspected headless Chrome screenshots on desktop (`1280×800`) and mobile (`390×844`) typing `"聖誕"` against real `server.py` (3 rows, `<mark>` highlights, `overflowX=0`, clicking opened `#programme-dialog` with `Record once` and `Create Autorec…`); `28` Node suites, `34` `web/*.js` syntax checks, `bash -n install.sh`, `20` `tools/tests` OK; `424` Python tests OK (`8` optional skips) in `78.138s`.
+- **Pending**: Not deployed to `home`, `C`, or `NAS` yet.
 
 ## v0.32.21 — 2026-12-23
 

@@ -51,6 +51,12 @@ window.TaoSearch = {
   let suggestOpen = false;
   let suggestActive = -1;
   let suggestItems = [];
+  let suggestCache = new Map();
+  let suggestTimer = null;
+  let suggestSeq = 0;
+  let suggestLoadingKey = '';
+  let suggestErrorKey = '';
+  let suggestErrorText = '';
   let tagMap = new Map();
   let lastError = '';
   let loading = false;
@@ -182,6 +188,10 @@ window.TaoSearch = {
   }
 
   function closeSuggest() {
+   clearTimeout(suggestTimer);
+   suggestTimer = null;
+   ++suggestSeq;
+   suggestLoadingKey = '';
    suggestOpen = false;
    suggestActive = -1;
    suggestItems = [];
@@ -191,6 +201,48 @@ window.TaoSearch = {
     box.replaceChildren();
    }
    $('#search')?.setAttribute('aria-expanded', 'false');
+  }
+
+  function scheduleSuggestSearch(q) {
+   const scope = currentScope();
+   const cacheKey = scope + ':' + q.toLocaleLowerCase();
+   clearTimeout(suggestTimer);
+   suggestTimer = null;
+   suggestLoadingKey = cacheKey;
+   suggestErrorKey = '';
+   suggestErrorText = '';
+   const token = ++suggestSeq;
+   suggestTimer = setTimeout(async () => {
+    suggestTimer = null;
+    try {
+     const data = await context.api('/api/guide/search?' + new URLSearchParams({ q, refresh: '0' }));
+     if (token !== suggestSeq || !suggestOpen || currentScope() !== scope || ($('#search')?.value || '').trim() !== q) return;
+     const events = Array.isArray(data.events) ? data.events : [];
+     const truncated = Boolean(data.truncated);
+     suggestCache.delete(cacheKey);
+     suggestCache.set(cacheKey, { at: Date.now(), events, truncated });
+     while (suggestCache.size > 20) {
+      const oldest = suggestCache.keys().next().value;
+      suggestCache.delete(oldest);
+     }
+     suggestLoadingKey = '';
+     // Prime SERP cache when it holds no conflicting filter query.
+     const defaultKey = scope + ':' + new URLSearchParams({ q }).toString();
+     if (!searchKey || searchKey === defaultKey) {
+      searchEvents = events;
+      searchTruncated = truncated;
+      searchKey = defaultKey;
+      searchAt = Date.now();
+     }
+     renderSuggest();
+    } catch (err) {
+     if (token !== suggestSeq || !suggestOpen || currentScope() !== scope || ($('#search')?.value || '').trim() !== q) return;
+     suggestLoadingKey = '';
+     suggestErrorKey = cacheKey;
+     suggestErrorText = err?.message || t('Programme information could not be loaded. Use Refresh to try again.');
+     renderSuggest();
+    }
+   }, 250);
   }
 
   function updateSuggestActive() {
@@ -276,6 +328,7 @@ window.TaoSearch = {
     }
    }
 
+   const shownLiveKeys = new Set();
    if (state.scope === 'all' || state.scope === 'now') {
     const liveMatches = M.matchLiveProgrammes(context.channels(), context.nowEvents(), {
      hidden: context.hidden(),
@@ -285,6 +338,7 @@ window.TaoSearch = {
     if (liveMatches.length) {
      box.append(make('p', 'search-suggest-heading', t('On now')));
      for (const { channel: c, event: ev } of liveMatches) {
+      shownLiveKeys.add(`${ev.channelUuid}|${ev.start}|${ev.stop}|${ev.eventId ?? ev.title ?? ''}`);
       const row = make('button', 'search-suggest-row');
       row.type = 'button';
       row.append(make('span', 'search-suggest-badge live', '●'));
@@ -300,15 +354,56 @@ window.TaoSearch = {
    }
 
    if (q && (state.scope === 'all' || state.scope === 'upcoming')) {
-    const up = make('button', 'search-suggest-row search-suggest-upcoming');
-    up.type = 'button';
-    up.append(make('span', 'search-suggest-icon', '▦'));
-    const copy = make('span', 'search-suggest-copy', fmt('Search upcoming programmes for "{q}"', { q }));
-    up.append(copy, make('span', 'search-suggest-arrow', '→'));
-    addItem(up, () => {
-     state.scope = 'upcoming';
-     submitFromTopBar();
-    });
+    const cacheKey = currentScope() + ':' + q.toLocaleLowerCase();
+    const cached = suggestCache.get(cacheKey);
+    const fresh = cached && (Date.now() - cached.at < 30000);
+    box.append(make('p', 'search-suggest-heading', t('Upcoming')));
+    if (fresh) {
+     let upcoming = M.filterProgrammeResults(context.channels(), cached.events, {
+      hidden: context.hidden(),
+      scope: 'upcoming',
+      now,
+      query: q,
+     });
+     if (state.scope === 'all' && shownLiveKeys.size) {
+      upcoming = upcoming.filter(({ event: ev }) => !shownLiveKeys.has(`${ev.channelUuid}|${ev.start}|${ev.stop}|${ev.eventId ?? ev.title ?? ''}`));
+     }
+     const preview = upcoming.slice(0, 5);
+     if (preview.length) {
+      for (const { channel: c, event: ev } of preview) {
+       const row = make('button', 'search-suggest-row');
+       row.type = 'button';
+       row.append(make('span', 'search-suggest-badge upcoming', String(c.number || 'TV')));
+       const copy = make('span', 'search-suggest-copy');
+       const strong = make('strong');
+       appendHighlighted(strong, ev.title || t('Untitled programme'), q);
+       const sub = make('small', 'search-suggest-sub', `${c.name} · ${stampFmt(ev.start)} – ${clockFmt(ev.stop)}`);
+       copy.append(strong, sub);
+       row.append(copy);
+       addItem(row, () => context.showDetail(c, ev));
+      }
+      if (upcoming.length > preview.length || cached.truncated) {
+       const more = make('button', 'search-suggest-row search-suggest-upcoming');
+       more.type = 'button';
+       more.append(make('span', 'search-suggest-icon', '▦'));
+       const label = cached.truncated
+        ? fmt('Search upcoming programmes for "{q}"', { q })
+        : fmt('See all {count} upcoming programmes →', { count: upcoming.length });
+       more.append(make('span', 'search-suggest-copy', label), make('span', 'search-suggest-arrow', '→'));
+       addItem(more, () => {
+        state.scope = 'upcoming';
+        submitFromTopBar();
+       });
+      }
+     } else {
+      box.append(make('p', 'search-suggest-status', t('No upcoming programmes found.')));
+     }
+    } else if (suggestErrorKey === cacheKey) {
+     box.append(make('p', 'search-suggest-status', suggestErrorText));
+    } else {
+     box.append(make('p', 'search-suggest-status', t('Searching upcoming programmes…')));
+     if (suggestLoadingKey !== cacheKey) scheduleSuggestSearch(q);
+    }
    }
 
    box.hidden = false;
@@ -788,6 +883,12 @@ window.TaoSearch = {
      searchEvents = [];
      searchKey = '';
      searchTruncated = false;
+     suggestCache.clear();
+     clearTimeout(suggestTimer);
+     suggestTimer = null;
+     ++suggestSeq;
+     suggestLoadingKey = '';
+     suggestErrorKey = '';
     }
     if (suggestOpen) renderSuggest();
     if (isSearchVisible()) load(false);
