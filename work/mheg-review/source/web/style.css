@@ -588,8 +588,8 @@ html[data-theme=hello] .gsearch-title{color:#7fd4ff}
 .epg-event.rec-scheduled:hover:not(.epg-gap){background:#1d4230;color:#fff}
 .epg-search-row.rec-recording,.gsearch-item.rec-recording,.gsearch-channel-card.rec-recording,.watch-guide-event.rec-recording,.programme.rec-recording{border-left:3px solid #ef4444;background:rgba(239,68,68,.10)}
 .epg-search-row.rec-scheduled,.gsearch-item.rec-scheduled,.watch-guide-event.rec-scheduled,.programme.rec-scheduled{border-left:3px solid #22c55e;background:rgba(34,197,94,.08)}
-.search-suggest-row.rec-recording{border-left:3px solid #ef4444;padding-left:7px}
-.search-suggest-row.rec-scheduled{border-left:3px solid #22c55e;padding-left:7px}
+.search-suggest-row.rec-recording{box-shadow:inset 3px 0 0 #ef4444;background:rgba(239,68,68,.09)}
+.search-suggest-row.rec-scheduled{box-shadow:inset 3px 0 0 #22c55e;background:rgba(34,197,94,.08)}
 .gsearch-channel-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
 .watch-guide-badges,.programme-badges{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .programme-rec-status{margin:8px 0 0}

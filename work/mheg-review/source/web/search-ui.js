@@ -289,7 +289,8 @@ window.TaoSearch = {
     pill.type = 'button';
     pill.setAttribute('aria-pressed', String(state.scope === scope));
     pill.onmousedown = e => e.preventDefault();
-    pill.onclick = () => {
+    pill.onclick = e => {
+     e.stopPropagation();
      state.scope = scope;
      renderSuggest();
      input.focus();
@@ -302,7 +303,7 @@ window.TaoSearch = {
     el.setAttribute('role', 'option');
     el.setAttribute('aria-selected', 'false');
     el.onmousedown = e => e.preventDefault();
-    el.onclick = () => { closeSuggest(); onPick(); };
+    el.onclick = e => { e.stopPropagation(); closeSuggest(); onPick(); };
     suggestItems.push(el);
     box.append(el);
    };
@@ -789,6 +790,11 @@ window.TaoSearch = {
 
    document.addEventListener('click', e => {
     if (!suggestOpen) return;
+    const form = $('#search-form');
+    if (form) {
+     if (typeof e.composedPath === 'function' && e.composedPath().includes(form)) return;
+     if (form.contains(e.target)) return;
+    }
     if (!e.target?.closest?.('#search-form')) closeSuggest();
    });
 

@@ -1,3 +1,9 @@
+### v0.32.25 — Fix search suggestion popover closing when clicking scope pills
+
+- **Fix detached-target click dismissal (`web/search-ui.js`)**: Stopped click propagation on scope pills (`All`, `On now`, `Upcoming`, `Channels`) and suggestion rows inside `#search-suggest`, and guarded the `document` outside-click listener with `composedPath()` and `form.contains(e.target)` so re-rendering `#search-suggest` on a scope click no longer causes the popover to disappear.
+- **Sharper recording bar inside rounded suggestion rows (`web/style.css`)**: Replaced curved `border-left` on `.search-suggest-row.rec-recording` / `.rec-scheduled` with crisp `box-shadow: inset 3px 0 0` plus subtle red/green tints.
+- Bumped asset query tags to `?v=suggest-fix-20261223` (`style.css`, `search-ui.js`), SW cache to `taohub-public-suggest-fix-20261223` (`tests/test_service_worker.cjs`), and displayed version to `v0.32.25`.
+
 ### v0.32.24 — Simplified / Traditional Chinese cross-script search
 
 - **Single-source canonical folding table (`web/zh-variants.js`, `zh_search.py`)**: Derived a 2,981-entry BMP canonical folding table from the already-pinned `opencc-python-reimplemented==0.1.7` (Apache-2.0; see `licenses/OpenCC-Apache-2.0.txt` and `THIRD_PARTY.md`) covering Simplified/Traditional Chinese and HK/TW variants (such as `台/臺`, `衛/衞/卫`, `線/綫/线`, `裡/裏/里`, `鍾/鐘/钟`, `發/髮/发`, `啟/啓/启`, `強/强`, `溫/温`, `黃/黄`). Both frontend (`web/zh-variants.js`) and backend (`zh_search.py`) read the exact same table.

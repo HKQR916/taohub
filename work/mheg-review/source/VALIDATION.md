@@ -1,3 +1,31 @@
+# Fix `#search-suggest` closing on scope button click — 2026-12-23 (v0.32.25)
+
+## Scope
+
+- Updated `web/search-ui.js` to stop click propagation on scope pills and suggestion rows and check `composedPath()` / `form.contains(e.target)` inside the `document` outside-click handler so re-rendering `#search-suggest` no longer closes the popover.
+- Replaced curved `border-left` on rounded `.search-suggest-row.rec-recording` / `.rec-scheduled` with crisp `box-shadow: inset 3px 0 0` and subtle red/green tints in `web/style.css`.
+- Bumped `?v=suggest-fix-20261223`, `v0.32.25`, and SW cache `taohub-public-suggest-fix-20261223` (`web/index.html`, `web/sw.js`, `tests/test_service_worker.cjs`).
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- Interactive headless Chrome test against real `server.py` (`1280×800`, real mouse clicks via CDP `Input.dispatchMouseEvent`) typing `珠江`:
+  - Clicking `Upcoming`, `On now`, `Channels`, `All`, `Upcoming` in sequence kept `#search-suggest` open with the expected active pill every time.
+  - Visually inspected screenshot: crisp straight green inset bar on scheduled row `101 珠江新闻` with `● Scheduled` badge.
+  - Clicking a programme row opened `#programme-dialog`; clicking `Search "珠江" in Upcoming` navigated to `#/search?q=%E7%8F%A0%E6%B1%9F&scope=upcoming`; clicking outside `#search-form` dismissed `#search-suggest`.
+- `test_guide.py` → **19/19 OK**; all **28** `tests/*.cjs` Node suites → **passed**; all **35** `web/*.js` files (`node --check`) → **passed**; `bash -n install.sh` → **passed**; `tools/tests` → **20/20 OK**.
+
+## Deployed & verified hosts (`home`, `C`, `NAS`, port `8787` instances only)
+
+- Staged 5-file rollout (`web/search-ui.js`, `web/style.css`, `web/index.html`, `web/sw.js`, `tests/test_service_worker.cjs`): candidate Node checks (`test_search.cjs`, `test_guide.cjs`, `test_service_worker.cjs`, `test_i18n.cjs` + `node --check web/search-ui.js`) passed on all three hosts.
+- Backups, activation, and post-checks succeeded on `home` (`settings_preserved=14`), `C` (`settings_preserved=13`), and `NAS` (`settings_preserved=4`), with `payload_hashes=5`, `runtime_preserved=true`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`, and `/tmp` staging cleaned up.
+- All `5` external HTTP/Tailscale HTTPS endpoints verified serving HTTP `200` and `/sw.js` with `taohub-public-suggest-fix-20261223`.
+
+## Remaining / unverified
+
+- Physical desktop and mobile browser confirmation after cache refresh remains pending for the user.
+
 # Simplified / Traditional Chinese cross-script Search — 2026-12-23 (v0.32.24)
 
 ## Scope
