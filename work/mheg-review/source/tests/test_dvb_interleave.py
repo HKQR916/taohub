@@ -12,9 +12,13 @@ class DvbInterleaveTests(unittest.TestCase):
  def test_bounded_copy_command_preserves_track_indices(self):
   args=app.dvb_interleave_command();self.assertEqual(args[args.index('-c')+1],'copy')
   self.assertEqual([args[i+1] for i,x in enumerate(args) if x=='-map'],['0:v:0','0:a?','0:s?'])
-  for f,v in (('-max_interleave_delta','3000000'),('-max_muxing_queue_size','1024'),('-muxing_queue_data_threshold','1048576')):self.assertEqual(args[args.index(f)+1],v)
+  for f,v in (('-thread_queue_size','512'),('-max_interleave_delta','4000000'),('-max_muxing_queue_size','4096'),('-muxing_queue_data_threshold','16777216')):self.assertEqual(args[args.index(f)+1],v)
   self.assertEqual(args[args.index('-i')+1],'pipe:0');self.assertEqual(args[-1],'pipe:1')
   for f in ('-copyts','-itsoffset','-vf'):self.assertNotIn(f,args)
+  seek=app.dvb_interleave_command('http://127.0.0.1:9/rec',('-readrate','1','-ss','12.5'))
+  i=seek.index('-i');self.assertEqual(seek[i+1],'http://127.0.0.1:9/rec')
+  self.assertEqual(seek[i-4:i],['-readrate','1','-ss','12.5'])
+  self.assertEqual(seek[seek.index('-c')+1],'copy')
  def test_live_dvb_pipes_and_stops_both_processes(self):
   remux,encoder=process(),process()
   with tempfile.TemporaryDirectory() as root,patch.object(app,'WORK',Path(root)),patch.object(app,'intel_dvb_overlay_available',return_value=False),patch.object(app.subprocess,'Popen',side_effect=[remux,encoder]) as spawn,patch.object(app.threading,'Thread'):

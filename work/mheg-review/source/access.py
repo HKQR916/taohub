@@ -174,7 +174,7 @@ def validate_preferences(data):
         raise ValueError('Playback preferences must be an object.')
     out = {}
     choices = {'mode': ('cpu', 'vaapi', 'copy'), 'codec': ('h264', 'h265', 'audio'),
-               'compatibility': ('standard', 'ios'),
+               'compatibility': ('standard', 'hq', 'ios', 'oneseg'),
                'subtitle_translation': ('default', 'off', 'bilingual'),
                'deinterlacer': ('bwdif', 'yadif', 'bob', 'vaapi_bob'),
                'frame_rate': ('auto', '25', '30', '50', '60', '30000/1001', '60000/1001')}
@@ -211,7 +211,7 @@ def validate_transcoding(data):
     data = {**ENCODER_DEFAULTS, **data}
     choices = dict(mode=('auto', 'cpu', 'vaapi'),
                    deinterlacer=('auto', 'bwdif', 'yadif', 'bob', 'vaapi_bob'),
-                   codec=('h264', 'h265'), compatibility=('auto', 'standard', 'ios'),
+                   codec=('h264', 'h265'), compatibility=('auto', 'standard', 'hq', 'ios', 'oneseg'),
                    frame_rate=('auto', '25', '30', '50', '60', '30000/1001', '60000/1001'),
                    subtitle_mode=('auto', 'off'), subtitle_language=('any', 'chi', 'jpn', 'eng'),
                    cpu_preset=('auto', *ENCODER_PRESETS))

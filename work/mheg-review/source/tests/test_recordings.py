@@ -395,4 +395,53 @@ class RecordingDurationTests(unittest.TestCase):
             raise subprocess.TimeoutExpired(cmd,5)
         with patch.object(recordings,'urlopen',side_effect=fake_urlopen),patch.object(recordings.subprocess,'run',side_effect=fake_timeout):
             info=recordings.inspect_source(app,SimpleNamespace(url='http://127.0.0.1/example'))
-        self.assertEqual(info['subtitles'][0]['canvas'],[720,576])
+        self.assertIsNone(info['subtitles'][0]['canvas'])
+
+    def test_recording_dvb_uses_seekable_interleaver_and_non_dvb_stays_direct(self):
+        from access import DEFAULT_LIMITS
+        from types import SimpleNamespace
+        def fake_proc():
+            return SimpleNamespace(stdin=io.BytesIO(),stdout=io.BytesIO(),poll=Mock(return_value=None),terminate=Mock(),wait=Mock(return_value=0),kill=Mock())
+        with tempfile.TemporaryDirectory() as directory:
+            access=Access(Path(directory));access.config.update(enabled=False,revision=1)
+            handler=app.Handler.__new__(app.Handler);handler.headers={'User-Agent':'Desktop test'}
+            handler.principal={'owner':'guest','revision':1,'limits':DEFAULT_LIMITS}
+            dvb_info=dict(has_video=True,has_audio=True,audio_only=False,audio_tracks=1,
+                          subtitles=[dict(index=0,stream_index=3,language='chi',codec='dvb_subtitle',canvas=None)],
+                          width=1920,height=1080,source_frame_rate='25',interlaced=True,scan_known=True)
+            arib_info={**dvb_info,'subtitles':[dict(index=0,stream_index=3,language='jpn',codec='arib_caption',canvas=None)]}
+            for label,info,want_inter in (('dvb',dvb_info,True),('arib',arib_info,False)):
+                with self.subTest(label=label),tempfile.TemporaryDirectory() as work:
+                    remux,enc=fake_proc(),fake_proc()
+                    spawned=[remux,enc] if want_inter else [enc]
+                    with patch.object(app,'ACCESS',access),patch.object(app,'WORK',Path(work)),patch.object(app,'SESSIONS',{}), \
+                         patch.object(app,'intel_bob_capability',return_value={'available':False}), \
+                         patch.object(app,'arib_decoder_available',return_value=True), \
+                         patch.object(app,'intel_dvb_overlay_available',return_value=False), \
+                         patch.object(app,'tvh_json',return_value={'entries':[RAW],'total':1}), \
+                         patch('recordings.TRACKS',{}), \
+                         patch('recordings.inspect_source',return_value=info), \
+                         patch('recordings.SourceBridge') as bridge, \
+                         patch.object(app.subprocess,'Popen',side_effect=spawned) as popen, \
+                         patch.object(app.threading,'Thread'):
+                        bridge.return_value.url='http://127.0.0.1:9999/rec.ts'
+                        res=recordings.start(app,handler,{'recording':RECORDING,'offset':5,'mode':'cpu','subtitle':0})
+                        item=app.SESSIONS[res['id']]
+                        if want_inter:
+                            self.assertEqual(popen.call_count,2)
+                            inter_cmd=popen.call_args_list[0].args[0]
+                            enc_cmd=popen.call_args_list[1].args[0]
+                            self.assertEqual(inter_cmd[inter_cmd.index('-i')+1],'http://127.0.0.1:9999/rec.ts')
+                            self.assertIn('-readrate',inter_cmd);self.assertIn('5.0',inter_cmd)
+                            self.assertEqual(enc_cmd[enc_cmd.index('-i')+1],'pipe:0')
+                            self.assertNotIn('-canvas_size:s:0',enc_cmd)
+                            self.assertIn('aresample=48000:async=1:first_pts=0',enc_cmd[enc_cmd.index('-af')+1])
+                            self.assertIsNone(item.feed_input)
+                            self.assertEqual(item.output['subtitle_clock'],'interleaved')
+                            item.feed()
+                        else:
+                            self.assertEqual(popen.call_count,1)
+                            enc_cmd=popen.call_args_list[0].args[0]
+                            self.assertEqual(enc_cmd[enc_cmd.index('-i')+1],'http://127.0.0.1:9999/rec.ts')
+                            self.assertIsNone(item.interleaver)
+                        item.stop()

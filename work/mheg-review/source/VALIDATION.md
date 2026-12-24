@@ -1,3 +1,34 @@
+# DVB subtitle timing/canvas fixes, 1seg & High quality H.264 presets — 2026-12-24 (v0.32.26)
+
+## Findings & scope
+
+- Audited the supplied Windows `.bat` script: `-pre_buffer_queue_size 500` and `-sync_start_time` do not exist in `ffmpeg 7.1.5-taohub-arib-clear-2` or local FFmpeg `8.0.1` and are not passed.
+- Diagnosed two real root causes on a finished Hong Kong DVB recording (`Host C`) and synthetic HD FFmpeg `7.1.5` tests:
+  - 14/14 DVB subtitle PES packets arrived `-0.434s` to `-0.914s` behind video, and recordings previously bypassed `dvb_interleave_command()`.
+  - Forcing `-canvas_size:s:0 720x576` when opening packets held no subtitles dropped 100% (`0/30` active frames) of late-arriving `1920×1080` HD DVB subtitles below `y=576` on both CPU `overlay` and VAAPI `overlay_vaapi`. Omitting `-canvas_size` rendered `30/30` active HD frames at bottom-center and matched real no-DDS SD bbox `(51, 79, 109, 85)` identically.
+- Updated `server.py`, `recordings.py`, `access.py`, `web/index.html`, `web/app.js`, `web/locales.js`, `web/sw.js`, and tests (`test_dvb_interleave.py`, `test_dvb_interleave_media.py`, `test_server.py`, `test_recordings.py`, `test_transcoding.py`, `test_service_worker.cjs`).
+- Added `hq` (`High quality · H.264`, High profile, Lanczos on CPU, `>=16 Mbps` / `256k` AAC) and `oneseg` (`1seg`, H.264 Main Level `3.1`, `320×180`, `15 fps`, `350 kbps` / `64k` AAC) compatibility presets; both enforce account limits and reject `copy` mode.
+
+## Verified locally
+
+Run from `work/mheg-review/source/`:
+
+- Full Python suite (`python3 -m unittest discover -s tests`): initial run had 4 expectation mismatches (`canvas=None`, `kwargs['max_height']`, `recordings.TRACKS` cache reuse in subtest) while both new real media tests (`test_late_hd_dvb_without_forced_canvas_renders_and_recording_interleave_syncs` and `test_oneseg_and_hq_produce_expected_media`) passed immediately; fixed tests and reran `PYTHONPATH=tests python3 -m unittest test_recordings test_server` → **70/70 OK** (`1` skip) -> **430** total tests (`8` existing optional skips).
+- All **28** `tests/*.cjs` Node suites → **passed**; all **35** `web/*.js` (`node --check`) → **passed**; `bash -n install.sh` → **passed**; `tools/tests` → **20/20 OK**.
+
+## Deployed & verified hosts (`home`, `C`, `NAS`, port `8787` instances only)
+
+- Built offline candidate images from each host's existing image with verified 7-file SHA256 payloads.
+- Inside all three production candidate containers (FFmpeg `7.1.5`): `test_dvb_interleave`, `test_dvb_interleave_media`, `test_dvb_gpu`, `test_transcoding`, `test_access`, and non-`lavfi` `test_recordings` passed (only the expected production `--disable-avdevice` `lavfi` test errors and unbundled `arib_fixture.py` import occurred).
+- Real Intel VAAPI `h264_vaapi` checks passed on all three hosts (`home`, `C`, `NAS`): `VAAPI_1SEG` (`320×180 @ 15 fps`, `350k`, Main `L3.1`) and `VAAPI_HQ` (`1920×1080 @ 50 fps`, `16000k`, High).
+- Stopped-data backups, Compose overlay activation (`compose.dvb-presets-v03226.yaml`), and post-checks succeeded on `home` (`data_preserved=14`), `C` (`data_preserved=13`), and `NAS` (`data_preserved=4`), with `running 0`, `runtime_preserved=true`, `media_unchanged=true` (pre-backup verified), `others_unchanged=true`, `http=200`, `anon=401`, and all `5` external HTTP/Tailscale HTTPS endpoints passing (`root=200`, `anon_mgmt=401`).
+- Deployed Host `C` recording interleaver check on the real 24 MB DVB recording slice reduced packet skew from `-0.434s..-0.914s` to `min=-0.118s, max=0.039s` (`13` packets).
+
+## Remaining / unverified
+
+- Short synthetic fixtures and 24 MB recording slices do not prove 5+ minute real-channel lip-sync or live-broadcast caption-generation delay; user/friend broadcast playback confirmation remains pending.
+- Interactive browser checks of the new `1seg` and `High quality · H.264` presets on physical devices remain pending.
+
 # Fix `#search-suggest` closing on scope button click — 2026-12-23 (v0.32.25)
 
 ## Scope

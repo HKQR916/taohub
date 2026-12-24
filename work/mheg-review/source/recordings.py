@@ -216,7 +216,7 @@ def inspect_source(app, bridge):
     if dvb:
         canvases = dvb_subtitle_canvases(app, bridge)
         for track in dvb:
-            track['canvas'] = list(canvases.get(track['stream_index'], (720, 576)))
+            track['canvas'] = list(canvases[track['stream_index']]) if track['stream_index'] in canvases else None
     return info
 
 
@@ -349,16 +349,25 @@ def start(app, handler, body):
         if offset >= record['duration']:raise ValueError('Invalid recording position.')
         options = app.playback_options(body,info,handler.principal,handler.headers)
         policy = handler.principal['limits']
+        use_dvb_interleave = (options.get('subtitle') is not None
+                              and options.get('subtitle_codec') == 'dvb_subtitle'
+                              and options.get('mode') not in ('copy', 'audio')
+                              and not options.get('translation')
+                              and not options.get('closed_caption')
+                              and app.os.getenv('TAOHUB_DVB_INTERLEAVE', '1') != '0')
         class RecordingPlayback(app.Playback):
             def status(self):
                 state = super().status()
                 if state['ready']:
                     self.recording_data_ready = True
                 return state
+            def interleave_command(self):
+                return app.dvb_interleave_command(bridge.url, ('-readrate', '1', '-ss', str(offset)))
             def encoder_command(self, folder, *args):
                 command=app.command(folder,*args)
-                i=command.index('-i');command[i+1]=bridge.url
-                command[i:i]=['-readrate','1','-ss',str(offset)]
+                if not use_dvb_interleave:
+                    i=command.index('-i');command[i+1]=bridge.url
+                    command[i:i]=['-readrate','1','-ss',str(offset)]
                 # Recorded timestamp gaps must not bend the audio pitch. Fill or
                 # trim samples instead of the live pipeline's soft compensation.
                 if '-af' in command:
@@ -368,7 +377,8 @@ def start(app, handler, body):
                 return command
             def feed(self):
                 # FFmpeg reads the seekable local bridge instead of stdin.
-                self.proc.stdin.close()
+                if self.feed_input:
+                    self.feed_input.close()
             def stop(self):
                 try:super().stop()
                 finally:bridge.close()

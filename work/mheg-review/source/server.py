@@ -164,15 +164,16 @@ def intel_bob_capability():
 
 
 
-def dvb_interleave_command():
+def dvb_interleave_command(input_url='pipe:0', input_args=()):
     # Stream copy orders late subtitle PES before video reaches sub2video. Never
     # decode, retime captions or pass upstream credentials to another process.
     return [FFMPEG, '-hide_banner', '-loglevel', 'error', '-nostdin',
             '-fflags', '+genpts+discardcorrupt', '-analyzeduration', '3000000',
-            '-probesize', '5000000', '-i', 'pipe:0',
+            '-probesize', '5000000', '-thread_queue_size', '512',
+            *input_args, '-i', input_url,
             '-map', '0:v:0', '-map', '0:a?', '-map', '0:s?', '-c', 'copy',
-            '-max_interleave_delta', '3000000', '-max_muxing_queue_size', '1024',
-            '-muxing_queue_data_threshold', '1048576',
+            '-max_interleave_delta', '4000000', '-max_muxing_queue_size', '4096',
+            '-muxing_queue_data_threshold', '16777216',
             '-muxdelay', '0', '-muxpreload', '0', '-f', 'mpegts', 'pipe:1']
 
 
@@ -677,7 +678,7 @@ def probe_tracks(channel, connection):
                 raise ValueError('Unable to inspect the DVB subtitle canvas. Try Detect tracks again.')
             canvases = subtitle_canvases(json.loads(packets.stdout))
             for track in dvb_tracks:
-                track['canvas'] = list(canvases.get(track['stream_index'], (720, 576)))
+                track['canvas'] = list(canvases[track['stream_index']]) if track['stream_index'] in canvases else None
         return result
     except subprocess.TimeoutExpired:
         raise ValueError('Source detection timed out. Try Detect tracks again.') from None
@@ -747,12 +748,14 @@ def probe_avs_sequence(info, sample):
 
 
 def subtitle_canvases(data):
-    """DVB display definition (EN 300 743); absent DDS means 720x576.
+    """DVB display definition (EN 300 743); DDS wins, PCS bounds infer HD vs SD.
 
     Coordinates include the display-window offsets in the decoder, so scale
     the complete display canvas, never the cropped glyph/region rectangle.
+    Streams with neither DDS nor valid PCS are omitted so FFmpeg auto-adapts.
     """
     result = {}
+    pcs_bounds = {}
     for packet in data.get('packets', []):
         raw = bytearray()
         for line in packet.get('data', '').splitlines():
@@ -763,7 +766,7 @@ def subtitle_canvases(data):
                 raw.extend(bytes.fromhex(value))
             except ValueError:
                 continue
-        offset = 0
+        offset = 2 if len(raw) >= 2 and raw[0] == 0x20 and raw[1] == 0x00 else 0
         while offset + 6 <= len(raw) and raw[offset] == 0x0f:
             kind = raw[offset + 1]
             size = int.from_bytes(raw[offset + 4:offset + 6], 'big')
@@ -776,7 +779,21 @@ def subtitle_canvases(data):
                 if not (0 < width <= 8192 and 0 < height <= 8192):
                     raise ValueError('The DVB subtitle canvas is too large.')
                 result[packet['stream_index']] = (width, height)
+            elif kind == 0x10 and size >= 8:
+                stream_idx = packet['stream_index']
+                max_x, max_y = pcs_bounds.get(stream_idx, (0, 0))
+                for pos in range(body + 2, body + size - 5, 6):
+                    rx = int.from_bytes(raw[pos + 2:pos + 4], 'big')
+                    ry = int.from_bytes(raw[pos + 4:pos + 6], 'big')
+                    if rx > max_x:
+                        max_x = rx
+                    if ry > max_y:
+                        max_y = ry
+                pcs_bounds[stream_idx] = (max_x, max_y)
             offset = body + size
+    for stream_idx, (max_x, max_y) in pcs_bounds.items():
+        if stream_idx not in result:
+            result[stream_idx] = (1920, 1080) if (max_x >= 720 or max_y >= 576) else (720, 576)
     return result
 
 
@@ -798,7 +815,7 @@ def describe_tracks(data):
             language = 'jpn'
         label = names.get(language, language.upper() or 'Unknown language')
         tracks.append({'index': ordinal, 'stream_index': item.get('index'), 'language': language,
-                       'codec': codec, 'canvas': [720, 576] if codec == 'dvb_subtitle' else None,
+                       'codec': codec, 'canvas': None,
                        'label': f'{label} · {"ARIB" if codec == "arib_caption" else "DVB"} track {ordinal + 1}'})
     tracks.extend(atsc.tracks(data, video, len(subtitle_streams)))
     rate = None
@@ -917,7 +934,7 @@ def playback_options(body, info, principal, headers):
         raise ValueError('Invalid maximum video height.')
     if (mode not in ('vaapi', 'cpu', 'copy') or not 0 <= audio <= 7
             or requested_rate not in ('auto', '25', '50', '30', '60', '30000/1001', '60000/1001')
-            or codec not in ('h264', 'h265', 'audio') or compatibility not in ('standard', 'ios') or isinstance(bitrate_kbps, bool)
+            or codec not in ('h264', 'h265', 'audio') or compatibility not in ('standard', 'hq', 'ios', 'oneseg') or isinstance(bitrate_kbps, bool)
             or not isinstance(bitrate_kbps, int) or not 500 <= bitrate_kbps <= 40000):
         raise ValueError('Invalid playback settings.')
     if subtitle is not None:
@@ -953,8 +970,8 @@ def playback_options(body, info, principal, headers):
             deinterlacer = 'bwdif'
     if audio_only:
         mode, subtitle = 'audio', None
-    elif compatibility == 'ios' and mode == 'copy':
-        raise ValueError('iPhone / iPad compatibility requires Intel or CPU video processing.')
+    elif compatibility in ('ios', 'oneseg', 'hq') and mode == 'copy':
+        raise ValueError('This playback mode requires Intel or CPU video processing.')
     if info.get('audio_tracks') and audio >= info['audio_tracks']:
         raise ValueError('This audio track is unavailable. Select another audio track.')
     processing = resolve_processing(info, requested_rate) if mode not in ('copy', 'audio') else None
@@ -962,10 +979,16 @@ def playback_options(body, info, principal, headers):
         codec, bitrate_kbps = 'h264', min(bitrate_kbps, 4000)
         if Fraction(processing['frame_rate']) > 60:
             processing = resolve_processing(info, '60')
+    elif compatibility == 'hq' and processing:
+        codec, bitrate_kbps = 'h264', max(bitrate_kbps, 16000)
+    elif compatibility == 'oneseg' and processing:
+        codec, bitrate_kbps = 'h264', min(bitrate_kbps, 350)
+        max_height = min(max_height, 180) if max_height else 180
+        processing = {'deinterlace': 'send_frame' if info.get('interlaced') else 'none', 'frame_rate': '15'}
     policy = principal['limits']
     if ACCESS.config['enabled']:
-        if mode != 'audio' and compatibility == 'ios' and 'h264' not in policy['codecs']:
-            raise ChannelAccessDenied('Your account does not allow H.264 required by iPhone / iPad mode.')
+        if mode != 'audio' and compatibility in ('ios', 'oneseg', 'hq') and 'h264' not in policy['codecs']:
+            raise ChannelAccessDenied('Your account does not allow H.264 required by this playback mode.')
         if 'codec' not in body and codec not in policy['codecs']:
             codec = policy['codecs'][0]
         if mode == 'copy':
@@ -995,8 +1018,12 @@ def playback_options(body, info, principal, headers):
             closed_caption = atsc.selection(selected_track)
         if subtitle_codec == 'arib_caption' and not arib_decoder_available(FFMPEG):
             raise PlaybackUnavailable('ARIB subtitles require FFmpeg with libaribcaption. Rebuild the v0.6 Docker image or install an ARIB-capable FFmpeg build.')
-        subtitle_canvas = canvas if subtitle_codec == 'arib_caption' or closed_caption else tuple(selected_track.get('canvas', (720, 576)))
-        if (len(subtitle_canvas) != 2 or
+        if subtitle_codec == 'arib_caption' or closed_caption:
+            subtitle_canvas = canvas
+        else:
+            raw_canvas = selected_track.get('canvas')
+            subtitle_canvas = None if raw_canvas is None else tuple(raw_canvas)
+        if subtitle_canvas is not None and (len(subtitle_canvas) != 2 or
                 not all(isinstance(n, int) and 0 < n <= 8192 for n in subtitle_canvas)):
             raise ValueError('Invalid subtitle canvas. Detect tracks again.')
     if mode == 'vaapi' and not Path(VAAPI_DEVICE).exists():
@@ -1064,10 +1091,13 @@ def command(folder, mode, audio=0, frame_rate=50, subtitle=None, canvas=None,
         if subtitle_codec == 'arib_caption':
             args += [f'-c:s:{subtitle}', 'libaribcaption', f'-sub_type:s:{subtitle}', 'ass' if translation else 'bitmap',
                      f'-font:s:{subtitle}', ARIB_FONT]
+            args += [f'-canvas_size:s:{subtitle}', f'{canvas[0]}x{canvas[1]}']
         elif subtitle_codec != 'dvb_subtitle':
             raise ValueError('Unsupported subtitle format.')
-        native = canvas if subtitle_codec == 'arib_caption' else (subtitle_canvas or (720, 576))
-        args += [f'-canvas_size:s:{subtitle}', f'{native[0]}x{native[1]}']
+        elif subtitle_canvas:
+            args += [f'-canvas_size:s:{subtitle}', f'{subtitle_canvas[0]}x{subtitle_canvas[1]}']
+    if subtitle is not None and subtitle_codec == 'dvb_subtitle' and mode not in ('copy', 'audio') and not translation:
+        args += ['-thread_queue_size', '512']
     args += ['-i', 'pipe:0']
     translated_track = subtitle if translation else None
     if translation and not closed_caption:
@@ -1090,9 +1120,10 @@ def command(folder, mode, audio=0, frame_rate=50, subtitle=None, canvas=None,
     pixel_format = 'format=nv12,hwupload' if mode == 'vaapi' else 'format=yuv420p'
     # Stretch the complete picture, including burned-in captions, to 16:9.
     # Encode this geometry so native fullscreen and external HLS players agree.
-    ceiling = min(max_height or 8192, 720 if compatibility == 'ios' else 8192)
+    ceiling = min(max_height or 8192, 180 if compatibility == 'oneseg' else 720 if compatibility == 'ios' else 8192)
     height = f'min(ih,{ceiling})' if ceiling < 8192 else 'ih'
-    scale = (f"scale=w='round(oh*16/9/2)*2':h='trunc({height}/2)*2',"
+    scale_flags = ':flags=lanczos' if compatibility == 'hq' else ''
+    scale = (f"scale=w='round(oh*16/9/2)*2':h='trunc({height}/2)*2'{scale_flags},"
              'setsar=1,setdar=16/9,')
     if hardware_bob:
         gpu_scale = (f"scale_vaapi=w='round(oh*16/9/2)*2':h='trunc({height}/2)*2':format=nv12,"
@@ -1146,6 +1177,8 @@ def command(folder, mode, audio=0, frame_rate=50, subtitle=None, canvas=None,
         args += ['-sei:v', '-a53_cc'] if mode == 'vaapi' else ['-a53cc', '0']
     if compatibility == 'ios' and mode != 'copy':
         args += ['-profile:v', 'main', '-level:v', '3.2' if rate > 30 else '3.1', '-bf', '0']
+    elif compatibility == 'oneseg' and mode != 'copy':
+        args += ['-profile:v', 'main', '-level:v', '3.1', '-bf', '0']
     if mode != 'copy':
         args += ['-b:v', f'{bitrate_kbps}k', '-maxrate', str(bitrate_kbps if ACCESS.config['enabled'] else math.ceil(bitrate_kbps * 1.25)) + 'k',
                  '-bufsize', f'{bitrate_kbps * 2}k', '-r', str(rate), '-g', str(gop), '-flags', '+cgop']
@@ -1154,8 +1187,9 @@ def command(folder, mode, audio=0, frame_rate=50, subtitle=None, canvas=None,
     fragmented = mode != 'copy'
     if fragmented:
         args += ['-tag:v', 'hvc1' if codec == 'h265' else 'avc1']
+    audio_b = '64k' if compatibility == 'oneseg' else '256k' if compatibility == 'hq' else '160k'
     args += ['-af', 'aresample=48000:async=1000:first_pts=0',
-             '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', '160k', '-ac', '2', '-ar', '48000',
+             '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', audio_b, '-ac', '2', '-ar', '48000',
              '-max_muxing_queue_size', '2048', '-f', 'hls', '-hls_time', '2',
              '-hls_list_size', '6', '-hls_delete_threshold', '3',
              '-hls_flags', 'delete_segments+temp_file' + ('+independent_segments' if mode != 'copy' else '')]
@@ -1323,6 +1357,8 @@ class Playback:
                        'vaapi_quality': vaapi_quality if mode == 'vaapi' else None}
         if mode == 'audio':
             self.output.update(codec='aac', bitrate_kbps=bitrate_kbps if type(bitrate_kbps) is int and 32 <= bitrate_kbps <= 256 else 160, frame_rate=None, max_height=0, deinterlacer=None)
+        else:
+            self.output['audio_bitrate_kbps'] = 64 if compatibility == 'oneseg' else 256 if compatibility == 'hq' else 160
         if subtitle is not None and subtitle_codec=='dvb_subtitle':
             self.output['subtitle_compositor']='vaapi' if mode=='vaapi' and deinterlacer=='vaapi_bob' and intel_dvb_overlay_available() else 'cpu'
         self.datacast = None
@@ -1341,12 +1377,15 @@ class Playback:
                           and encoder_args[encoder_args.index('-i') + 1] == 'pipe:0'
                           and os.getenv('TAOHUB_DVB_INTERLEAVE', '1') != '0')
             if interleave:
-                self.interleaver = subprocess.Popen(dvb_interleave_command(), stdin=subprocess.PIPE,
+                inter_args = self.interleave_command()
+                inter_pipe = inter_args[inter_args.index('-i') + 1] == 'pipe:0'
+                self.interleaver = subprocess.Popen(inter_args,
+                                                    stdin=subprocess.PIPE if inter_pipe else subprocess.DEVNULL,
                                                     stdout=subprocess.PIPE, stderr=self.log)
             self.proc = subprocess.Popen(encoder_args,
                 stdin=self.interleaver.stdout if self.interleaver else subprocess.PIPE,
                 stdout=subprocess.PIPE if closed_caption else subprocess.DEVNULL, stderr=self.log)
-            self.feed_input = self.interleaver.stdin if self.interleaver else self.proc.stdin
+            self.feed_input = (self.interleaver.stdin if inter_pipe else None) if self.interleaver else self.proc.stdin
             if self.interleaver:
                 self.interleaver.stdout.close()  # Only the encoder owns the read end.
             if subtitle is not None and subtitle_codec == 'dvb_subtitle':
@@ -1355,7 +1394,8 @@ class Playback:
             terminate_encoder(getattr(self, 'proc', None))
             terminate_encoder(self.interleaver)
             if self.interleaver:
-                self.interleaver.stdin.close()
+                if self.interleaver.stdin:
+                    self.interleaver.stdin.close()
                 self.interleaver.stdout.close()
             self.log.close()
             shutil.rmtree(self.folder)
@@ -1374,10 +1414,15 @@ class Playback:
         self.channel, self.mode = channel, mode
         threading.Thread(target=self.feed, daemon=True).start()
 
+    def interleave_command(self):
+        return dvb_interleave_command()
+
     def encoder_command(self, *args):
         return command(*args)
 
     def feed(self):
+        if self.feed_input is None:
+            return
         try:
             with upstream('/stream/channel/' + self.channel, {'profile': 'pass'}, connection=self.connection) as stream:
                 self.response = stream
@@ -1399,7 +1444,8 @@ class Playback:
                 self.error = 'The Tvheadend stream was interrupted. Check the connection.'
         finally:
             try:
-                self.feed_input.close()
+                if self.feed_input:
+                    self.feed_input.close()
             except (OSError, ValueError):
                 pass
 

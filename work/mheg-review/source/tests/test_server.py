@@ -144,7 +144,8 @@ class ServerTests(unittest.TestCase):
                              {'subtitle':-1}, {'subtitle':True}, {'subtitle':'0;something'},
                              {'mode':'copy','subtitle':0}, {'codec':'h266'},
                              {'bitrate_kbps':499}, {'bitrate_kbps':40001}, {'bitrate_kbps':True},
-                             {'compatibility':'unknown'}, {'compatibility':'ios','mode':'copy'}):
+                             {'compatibility':'unknown'}, {'compatibility':'ios','mode':'copy'},
+                             {'compatibility':'oneseg','mode':'copy'}, {'compatibility':'hq','mode':'copy'}):
                 code, _ = self.request('/api/play', {'channel':CHANNEL, **settings})
                 self.assertEqual(code, 400)
             playback.assert_not_called()
@@ -302,7 +303,7 @@ class ServerTests(unittest.TestCase):
             playback.return_value.id=CHANNEL
             code,_=self.request('/api/play',{'channel':CHANNEL,'mode':'cpu','subtitle':1,'frame_rate':50})
             self.assertEqual(code,200)
-            self.assertEqual(playback.call_args.args,(CHANNEL,'cpu',0,'50',1,(1920,1080),'h264',8000,{'frame_rate':'50','deinterlace':'send_field','source_frame_rate':None,'interlaced':None},(720,576),'dvb_subtitle','standard'))
+            self.assertEqual(playback.call_args.args,(CHANNEL,'cpu',0,'50',1,(1920,1080),'h264',8000,{'frame_rate':'50','deinterlace':'send_field','source_frame_rate':None,'interlaced':None},None,'dvb_subtitle','standard'))
 
     def test_arib_discovery_preserves_subtitle_ordinals_and_format(self):
         info=app.describe_tracks({'streams':[
@@ -314,7 +315,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(info['subtitles'][0]['codec'],'arib_caption')
         self.assertEqual(info['subtitles'][0]['label'],'Japanese · ARIB track 2')
         self.assertIsNone(info['subtitles'][0]['canvas'])
-        self.assertEqual(info['subtitles'][1]['canvas'],[720,576])
+        self.assertIsNone(info['subtitles'][1]['canvas'])
 
     def test_arib_requires_bitmap_renderer_but_off_still_plays(self):
         info={'subtitles':[{'index':1,'codec':'arib_caption','label':'Japanese'}],
@@ -493,6 +494,79 @@ class ServerTests(unittest.TestCase):
                     frame=pixels[int(seconds*4)*14400:(int(seconds*4)+1)*14400]
                     self.assertEqual(max(frame)>40,visible,(compatibility,seconds))
 
+    def test_oneseg_and_hq_modes_api_commands_and_limits(self):
+        info={'subtitles':[{'index':0,'codec':'dvb_subtitle','canvas':None}],
+              'width':1920,'height':1080,'source_frame_rate':'25/1','scan_known':True,'interlaced':True}
+        with patch.object(app,'track_info',return_value=info),patch.object(app,'Playback') as playback:
+            playback.return_value.id=CHANNEL
+            code,_=self.request('/api/play',{'channel':CHANNEL,'mode':'cpu','compatibility':'oneseg',
+                'codec':'h265','bitrate_kbps':12000,'max_height':1080,'subtitle':0})
+            self.assertEqual(code,200)
+            args=playback.call_args.args
+            self.assertEqual(args[3],'15')
+            self.assertEqual(args[6:8],('h264',350))
+            self.assertEqual(args[8],{'deinterlace':'send_frame','frame_rate':'15'})
+            self.assertEqual(args[9],None)
+            self.assertEqual(args[11],'oneseg')
+            self.assertEqual(playback.call_args.kwargs['max_height'],180)
+            code,_=self.request('/api/play',{'channel':CHANNEL,'mode':'cpu','compatibility':'hq',
+                'codec':'h265','bitrate_kbps':8000,'subtitle':0})
+            self.assertEqual(code,200)
+            args=playback.call_args.args
+            self.assertEqual(args[3],'50')
+            self.assertEqual(args[6:8],('h264',16000))
+            self.assertEqual(args[11],'hq')
+        one=app.command(Path('/tmp'),'cpu',frame_rate='15',bitrate_kbps=350,max_height=180,
+                        processing={'deinterlace':'send_frame'},compatibility='oneseg')
+        self.assertEqual(one[one.index('-profile:v')+1],'main')
+        self.assertEqual(one[one.index('-level:v')+1],'3.1')
+        self.assertEqual(one[one.index('-b:a')+1],'64k')
+        self.assertEqual(one[one.index('-r')+1],'15')
+        self.assertIn('min(ih,180)',one[one.index('-vf')+1])
+        hq=app.command(Path('/tmp'),'cpu',frame_rate='50',bitrate_kbps=16000,
+                       processing={'deinterlace':'send_field'},compatibility='hq')
+        self.assertEqual(hq[hq.index('-b:v')+1],'16000k')
+        self.assertEqual(hq[hq.index('-b:a')+1],'256k')
+        self.assertIn('flags=lanczos',hq[hq.index('-vf')+1])
+
+        # Account limits must still cap HQ and reject modes requiring H.264 when disallowed.
+        from access import Access, DEFAULT_LIMITS
+        with tempfile.TemporaryDirectory() as td:
+            acc=Access(td);acc.config['enabled']=True
+            with patch.object(app,'ACCESS',acc),patch.object(app,'intel_bob_capability',return_value={'available':False}):
+                opts=app.playback_options({'mode':'cpu','compatibility':'hq','bitrate_kbps':8000},
+                    info,{'limits':{**DEFAULT_LIMITS,'max_bitrate_kbps':6000,'max_height':720,'codecs':['h264']}},{})
+                self.assertEqual((opts['codec'],opts['bitrate_kbps'],opts['max_height']),('h264',6000,720))
+                for compat in ('hq','oneseg','ios'):
+                    with self.assertRaises(app.ChannelAccessDenied):
+                        app.playback_options({'mode':'cpu','compatibility':compat},
+                            info,{'limits':{**DEFAULT_LIMITS,'codecs':['h265']}},{})
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'),'FFmpeg integration tools not installed')
+    def test_oneseg_and_hq_produce_expected_media(self):
+        with tempfile.TemporaryDirectory() as td:
+            folder=Path(td);source=folder/'src.ts'
+            subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=size=640x360:rate=25:duration=2',
+                '-f','lavfi','-i','sine=frequency=440:duration=2','-c:v','libx264','-preset','ultrafast',
+                '-c:a','ac3','-f','mpegts',str(source)],check=True,timeout=20)
+            one_dir=folder/'oneseg';one_dir.mkdir()
+            one_args=app.command(one_dir,'cpu',frame_rate='15',bitrate_kbps=350,max_height=180,
+                processing={'deinterlace':'none'},compatibility='oneseg')
+            one_args[one_args.index('pipe:0')]=str(source)
+            subprocess.run(one_args,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=25)
+            probe=json.loads(subprocess.check_output(['ffprobe','-v','quiet','-show_streams','-of','json',str(one_dir/'index.m3u8')]))['streams']
+            v=next(s for s in probe if s['codec_type']=='video');a=next(s for s in probe if s['codec_type']=='audio')
+            self.assertEqual((v['codec_name'],v['profile'],v['level'],v['width'],v['height'],v['avg_frame_rate']),('h264','Main',31,320,180,'15/1'))
+            self.assertEqual((a['codec_name'],a['sample_rate']),('aac','48000'))
+            hq_dir=folder/'hq';hq_dir.mkdir()
+            hq_args=app.command(hq_dir,'cpu',frame_rate='25',bitrate_kbps=16000,
+                processing={'deinterlace':'none'},compatibility='hq')
+            hq_args[hq_args.index('pipe:0')]=str(source)
+            subprocess.run(hq_args,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=25)
+            probe_hq=json.loads(subprocess.check_output(['ffprobe','-v','quiet','-show_streams','-of','json',str(hq_dir/'index.m3u8')]))['streams']
+            vh=next(s for s in probe_hq if s['codec_type']=='video')
+            self.assertEqual((vh['codec_name'],vh['profile']),('h264','High'))
+
     def test_arib_renderer_is_scoped_and_uses_video_canvas_for_all_encoders(self):
         for mode in ('cpu','vaapi'):
             for codec in ('h264','h265'):
@@ -504,7 +578,10 @@ class ServerTests(unittest.TestCase):
                 self.assertNotIn('-sub_type:s:0',args)
         dvb=app.command(Path('/tmp'),'cpu',subtitle=0,canvas=(1920,1080))
         self.assertNotIn('libaribcaption',dvb)
-        self.assertEqual(dvb[dvb.index('-canvas_size:s:0')+1],'720x576')
+        self.assertNotIn('-canvas_size:s:0',dvb)
+        self.assertEqual(dvb[dvb.index('-thread_queue_size')+1],'512')
+        dvb_explicit=app.command(Path('/tmp'),'cpu',subtitle=0,canvas=(1920,1080),subtitle_canvas=(720,576))
+        self.assertEqual(dvb_explicit[dvb_explicit.index('-canvas_size:s:0')+1],'720x576')
 
     def test_arib_capability_distinguishes_ass_only_decoder(self):
         app.arib_decoder_available.cache_clear()
@@ -545,6 +622,13 @@ class ServerTests(unittest.TestCase):
         hexdump='\n00000000: '+payload.hex(' ')+'  test\n'
         self.assertEqual(app.subtitle_canvases({'packets':[{'stream_index':5,'data':hexdump}]}),{5:(1280,720)})
         self.assertEqual(app.subtitle_canvases({'packets':[{'stream_index':5,'data':'00000000: 0f1000010000  ....'}]}),{})
+        # ETSI EN 300 743 0x20 0x00 prefix and PCS-only HD/SD coordinate inference.
+        dds_prefixed=bytes.fromhex('20000f140001000500077f0437')
+        self.assertEqual(app.subtitle_canvases({'packets':[{'stream_index':3,'data':'00000000: '+dds_prefixed.hex(' ')+'  dds'}]}),{3:(1920,1080)})
+        pcs_hd=bytes.fromhex('0f10000100080774000003840320')  # region x=900, y=800 -> HD
+        self.assertEqual(app.subtitle_canvases({'packets':[{'stream_index':4,'data':'00000000: '+pcs_hd.hex(' ')+'  pcs'}]}),{4:(1920,1080)})
+        pcs_sd=bytes.fromhex('0f100001000807740000012401fe')  # region x=292, y=510 -> SD
+        self.assertEqual(app.subtitle_canvases({'packets':[{'stream_index':6,'data':'00000000: '+pcs_sd.hex(' ')+'  pcs'}]}),{6:(720,576)})
         args=app.command(Path('/tmp'),'cpu',subtitle=0,canvas=(1920,1080),subtitle_canvas=(720,576))
         self.assertEqual(args[args.index('-canvas_size:s:0')+1],'720x576')
         graph=args[args.index('-filter_complex')+1]

@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.25. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.26. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,18 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.26 — 2026-12-24
+
+- **DVB subtitle timing & HD canvas fixes (`server.py`, `recordings.py`)**:
+  - Audited friend's Windows `.bat`: `-pre_buffer_queue_size` and `-sync_start_time` do not exist in `ffmpeg 7.1.5-taohub-arib-clear-2` or FFmpeg `8.0.1`.
+  - Fixed late HD DVB subtitle clipping/drops by accepting `0x20 0x00` PES prefixes, adding PCS (`0x10`) HD/SD coordinate fallback, keeping `canvas: None` when no DDS/PCS is seen, and omitting `-canvas_size:s:N` when `None` so FFmpeg auto-adapts.
+  - Upgraded `dvb_interleave_command()` (`-thread_queue_size 512`, `-max_interleave_delta 4000000`, `-max_muxing_queue_size 4096`, `-muxing_queue_data_threshold 16777216`), added `-thread_queue_size 512` before piped DVB encoder inputs, and enabled seekable interleaving for DVB recordings (preserving `async=1` audio compensation).
+- **1seg & High quality H.264 modes (`access.py`, `server.py`, `web/index.html`, `web/app.js`, `web/locales.js`, `web/sw.js`)**:
+  - Added `hq` (`High quality · H.264`, High profile, Lanczos on CPU, `>=16 Mbps`, `256 kbps` AAC) and `oneseg` (`1seg`, H.264 Main Level `3.1`, `320×180`, `15 fps`, `350 kbps`, `64 kbps` AAC); both enforce account limits and reject `copy`.
+  - Bumped asset tags to `?v=dvb-presets-20261224`, SW cache to `taohub-public-dvb-presets-20261224`, and displayed version to `v0.32.26`.
+- **Verified & deployed**: Local `430` Python tests OK (`8` optional skips), `28` Node suites, `35` `web/*.js` syntax checks, `bash -n install.sh`, `20` `tools/tests` OK. All three port `8787` instances (`home`, `C`, `NAS`) passed candidate DVB/media tests, real Intel VAAPI `1seg`/`hq` encodes, backup/overlay rollout (`data_preserved`: `14`/`13`/`4`, `runtime_preserved=true`, `others_unchanged=true`, `http=200`, `anon=401`), and all 5 external endpoints. Real Host `C` recording interleaver slice reduced skew from `-0.434..-0.914s` to `-0.118..0.039s`.
+- **Pending**: 5+ minute real-broadcast lip-sync / live-caption generation delay and physical-device playback verification of `1seg` / `hq`.
 
 ## v0.32.22 — 2026-12-23
 

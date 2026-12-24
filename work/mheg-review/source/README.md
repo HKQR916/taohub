@@ -1,3 +1,16 @@
+### v0.32.26 — DVB subtitle timing/canvas fixes, 1seg mode & High quality H.264 preset
+
+- **Friend `.bat` audit**: Confirmed `-pre_buffer_queue_size` and `-sync_start_time` do not exist in TaoHub's `ffmpeg 7.1.5-taohub-arib-clear-2` or upstream FFmpeg 8.0.1 and are never passed. Real broadcast diagnostics showed DVB subtitle PES packets arriving `0.43s–0.91s` late behind video (previously bypassing interleaving on recordings), and forcing `-canvas_size 720x576` when opening packets lacked subtitles clipped/dropped `1920×1080` HD DVB subtitles below `y=576`.
+- **DVB subtitle auto-canvas & recording interleaving (`server.py`, `recordings.py`)**:
+  - `subtitle_canvases()` now accepts the optional ETSI EN 300 743 `0x20 0x00` PES prefix, prioritizes DDS (`0x14`) dimensions, and infers HD (`1920×1080`) vs SD (`720×576`) from PCS (`0x10`, `size >= 8`) region bounds when DDS is absent.
+  - Tracks with neither DDS nor valid PCS stay `canvas: None` so `command()` omits `-canvas_size:s:N` and lets FFmpeg auto-adapt from the first subtitle packet (fixing late HD subtitle drops while keeping real no-DDS SD geometry identical).
+  - Upgraded `dvb_interleave_command()` with `-thread_queue_size 512`, `-max_interleave_delta 4000000`, `-max_muxing_queue_size 4096`, and `-muxing_queue_data_threshold 16777216` (16 MB for HD broadcasts), added `-thread_queue_size 512` before piped DVB encoder inputs, and enabled seekable `-readrate 1 -ss <offset>` interleaving for DVB **recordings** (preserving `aresample=48000:async=1:first_pts=0` and direct input for non-DVB recordings).
+- **1seg & High quality H.264 playback modes (`access.py`, `server.py`, `web/index.html`, `web/app.js`, `web/locales.js`)**:
+  - **High quality · H.264 (`hq`)**: Locks H.264 High profile, Lanczos scaling (CPU path), minimum `16 Mbps` video target, and `256 kbps` AAC (still capped by account limits).
+  - **1seg (`oneseg`)**: Ultra-low-data H.264 Main (`Level 3.1`, verified on Intel `h264_vaapi` and CPU `libx264`), `320×180`, `15 fps`, `350 kbps` video, and `64 kbps` AAC with DVB/ARIB subtitle support.
+  - Both modes reject `Original video (copy)` and enforce `h264` account permission checks.
+- Bumped asset query tags to `?v=dvb-presets-20261224` (`locales.js`, `app.js`), SW cache to `taohub-public-dvb-presets-20261224` (`tests/test_service_worker.cjs`), and displayed version to `v0.32.26`.
+
 ### v0.32.25 — Fix search suggestion popover closing when clicking scope pills
 
 - **Fix detached-target click dismissal (`web/search-ui.js`)**: Stopped click propagation on scope pills (`All`, `On now`, `Upcoming`, `Channels`) and suggestion rows inside `#search-suggest`, and guarded the `document` outside-click listener with `composedPath()` and `form.contains(e.target)` so re-rendering `#search-suggest` on a scope click no longer causes the popover to disappear.

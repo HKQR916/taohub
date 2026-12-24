@@ -2860,5 +2860,14 @@ window.TaoMessages={
  "See all {count} upcoming programmes →":{"zh-Hant": "查看全部 {count} 個即將播出節目 →", "ja": "今後の番組 {count} 件をすべて見る →"},
  "Recording now":{"zh-Hant": "錄影中", "ja": "録画中"},
  "Scheduled to record":{"zh-Hant": "已預約錄影", "ja": "録画予約済"},
- "REC":{"zh-Hant": "錄影中", "ja": "録画中"}
+ "REC":{"zh-Hant": "錄影中", "ja": "録画中"},
+ "High quality · H.264 (16 Mbps · 256k AAC)":{"zh-Hant": "高畫質 · H.264（16 Mbps · 256k AAC）", "ja": "高画質 · H.264（16 Mbps · 256k AAC）"},
+ "1seg · 320×180 15fps H.264":{"zh-Hant": "1seg · 320×180 15fps H.264", "ja": "ワンセグ · 320×180 15fps H.264"},
+ "1seg mode":{"zh-Hant": "1seg 模式", "ja": "ワンセグモード"},
+ "High quality H.264 mode":{"zh-Hant": "高畫質 H.264 模式", "ja": "高画質 H.264 モード"},
+ " → 320 × 180 · 15p in 1seg mode":{"zh-Hant": " → 320 × 180 · 15p（1seg 模式）", "ja": " → 320 × 180 · 15p（ワンセグモード）"},
+ "p in High quality H.264 mode":{"zh-Hant": "p（高畫質 H.264 模式）", "ja": "p（高画質 H.264 モード）"},
+ " kbps target · ":{"zh-Hant": " kbps 目標 · ", "ja": " kbps 目標 · "},
+ "1seg mode: H.264 Main (Level 3.1), 320 × 180, 15 fps, 350 kbps video and 64 kbps AAC for ultra-low data usage. DVB / ARIB subtitles remain available.":{"zh-Hant": "1seg 模式：H.264 Main（Level 3.1）、320 × 180、15 fps、350 kbps 視訊及 64 kbps AAC，適合超低流量觀看。仍支援 DVB／ARIB 字幕。", "ja": "ワンセグモード：H.264 Main（Level 3.1）、320 × 180、15 fps、映像 350 kbps・音声 AAC 64 kbps の超低データ通信モード。DVB／ARIB 字幕にも対応します。"},
+ "High quality H.264 mode: H.264 High profile, Lanczos scaling, at least 16 Mbps video and 256 kbps AAC. Account limits still apply.":{"zh-Hant": "高畫質 H.264 模式：H.264 High Profile、Lanczos 縮放、最少 16 Mbps 視訊及 256 kbps AAC。仍受帳戶上限約束。", "ja": "高画質 H.264 モード：H.264 High プロファイル、Lanczos スケーリング、映像 16 Mbps 以上・音声 AAC 256 kbps。アカウントの上限は引き続き適用されます。"}
 };

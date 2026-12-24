@@ -88,3 +88,55 @@ class DvbInterleaveMediaTests(unittest.TestCase):
     previous=on
    self.assertGreaterEqual(len(flashes),7);self.assertGreaterEqual(len(beeps),7)
    for ts in flashes[1:-1]:self.assertLess(abs(min(beeps,key=lambda a:abs(a-ts))-ts),.08)
+
+ def test_late_hd_dvb_without_forced_canvas_renders_and_recording_interleave_syncs(self):
+  encoders=run([FF,'-hide_banner','-encoders']).decode()
+  if not all(x in encoders for x in ('libx264','ac3','dvbsub')):self.skipTest('Synthetic fixture encoders unavailable')
+  with tempfile.TemporaryDirectory(prefix='dvb-hd-rec-test-') as td:
+   folder=Path(td)
+   # 1. Recording-style file input interleaving preserves subtitle timing and A/V sync.
+   late=make_fixture(folder)
+   late_file=folder/'late_rec.ts';late_file.write_bytes(late)
+   with patch.object(app,'FFMPEG',FF):ordered=run(app.dvb_interleave_command(str(late_file),('-readrate','0','-ss','0')))
+   meta=json.loads(run(['ffprobe','-v','error','-select_streams','s:0','-show_frames','-show_format','-show_entries','format=start_time:subtitle=pts_time,start_display_time,num_rects','-of','json','pipe:0'],ordered))
+   origin=float(meta['format']['start_time']);expected=[(float(f['pts_time'])+float(f.get('start_display_time',0))/1000-origin,bool(f['num_rects'])) for f in meta['frames'] if 'pts_time' in f]
+   graph='[0:v]bwdif=mode=send_field:deint=all,scale=128:96,lutyuv=y=64:u=128:v=128[base];[0:s:0]scale=128:96[sub];[base][sub]overlay=eof_action=pass:repeatlast=0:shortest=0,format=gray,showinfo[out]'
+   r=subprocess.run([FF,'-hide_banner','-loglevel','info','-i','pipe:0','-filter_complex',graph,'-map','[out]','-fps_mode','passthrough','-f','rawvideo','pipe:1'],input=ordered,capture_output=True,timeout=25)
+   self.assertEqual(r.returncode,0,r.stderr.decode()[-1200:])
+   times=[float(x) for x in re.findall(r'\bn:\s*\d+\s+pts:.*?pts_time:([0-9.e+-]+)',r.stderr.decode())]
+   changes=[];previous=None
+   for n,t in enumerate(times):
+    frame=r.stdout[n*128*96:(n+1)*128*96];digest=hashlib.sha256(frame).digest();on=sum(v>128 for v in frame)>2
+    if digest!=previous and (changes or on):changes.append((t,on))
+    previous=digest
+   self.assertEqual(len(expected),8);self.assertEqual(len(changes),8)
+   for (wanted,on),(actual,visible) in zip(expected,changes):
+    self.assertEqual(on,visible);self.assertLessEqual(abs(wanted-actual),.045,(wanted,actual))
+
+   # 2. Late-arriving 1920x1080 HD DVB subtitle (past analyzeduration) renders when canvas is omitted.
+   segs=[]
+   def seg(t,kind,payload):segs.append(b'PG'+struct.pack('>IIBH',round(t*90000),round(t*90000),kind,len(payload))+payload)
+   for n,(t,on) in enumerate(((4.5,True),(5.5,False))):
+    pcs=struct.pack('>HHBHBBB',1920,1080,0x10,n,0x80 if n==0 else 0,0,0)+bytes([int(on)])
+    if on:pcs+=struct.pack('>HBBHH',0,0,0,960,920)
+    seg(t,0x16,pcs)
+    if on:
+     seg(t,0x17,bytes([1,0])+struct.pack('>HHHH',960,920,32,32))
+     seg(t,0x14,bytes([0,n,0,16,128,128,0,1,235,128,128,255]))
+     rle=bytes([0,0x80|32,1,0,0])*32
+     seg(t,0x15,struct.pack('>HBB',0,n,0xc0)+(len(rle)+4).to_bytes(3,'big')+struct.pack('>HH',32,32)+rle)
+    seg(t,0x80,b'')
+   sup=folder/'hd_late.sup';sup.write_bytes(b''.join(segs))
+   hd_ts=folder/'hd_late.ts'
+   blank=bytes([16])*(320*180)+bytes([128])*(320*180//2)
+   subprocess.run([FF,'-v','error','-f','rawvideo','-pixel_format','nv12','-video_size','320x180','-framerate','25','-i','pipe:0',
+    '-fix_sub_duration','-i',str(sup),'-map','0:v:0','-map','1:s:0','-vf','scale=1920:1080',
+    '-c:v','libx264','-preset','ultrafast','-c:s','dvbsub','-f','mpegts',str(hd_ts)],input=blank*165,check=True,timeout=25)
+   with patch.object(app,'FFMPEG',FF):
+    auto_args=app.command(folder/'hls','cpu',subtitle=0,canvas=(1920,1080),subtitle_canvas=None,frame_rate='25',max_height=180)
+   self.assertNotIn('-canvas_size:s:0',auto_args)
+   g='[0:v:0]scale=160:90,lutyuv=y=64:u=128:v=128[base];[0:s:0]scale=160:90[sub];[base][sub]overlay=x=0:y=0:eof_action=pass:repeatlast=0:shortest=0,format=gray[out]'
+   raw=run([FF,'-hide_banner','-loglevel','error','-fflags','+genpts+discardcorrupt','-analyzeduration','3000000','-probesize','5000000',
+    '-i','pipe:0','-filter_complex',g,'-map','[out]','-fps_mode','passthrough','-f','rawvideo','pipe:1'],hd_ts.read_bytes())
+   visible_frames=sum(1 for i in range(len(raw)//(160*90)) if any(abs(v-64)>10 for v in raw[i*14400:(i+1)*14400]))
+   self.assertGreaterEqual(visible_frames,20)

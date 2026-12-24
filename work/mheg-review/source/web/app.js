@@ -264,6 +264,13 @@ function describeSource(data){
   let output=source??Number(data.source_frame_rate.split('/')[0])/Number(data.source_frame_rate.split('/')[1]||1);
   return taoText('Detected source: ')+data.width+' × '+data.height+' · '+label+' → '+output.toFixed(3).replace(/\.?0+$/,'')+taoText('p in iPhone / iPad mode');
  }
+ if($('#compatibility').value==='oneseg'){
+  return taoText('Detected source: ')+data.width+' × '+data.height+' · '+label+taoText(' → 320 × 180 · 15p in 1seg mode');
+ }
+ if($('#compatibility').value==='hq'){
+  let output=source??Number(data.source_frame_rate.split('/')[0])/Number(data.source_frame_rate.split('/')[1]||1);
+  return taoText('Detected source: ')+data.width+' × '+data.height+' · '+label+' → '+output.toFixed(3).replace(/\.?0+$/,'')+taoText('p in High quality H.264 mode');
+ }
  return taoText('Detected source: ')+data.width+' × '+data.height+' · '+label+(data.interlaced?' → '+source.toFixed(3).replace(/\.?0+$/,'')+taoText('p in Auto'):taoText(' · Native rate in Auto'));
 }
 async function loadTracks(channel,refresh=false){
@@ -347,12 +354,12 @@ function currentPreferences(){const out={};for(const [key,selector] of Object.en
 function preferenceKey(channel){if(channel.recording)return 'taohub-recording-settings:'+(identity?.username||'device')+':'+(visibilityState?.scope||'')+':'+channel.id;return 'harbour-playback-v1:'+(visibilityState?.scope||'')+':'+channel.id;}
 function applyPlaybackPolicy(){
  if(!identity?.auth_enabled)return;
- const p=identity.limits,compatible=$('#compatibility').value==='ios';
+ const p=identity.limits,compat=$('#compatibility').value,h264Locked=['ios','hq','oneseg'].includes(compat);
  for(const option of $('#codec').options)option.disabled=option.value!=='audio'&&!p.codecs.includes(option.value);
  if($('#codec').value!=='audio'&&!p.codecs.includes($('#codec').value))$('#codec').value=p.codecs[0];
- const ios=$('#compatibility').querySelector('[value="ios"]');ios.disabled=!p.codecs.includes('h264');
- if(compatible&&ios.disabled)$('#compatibility').value='standard';
- if($('#compatibility').value==='ios'&&$('#codec').value!=='audio')$('#codec').value='h264';
+ for(const val of ['ios','hq','oneseg']){const opt=$('#compatibility').querySelector(`[value="${val}"]`);if(opt)opt.disabled=!p.codecs.includes('h264');}
+ if(h264Locked&&!p.codecs.includes('h264'))$('#compatibility').value='standard';
+ if(['ios','hq','oneseg'].includes($('#compatibility').value)&&$('#codec').value!=='audio')$('#codec').value='h264';
  const maximum=Math.min(p.max_bitrate_kbps,$('#compatibility').value==='ios'?4000:40000);
  // Include an exact administrator-set limit even when it is not a preset.
  if(![...$('#bitrate').options].some(o=>Number(o.value)===maximum))$('#bitrate').add(new Option(maximum/1000+' Mbps',maximum));
@@ -413,11 +420,12 @@ $('#reset-channel-defaults').onclick=async()=>{
 function updateProcessingControls(){
  $('#fullscreen-mode').disabled=false;
  applyPlaybackPolicy();
- const compatible=$('#compatibility').value==='ios';
+ const compat=$('#compatibility').value;
+ const compatible=compat==='ios',oneseg=compat==='oneseg',hq=compat==='hq',h264Mode=compatible||oneseg||hq;
  const sourceRadio=!!sourceInfo?.audio_only;
  if(sourceRadio)$('#codec').value='audio';
- if(compatible&&$('#codec').value==='h265')$('#codec').value='h264';
- $('#codec').querySelector('[value="h265"]').disabled=compatible||!!identity?.auth_enabled&&!identity.limits.codecs.includes('h265');
+ if(h264Mode&&$('#codec').value==='h265')$('#codec').value='h264';
+ $('#codec').querySelector('[value="h265"]').disabled=h264Mode||!!identity?.auth_enabled&&!identity.limits.codecs.includes('h265');
  const radio=sourceRadio||$('#codec').value==='audio';
  $('#audio-bitrate').hidden=!radio;$('#bitrate').hidden=radio;
  const bitrateLabel=$('#bitrate-secret').querySelector('span')||$('#bitrate-secret');
@@ -426,10 +434,10 @@ function updateProcessingControls(){
  $('#audio-bitrate').disabled=!radio;
  if($('#mode').value==='vaapi'&&$('#mode').querySelector('[value="vaapi"]').disabled)$('#mode').value='cpu';
  $('#compatibility').disabled=false;$('#mode').disabled=radio;$('#audio').disabled=false;
- if(compatible&&!radio&&$('#mode').value==='copy')$('#mode').value=$('#mode').querySelector('[value="vaapi"]').disabled?'cpu':'vaapi';
- $('#mode').querySelector('[value="copy"]').disabled=(compatible||!!identity?.auth_enabled)&&!radio;
+ if(h264Mode&&!radio&&$('#mode').value==='copy')$('#mode').value=$('#mode').querySelector('[value="vaapi"]').disabled?'cpu':'vaapi';
+ $('#mode').querySelector('[value="copy"]').disabled=(h264Mode||!!identity?.auth_enabled)&&!radio;
  const copy=$('#mode').value==='copy';
- $('#frame-rate').disabled=copy||radio;
+ $('#frame-rate').disabled=copy||radio||oneseg;
  $('#subtitle').disabled=copy||radio;
  $('#deinterlacer').disabled=copy||radio;
  $('#subtitle-translation').disabled=copy||radio||!sourceInfo?.subtitles?.some(t=>['arib_caption','eia_608','cea_708'].includes(t.codec));
@@ -438,11 +446,11 @@ function updateProcessingControls(){
  $('#deinterlacer').querySelector('[value="vaapi_bob"]').disabled=!gpuAvailable;
  if($('#deinterlacer').value==='vaapi_bob'&&$('#mode').value!=='vaapi')$('#deinterlacer').value='bwdif';
  text($('#deinterlace-message'),copy||radio?taoText('Deinterlacing does not apply to this output.'):$('#deinterlacer').value==='vaapi_bob'?taoText('Intel GPU: VAAPI decode → bob → scale → encode. DVB / ARIB subtitle composition uses CPU and frame transfers. Source codec support is required.'):deinterlacerNames[$('#deinterlacer').value]+taoText(' uses CPU decoding / deinterlacing')+($('#mode').value==='vaapi'?taoText(' and Intel GPU encoding.'):taoText(' and CPU encoding.'))+taoText(' Auto preserves 50 / 59.94 / 60 fps; account limits still apply.'));
- $('#codec').disabled=sourceRadio;$('#bitrate').disabled=copy||radio;$('#resolution').disabled=copy||radio;
+ $('#codec').disabled=sourceRadio;$('#bitrate').disabled=copy||radio||oneseg;$('#resolution').disabled=copy||radio||oneseg;
  if(preferenceBusy)document.querySelectorAll('.settings select:not(#fullscreen-mode):not(#vlc-stream-mode)').forEach(s=>s.disabled=true);
  const hevc=$('#codec').value==='h265';
  const supported=!!video.canPlayType('video/mp4; codecs="hvc1.1.6.L123.B0"')||!!window.MediaSource?.isTypeSupported('video/mp4; codecs="hvc1.1.6.L123.B0"');
- text($('#codec-message'),radio?taoText('Audio-only AAC output. No video decoding, video encoding or subtitle processing.'):compatible?taoText('iPhone / iPad mode: H.264 Main, up to 720p / 60 fps and 4 Mbps, AAC-LC. Auto preserves 50 / 59.94 / 60 fps deinterlacing. DVB / ARIB subtitles remain available.'):copy?taoText('Original video keeps the source codec, bitrate and frame rate.'):hevc?(taoText('H.265 requires browser and encoder support. ')+(!supported?taoText('This browser did not report HEVC support; use H.264 if playback fails.'):taoText('Video bitrate is a target, excluding audio and overhead.'))):taoText('Video bitrate is a target, excluding audio and streaming overhead.'));
+ text($('#codec-message'),radio?taoText('Audio-only AAC output. No video decoding, video encoding or subtitle processing.'):oneseg?taoText('1seg mode: H.264 Main (Level 3.1), 320 × 180, 15 fps, 350 kbps video and 64 kbps AAC for ultra-low data usage. DVB / ARIB subtitles remain available.'):hq?taoText('High quality H.264 mode: H.264 High profile, Lanczos scaling, at least 16 Mbps video and 256 kbps AAC. Account limits still apply.'):compatible?taoText('iPhone / iPad mode: H.264 Main, up to 720p / 60 fps and 4 Mbps, AAC-LC. Auto preserves 50 / 59.94 / 60 fps deinterlacing. DVB / ARIB subtitles remain available.'):copy?taoText('Original video keeps the source codec, bitrate and frame rate.'):hevc?(taoText('H.265 requires browser and encoder support. ')+(!supported?taoText('This browser did not report HEVC support; use H.264 if playback fails.'):taoText('Video bitrate is a target, excluding audio and overhead.'))):taoText('Video bitrate is a target, excluding audio and streaming overhead.'));
  if(copy||radio){$('#subtitle').value='off';text($('#subtitle-message'),radio?taoText('Radio streams play as audio only. Video and subtitle settings do not apply.'):taoText('Original video keeps the source frame rate. Select Intel or CPU processing for DVB / ARIB subtitles.'));}
  if(sourceInfo)text($('#source-format'),describeSource(sourceInfo));
 }
@@ -558,7 +566,7 @@ async function play(channel,reason='watch',seek=null) {
     message(taoText('Buffering…'));ghost.setState('buffering');
     clearTimeout(startupTimer);startupTimer=setTimeout(()=>{if(token===generation&&video.readyState<2)fail(new Error(taoText('No media arrived from the stream. Check the connection or try Reconnect.')),token);},30000);
     const output=stream.output;
-    text($('#player-details'),output?.audio_only?'AAC · '+output.bitrate_kbps+' kbps · '+taoText('Audio only'):output?(output.codec==='h265'?'HEVC':'H.264')+' · '+fpsLabel(output.frame_rate)+' fps · '+output.bitrate_kbps/1000+taoText(' Mbps target · ')+(output.compatibility==='ios'?taoText('iPhone / iPad mode'):taoText('Standard mode'))+' · '+(output.mode==='vaapi'?taoText('Intel GPU encoding'):output.mode==='cpu'?taoText('CPU encoding'):taoText('Original video'))+' · '+(deinterlacerNames[output.deinterlacer]||'BWDIF')+(output.subtitle!==null&&output.subtitle!==undefined?taoText(' · Subtitles on'):''):'');
+    text($('#player-details'),output?.audio_only?'AAC · '+output.bitrate_kbps+' kbps · '+taoText('Audio only'):output?(output.codec==='h265'?'HEVC':'H.264')+' · '+fpsLabel(output.frame_rate)+' fps · '+(output.bitrate_kbps<1000?output.bitrate_kbps+taoText(' kbps target · '):output.bitrate_kbps/1000+taoText(' Mbps target · '))+(output.compatibility==='ios'?taoText('iPhone / iPad mode'):output.compatibility==='oneseg'?taoText('1seg mode'):output.compatibility==='hq'?taoText('High quality H.264 mode'):taoText('Standard mode'))+' · '+(output.mode==='vaapi'?taoText('Intel GPU encoding'):output.mode==='cpu'?taoText('CPU encoding'):taoText('Original video'))+' · '+(deinterlacerNames[output.deinterlacer]||'BWDIF')+(output.subtitle!==null&&output.subtitle!==undefined?taoText(' · Subtitles on'):''):'');
     if(output?.translation||output?.text_captions)captionPlayer=TaoCaptions.create({video,api,mediaUrl:stream.url,path:'/api/captions/'+data.id,note:$('#translation-playback-note'),warning:$('#translation-warning'),overlay:$('#bilingual-captions'),sourceLanguage:output.caption_language||'ja',translated:!!output.translation});
     recordingPreparing=false;requestPlay(token);
     progressTime=video.currentTime;progressAt=performance.now();
@@ -594,7 +602,9 @@ $('#stop').onclick=()=>stopPlayback();
 $('#play-ready').onclick=()=>{if(session)requestPlay(generation);};
 $('#reconnect').onclick=()=>{if(selected)play(selected,'reconnect');};
 $('#compatibility').onchange=()=>{
- if($('#compatibility').value==='ios'&&$('#mode').value==='copy')$('#mode').value=$('#mode').querySelector('[value="vaapi"]').disabled?'cpu':'vaapi';
+ const compat=$('#compatibility').value;
+ if(['ios','hq','oneseg'].includes(compat)&&$('#mode').value==='copy')$('#mode').value=$('#mode').querySelector('[value="vaapi"]').disabled?'cpu':'vaapi';
+ if(compat==='hq'&&Number($('#bitrate').value)<16000){const hqOpt=$('#bitrate').querySelector('[value="16000"]');if(hqOpt&&!hqOpt.disabled)$('#bitrate').value='16000';}
  updateProcessingControls();if(selected){savePreferences(selected,'compatibility');play(selected,'settings');}
 };
 $('#mode').onchange=$('#audio').onchange=$('#frame-rate').onchange=$('#subtitle').onchange=$('#codec').onchange=$('#audio-bitrate').onchange=$('#bitrate').onchange=$('#resolution').onchange=$('#deinterlacer').onchange=event=>{if(event.target.id==='mode'&&!Object.hasOwn(channelOverrides,'deinterlacer'))$('#deinterlacer').value=$('#mode').value==='vaapi'&&playbackDefaults.deinterlacer==='auto'&&globalDefaults?.hardware.bob_available!==false?'vaapi_bob':playbackDefaults.deinterlacer==='auto'?'bwdif':playbackDefaults.deinterlacer;if(event.target.id==='deinterlacer'&&$('#deinterlacer').value==='vaapi_bob')$('#mode').value='vaapi';updateProcessingControls();const cue=event.target.id==='codec'&&$('#codec').value==='h265'?'hevc':event.target.id==='frame-rate'&&['60','60000/1001'].includes($('#frame-rate').value)?'sixty':'settings';if(selected){savePreferences(selected,Object.keys(preferenceSelectors).find(k=>preferenceSelectors[k]==='#'+event.target.id));play(selected,cue);}};
