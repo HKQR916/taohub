@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.19. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.20. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,21 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.20 — 2026-12-23
+
+- **iOS guide time input overflow fix (`web/style.css`)**:
+  - Applied `-webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box;` and left-aligned `::-webkit-date-and-time-value` for date/time inputs, and switched `.guide-toolbar` at `<= 600px` to a strict 2-column CSS Grid (`minmax(0, 1fr) minmax(0, 1fr)`) so `#guide-time` fits cleanly inside `.guide-toolbar`.
+- **Google-style search popover & Search Result Page (`epg.py`, `server.py`, `web/search.js`, `web/search-ui.js`, `web/guide-ui.js`, `web/index.html`, `web/app.js`, `web/locales.js`)**:
+  - Extended `GET /api/guide/search` with `guide_search_params()` accepting optional `from`/`to` epoch bounds and filter-only queries (preserving `guide_search_query()`, ACL/revision re-checks, and `400` validation) and registered authenticated `/search.js` and `/search-ui.js`.
+  - Topbar `#search` opens a floating Google-style suggestion panel with scope pills (`All`, `On now`, `Upcoming`, `Channels`), instant channel/live matches, and keyboard navigation.
+  - Added dedicated `#/search` Search Result Page with category tabs, post-entry filters (`Channel number or name`, `Channel tag`, `Broadcast time` presets + `Custom time…`, `Favourites only`), safe `<mark>` highlights, pagination, **Watch live**, **Channel schedule**, **Show in guide**, and admin-only direct recording actions (**Instant record**, **Record once**, **Create Autorec…**).
+  - Bumped asset query tags to `?v=gsearch-20261223`, SW cache to `taohub-public-gsearch-20261223`, and version to `v0.32.20`.
+- **Verified locally**:
+  - `424` Python unit tests OK (`8` optional skips) in `98.739s`, `28` Node suites (including new `tests/test_search.cjs`), `34` `web/*.js` syntax checks, `bash -n install.sh`, `20` `tools/tests` OK.
+  - Headless Chrome against real `server.py` (mocked TVH upstream): `14/14` viewport × theme checks (`320×568`–`1280×800` × `classic`/`hello`) passed for `#guide-time` containment, `#search-suggest`, `#/search` SERP with `<mark>` highlights, and `Custom time…` inputs; admin view at `375×812` showed all `5` DVR buttons (`0` for non-admin).
+- **Pending**:
+  - Not deployed to `home`, `C`, or `NAS` yet; physical iPhone Safari verification remains pending after deployment.
 
 ## v0.32.19 — 2026-12-22
 

@@ -146,7 +146,7 @@ function renderTags(){
  for(const tag of allTags){const count=visible.filter(c=>(c.tags||[]).includes(tag.id)).length;$('#channel-tag').add(new Option(tag.name+' · '+count,tag.id));}
  const untagged=visible.filter(c=>!(c.tags||[]).length).length;
  if(untagged)$('#channel-tag').add(new Option(taoText('Untagged · ')+untagged,'untagged'));
- $('#channel-tag').value=[...$('#channel-tag').options].some(o=>o.value===previous)?previous:'all';renderTagChips();renderLibraryTags();guide.changed();
+ $('#channel-tag').value=[...$('#channel-tag').options].some(o=>o.value===previous)?previous:'all';renderTagChips();renderLibraryTags();guide.changed();searchUI.changed();
 }
 function renderChannels() {
   syncWatchTag();
@@ -582,7 +582,7 @@ $('#mode').onchange=$('#audio').onchange=$('#frame-rate').onchange=$('#subtitle'
 $('#subtitle-translation').onchange=()=>{updateProcessingControls();if(selected){savePreferences(selected,'subtitle_translation');play(selected,'settings');}};
 $('#detect-tracks').onclick=()=>{if(selected)loadTracks(selected,true);};
 $('#channel-tag').onchange=()=>{homeLimit=48;renderTagChips();renderLibraryTags();renderChannels();};
-$('#search').oninput=()=>{homeLimit=48;renderChannels();if(homePage==='guide'){$('#guide-search').value=$('#search').value;$('#guide-search').dispatchEvent(new Event('input'));}};$('#refresh').onclick=async()=>{await loadChannels(true);guide.refresh();};
+$('#search').oninput=()=>{if(homePage!=='search'){homeLimit=48;renderChannels();}};$('#refresh').onclick=async()=>{await loadChannels(true);guide.refresh();searchUI.refresh();};
 function visibilityRows(){
  const search=$('#visibility-search').value.trim().toLowerCase(),tag=$('#visibility-tag').value;
  return allChannels.filter(c=>(tag==='all'||(tag==='untagged'?!(c.tags||[]).length:(c.tags||[]).includes(tag)))&&(c.name.toLowerCase().includes(search)||String(c.number).includes(search)));
@@ -717,6 +717,7 @@ let recentIds=[];
 recordingUI=TaoRecordings.create({api,selected:()=>selected,watch:row=>playRecording(row)});
 TaoDvr.mount({api,identity:()=>identity,onReloadFinished:()=>recordingUI.open(false),onStateChange:()=>recordingUI.render(),getLiveContext:()=>({channel:selected&&!selected.recording?selected:null,event:selected&&!selected.recording?activeEvent(selected):null,notify:message})});
 const guide=TaoGuide.create({remote:()=>{mobileRemote.show();if(session&&!audioOnly&&!datacast.active)datacast.open(session);},api,channels:()=>allChannels,tags:()=>allTags,hidden:()=>hiddenChannels,favourites:()=>favourites,selected:()=>selected?.recording?null:selected,scope:()=>connectionEpoch+':'+(visibilityState?.scope||'')+':'+(catalogRevision||''),watch:channel=>play(channel),fullGuide:()=>navigatePage('guide')});
+const searchUI=TaoSearch.create({api,channels:()=>allChannels,tags:()=>allTags,hidden:()=>hiddenChannels,favourites:()=>favourites,nowEvents:()=>nowEvents,scope:()=>connectionEpoch+':'+(visibilityState?.scope||'')+':'+(catalogRevision||''),watch:channel=>play(channel),showDetail:(channel,event)=>guide.detail(channel,event),jumpToGuide:start=>navigatePage('guide').then(()=>guide.jumpTo(start)),openSearchPage:hash=>navigateSearch(hash),onHashSync:hash=>{lastRoute=hash;}});
 function syncWatchTag(){
  const source=$('#channel-tag'),target=$('#watch-channel-tag');
  const signature=[...source.options].map(o=>o.value+'|'+o.textContent).join('\n');
@@ -757,7 +758,7 @@ function watchHeading(){
 function toggleFavourite(channel){
  favourites.has(channel.id)?favourites.delete(channel.id):favourites.add(channel.id);
  try{localStorage.setItem(window.TaoServers?.key('harbour-favourites')||'harbour-favourites',JSON.stringify([...favourites]));}catch{}
- renderChannels();if(selected)watchHeading();guide.changed();if(favourites.has(channel.id))gags.say('favourite');
+ renderChannels();if(selected)watchHeading();guide.changed();searchUI.changed();if(favourites.has(channel.id))gags.say('favourite');
 }
 function closeNavigation(){
  const wasOpen=$('#sidebar').classList.contains('open');document.body.classList.remove('drawer-open');$('#sidebar').classList.remove('open');$('#sidebar').inert=true;$('#nav-backdrop').hidden=true;$('#menu-toggle').setAttribute('aria-expanded','false');
@@ -769,17 +770,25 @@ function openNavigation(){
  for(const el of [$('.topbar'),$('.site-nav'),$('main')])el.inert=true;
  $('#close-menu').focus({preventScroll:true});
 }
-function activatePage(page){
+function activatePage(page,hash){
  gags.dismiss();
  if(page!=='watch')ghost.setState('idle');
  if(page!=='watch'){document.body.classList.remove('watching-recording');$('#watch-recording-panel').hidden=true;}
- homePage=page;$('#recordings-view').hidden=page!=='recordings';$('#home-view').hidden=page==='watch'||page==='guide'||page==='recordings';$('#watch-view').hidden=page!=='watch';$('#guide-view').hidden=page!=='guide';$('.browse-bar').hidden=page==='watch'||page==='guide'||page==='recordings';document.body.dataset.page=page;guide.close();
+ homePage=page;$('#recordings-view').hidden=page!=='recordings';$('#home-view').hidden=page==='watch'||page==='guide'||page==='recordings'||page==='search';$('#watch-view').hidden=page!=='watch';$('#guide-view').hidden=page!=='guide';$('#search-view').hidden=page!=='search';$('.browse-bar').hidden=page==='watch'||page==='guide'||page==='recordings'||page==='search';document.body.dataset.page=page;guide.close();if(page!=='search')searchUI.close();
  document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===page);b.setAttribute('aria-current',b.dataset.page===page?'page':'false');});
  closeNavigation();
  if(page!=='recordings')recordingUI.close();
- if(page==='recordings'){document.title=taoText('Recordings · TaoHub');recordingUI.open();}else if(page==='guide'){document.title=taoText('Programme guide · TaoHub');guide.open();}else if(page!=='watch'){document.title=taoText('TaoHub · Live now');renderHome();}else if(!selected?.recording)guide.watch();
+ if(page==='recordings'){document.title=taoText('Recordings · TaoHub');recordingUI.open();}else if(page==='guide'){document.title=taoText('Programme guide · TaoHub');guide.open();}else if(page==='search'){document.title=taoText('Search · TaoHub');searchUI.open(hash);}else if(page!=='watch'){document.title=taoText('TaoHub · Live now');renderHome();}else if(!selected?.recording)guide.watch();
+}
+async function navigateSearch(hash,push=true){
+ const token=++generation;await release();if(token!==generation)return;selected=null;sourceInfo=null;homeLimit=48;
+ const target=hash&&hash.startsWith('#/search')?hash:'#/search';
+ if(push&&location.hash!==target)history.pushState(null,'',target);
+ lastRoute=location.hash||target;
+ activatePage('search',target);window.scrollTo({top:0});
 }
 async function navigatePage(page,push=true){
+ if(page==='search')return navigateSearch(searchUI.buildHash(),push);
  if(!['home','channels','fav','recent','guide','recordings'].includes(page))page='home';
  const token=++generation;await release();if(token!==generation)return;selected=null;sourceInfo=null;homeLimit=48;
  if(push&&location.hash!=='#/'+page)history.pushState(null,'','#/'+page);
@@ -805,6 +814,7 @@ function route(){
  if(recording){const expected=hash;recordingUI.find(recording[1]).then(row=>{if(location.hash!==expected)return;if(row)playRecording(row);else {navigatePage('recordings');message(taoText('This recording is unavailable for your account.'));}});return;}
  const match=/^#\/watch\/([a-f0-9]{32})$/.exec(hash);
  if(match){const channel=visibleChannels().find(c=>c.id===match[1]);if(channel){if(selected?.id!==channel.id||homePage!=='watch')play(channel);return;}}
+ if(hash==='#/search'||hash.startsWith('#/search?')){navigateSearch(hash,false);return;}
  navigatePage(hash.slice(2),false);
 }
 function renderTagChips(){
@@ -865,7 +875,7 @@ document.querySelectorAll('[data-theme-choice]').forEach(button=>{
 });
 applyInterfaceTheme(interfaceTheme);
 $('#watch-favourite').onclick=()=>{if(selected)toggleFavourite(selected);};
-$('#search-form').onsubmit=e=>{e.preventDefault();if(homePage==='guide'){$('#guide-search').value=$('#search').value;$('#guide-search').dispatchEvent(new Event('input'));}else navigatePage('home');};
+$('#search-form').onsubmit=e=>{e.preventDefault();searchUI.submit();};
 $('#home-sort').onchange=()=>{homeLimit=48;renderHome();};
 $('#load-more').onclick=()=>{homeLimit+=48;renderHome();};
 window.addEventListener('popstate',route);window.addEventListener('hashchange',route);

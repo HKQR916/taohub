@@ -26,6 +26,34 @@ def guide_search_query(query):
     return raw, channel
 
 
+def guide_search_params(query):
+    raw = (query.get('q', [''])[0] or '').strip()
+    if len(raw) > 200:
+        raise ValueError('Enter a programme or channel search term.')
+    channel = (query.get('channel', [''])[0] or '').strip()
+
+    def parse_epoch(name):
+        val = (query.get(name, [''])[0] or '').strip()
+        if not val:
+            return None
+        try:
+            parsed = int(val)
+        except (ValueError, TypeError):
+            raise ValueError('Choose a valid broadcast time range.') from None
+        if parsed <= 0:
+            raise ValueError('Choose a valid broadcast time range.')
+        return parsed
+
+    start_after = parse_epoch('from')
+    stop_before = parse_epoch('to')
+    if start_after is not None and stop_before is not None:
+        if stop_before <= start_after or stop_before - start_after > 14 * 86400:
+            raise ValueError('Choose a valid broadcast time range.')
+    if not raw and not channel and start_after is None and stop_before is None:
+        raise ValueError('Enter a programme or channel search term.')
+    return raw, channel, start_after, stop_before
+
+
 def filter_search_events(events, channels_by_id, query_text):
     tokens = [tok for tok in str(query_text or '').strip().lower().split() if tok]
     if not tokens:
@@ -86,12 +114,14 @@ class GuideCache:
             self.cache.clear()
             self.search_cache.clear()
 
-    def search(self, source, query_text, channel, fetch, now=None, refresh=False, limit=500):
+    def search(self, source, query_text, channel, fetch, now=None, refresh=False, limit=500, start_after=None, stop_before=None):
         term = str(query_text or '').strip()
         term_norm = term.lower()
         now_bucket = int((time.time() if now is None else now) // 60) * 60
+        start_bucket = None if start_after is None else int(start_after // 60) * 60
+        stop_bucket = None if stop_before is None else int(stop_before // 60) * 60
         limit = max(1, min(int(limit), 500))
-        key = (source, term_norm, channel, now_bucket, limit)
+        key = (source, term_norm, channel, now_bucket, start_bucket, stop_bucket, limit)
         with self.lock:
             if refresh:
                 self.search_cache.pop(key, None)
@@ -107,7 +137,7 @@ class GuideCache:
             return future.result(timeout=65)
         try:
             with self.slots:
-                result = self._fetch_search(term, channel, now_bucket, limit, fetch)
+                result = self._fetch_search(term, channel, now_bucket, limit, fetch, start_after=start_bucket, stop_before=stop_bucket)
             with self.lock:
                 self.search_cache[key] = (time.monotonic(), result)
                 self.search_cache.move_to_end(key)
@@ -122,13 +152,17 @@ class GuideCache:
             with self.lock:
                 self.search_pending.pop(key, None)
 
-    def _fetch_search(self, term, channel, now_bucket, max_rows, fetch):
+    def _fetch_search(self, term, channel, now_bucket, max_rows, fetch, start_after=None, stop_before=None):
+        min_stop = max(now_bucket, start_after or 0)
+        filters = [{'field': 'stop', 'type': 'numeric', 'comparison': 'gt', 'value': min_stop}]
+        if stop_before is not None:
+            filters.append({'field': 'start', 'type': 'numeric', 'comparison': 'lt', 'value': stop_before})
         params = {
             'sort': 'start',
             'dir': 'ASC',
             'start': 0,
             'limit': max_rows,
-            'filter': json.dumps([{'field': 'stop', 'type': 'numeric', 'comparison': 'gt', 'value': now_bucket}]),
+            'filter': json.dumps(filters),
         }
         if term:
             params['title'] = escape_tvh_regex(term)
@@ -145,7 +179,8 @@ class GuideCache:
                 continue
             a, b = row.get('start'), row.get('stop')
             if (not isinstance(a, (int, float)) or not isinstance(b, (int, float))
-                    or b <= a or b <= now_bucket
+                    or b <= a or b <= min_stop
+                    or (stop_before is not None and a >= stop_before)
                     or (channel and row.get('channelUuid') != channel)):
                 continue
             identity = (row.get('channelUuid'), a, b, str(row.get('eventId', row.get('title', ''))))

@@ -35,7 +35,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from epg import GuideCache, guide_range, guide_search_query, filter_search_events
+from epg import GuideCache, guide_range, guide_search_query, guide_search_params, filter_search_events
 from access import (session_cookie_value, Access, validate_preferences, client_address, inside,
                     default_channel_access, channel_access_restricted, channel_allowed, filter_channels, DEFAULT_PLAYBACK,
                     ENCODER_PRESETS)
@@ -2164,7 +2164,7 @@ class Handler(BaseHTTPRequestHandler):
             permitted = {c['id'] for c in self.permitted_channels()}
             return self.send(200, {'from': start, 'to': stop, 'events': [event(e) for e in items if e.get('channelUuid') in permitted]})
         if path == '/api/guide/search':
-            q, channel = guide_search_query(query)
+            q, channel, start_after, stop_before = guide_search_params(query)
             if channel:
                 self.allowed_channel(channel)
             permitted_list = self.permitted_channels()
@@ -2174,27 +2174,36 @@ class Handler(BaseHTTPRequestHandler):
             revision, config = CONFIG_REVISION, connection_snapshot()
             refresh = query.get('refresh', ['0'])[0] == '1'
             fetch = lambda p, params: tvh_json(p, params, connection=config)
-            items, truncated = GUIDE_CACHE.search((revision, config['url']), q, channel, fetch, refresh=refresh)
+            items, truncated = GUIDE_CACHE.search(
+                (revision, config['url']), q, channel, fetch,
+                refresh=refresh, start_after=start_after, stop_before=stop_before,
+            )
             filtered = [e for e in items if e.get('channelUuid') in permitted_map and (not channel or e.get('channelUuid') == channel)]
             tokens = [tok for tok in q.split() if tok]
-            if not filtered and len(tokens) >= 2:
+            if q and not filtered and len(tokens) >= 2:
                 def matches_any_channel(tok):
                     tl = tok.lower()
                     return any(tl == str(c.get('number') or '').lower() or tl in str(c.get('name') or '').lower() for c in permitted_list)
                 non_ch_tokens = [tok for tok in tokens if not matches_any_channel(tok)]
                 fallback_term = ' '.join(non_ch_tokens) if non_ch_tokens else max(tokens, key=len)
-                fb_items, fb_truncated = GUIDE_CACHE.search((revision, config['url']), fallback_term, channel, fetch, refresh=refresh)
+                fb_items, fb_truncated = GUIDE_CACHE.search(
+                    (revision, config['url']), fallback_term, channel, fetch,
+                    refresh=refresh, start_after=start_after, stop_before=stop_before,
+                )
                 filtered = filter_search_events(fb_items, permitted_map, q)
                 if channel:
                     filtered = [e for e in filtered if e.get('channelUuid') == channel]
                 truncated = truncated or fb_truncated
-            elif not filtered and not channel and len(tokens) == 1:
+            elif q and not filtered and not channel and len(tokens) == 1:
                 ql = q.lower()
                 matched_chs = [c for c in permitted_list if ql == str(c.get('number') or '').lower() or ql in str(c.get('name') or '').lower()]
                 if 1 <= len(matched_chs) <= 3:
                     merged, seen = [], set()
                     for ch in matched_chs:
-                        ch_items, ch_truncated = GUIDE_CACHE.search((revision, config['url']), '', ch['id'], fetch, refresh=refresh, limit=100)
+                        ch_items, ch_truncated = GUIDE_CACHE.search(
+                            (revision, config['url']), '', ch['id'], fetch,
+                            refresh=refresh, limit=100, start_after=start_after, stop_before=stop_before,
+                        )
                         truncated = truncated or ch_truncated
                         for row in ch_items:
                             ident = (row.get('channelUuid'), row.get('start'), row.get('stop'), str(row.get('eventId', row.get('title', ''))))
@@ -2282,7 +2291,7 @@ class Handler(BaseHTTPRequestHandler):
             file=ROOT/'web'/path.lstrip('/')
             if not file.is_file():return self.send(404,{'error':'Photo not found.'})
             return self.send(200,file.read_bytes(),'image/jpeg')
-        allowed = {'/retro-player.js':'retro-player.js', '/retro-player.css':'retro-player.css', '/tvh-servers.js':'tvh-servers.js', '/backgrounds.js':'backgrounds.js', '/tv-settings.js':'tv-settings.js', '/recordings.js': 'recordings.js', '/data-remote.js': 'data-remote.js', '/data-settings.js': 'data-settings.js', '/datacast.js': 'datacast.js', '/bml-frame.html': 'bml-frame.html', '/captions.js': 'captions.js', '/': 'index.html', '/app.js': 'app.js', '/translation-ui.js': 'translation-ui.js', '/playback-defaults.js': 'playback-defaults.js', '/reconnect.js': 'reconnect.js', '/player.js': 'player.js', '/player-layout.js': 'player-layout.js', '/ghost.js': 'ghost.js', '/tao-gags.js': 'tao-gags.js', '/catalog.js': 'catalog.js', '/guide.js': 'guide.js', '/guide-ui.js': 'guide-ui.js', '/timezone.js': 'timezone.js', '/access-ui.js': 'access-ui.js', '/channel-access.js': 'channel-access.js', '/style.css': 'style.css',
+        allowed = {'/retro-player.js':'retro-player.js', '/retro-player.css':'retro-player.css', '/tvh-servers.js':'tvh-servers.js', '/backgrounds.js':'backgrounds.js', '/tv-settings.js':'tv-settings.js', '/recordings.js': 'recordings.js', '/data-remote.js': 'data-remote.js', '/data-settings.js': 'data-settings.js', '/datacast.js': 'datacast.js', '/bml-frame.html': 'bml-frame.html', '/captions.js': 'captions.js', '/': 'index.html', '/app.js': 'app.js', '/translation-ui.js': 'translation-ui.js', '/playback-defaults.js': 'playback-defaults.js', '/reconnect.js': 'reconnect.js', '/player.js': 'player.js', '/player-layout.js': 'player-layout.js', '/ghost.js': 'ghost.js', '/tao-gags.js': 'tao-gags.js', '/catalog.js': 'catalog.js', '/guide.js': 'guide.js', '/guide-ui.js': 'guide-ui.js', '/search.js': 'search.js', '/search-ui.js': 'search-ui.js', '/timezone.js': 'timezone.js', '/access-ui.js': 'access-ui.js', '/channel-access.js': 'channel-access.js', '/style.css': 'style.css',
                    '/vendor/hls.min.js': 'vendor/hls.min.js'}
         allowed['/sleep-timer.js'] = 'sleep-timer.js'
         allowed['/sleep-timer.js'] = 'sleep-timer.js'

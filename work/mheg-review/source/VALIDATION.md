@@ -1,3 +1,32 @@
+# iOS guide time input fix & Google-style search page — 2026-12-23 (v0.32.20)
+
+## Scope
+
+- Updated `epg.py` and `server.py` (`guide_search_params`, optional `from`/`to` epoch bounds and filter-only `GET /api/guide/search`, keeping `guide_search_query` backward-compatible, ACL/revision checks, and authenticated `/search.js` + `/search-ui.js` static routes).
+- Added pure UMD model `web/search.js` and DOM controller `web/search-ui.js`; exposed `detail` and `jumpTo` in `web/guide-ui.js`; wired `#/search` routing, `#search-suggest`, `#search-view`, and sidebar link in `web/index.html` and `web/app.js`.
+- Fixed iOS Safari `<input type="time">` / `date` / `datetime-local` right-edge overflow and switched mobile `.guide-toolbar` (`<= 600px`) to a 2-column CSS Grid in `web/style.css`; styled `#search-suggest` and `#search-view` for both `classic` and `hello` themes.
+- Updated `web/locales.js` (`zh-Hant` / `ja`), bumped asset query tags to `?v=gsearch-20261223`, SW cache to `taohub-public-gsearch-20261223` (`tests/test_service_worker.cjs`), displayed version to `v0.32.20`, and added `tests/test_search.cjs` plus new tests in `tests/test_guide.py`.
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- `python3 -m unittest discover -s tests` → **424 tests passed** in 98.739s (**8 skipped**: existing optional real-media/dependency skips).
+- All **28** `tests/*.cjs` Node suites (including new `tests/test_search.cjs`) → **passed**.
+- All **34** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+- From repository root: `python3 -m unittest discover -s tools/tests` → **20 tests passed** in 0.943s.
+- Headless Chrome against real `server.py` (mocked Tvheadend upstream) across `320×568`, `360×780`, `375×812`, `390×844`, `430×932`, `768×1024`, `1280×800` × `classic` / `hello`:
+  - `#guide-time` stayed strictly inside `.guide-toolbar` with `38px` matching height and `overflowX=0` on all **14/14** checks.
+  - `#search-suggest` opened cleanly within viewport bounds (`overflowX=0`) on all **14/14** checks.
+  - `#/search` rendered channel cards, highlighted programme results (`<mark>`), and inline `Custom time…` inputs strictly inside `.gsearch-filters` (`overflowX=0`) on all **14/14** checks.
+  - Verified non-admin/guest saw `0` DVR buttons; authenticated admin at `375×812` saw all **5** direct recording buttons (`● Instant record`, `● Record once`, `↻ Create Autorec…`) with `overflowX=0`.
+
+## Deployment status & remaining / unverified
+
+- **Not deployed** to `home`, `C`, or `NAS` in this turn (source committed and released on GitHub only; awaiting explicit deployment request).
+- Physical iPhone Safari verification of the fixed `<input type="time">` control and touch ergonomics on `#search-suggest` / `#/search` remains pending after deployment.
+
 # Mobile responsive layout fixes — 2026-12-22 (v0.32.19)
 
 ## Scope

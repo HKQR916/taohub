@@ -194,4 +194,33 @@ class GuideHTTPTests(unittest.TestCase):
         res=filter_search_events(ev,ch_map,'101 news')
         self.assertEqual([r['title'] for r in res],['World News'])
 
+    def test_search_time_bounds_and_filter_only_query(self):
+        now=int(self.start)
+        t1=now+3600
+        t2=now+5*3600
+        t3=now+30*3600
+        seen_params=[]
+        def fetch(path,params,**kwargs):
+            seen_params.append(params)
+            return dict(entries=[
+                dict(channelUuid=CHANNEL,title='Morning Show',eventId=41,start=t1,stop=t1+1800),
+                dict(channelUuid=CHANNEL,title='Noon News',eventId=42,start=t2,stop=t2+1800),
+                dict(channelUuid=CHANNEL,title='Tomorrow Drama',eventId=43,start=t3,stop=t3+1800),
+            ],totalCount=3)
+        with patch.object(app,'tvh_json',side_effect=fetch):
+            code,body,_=self.request(f'/api/guide/search?from={now}&to={now+6*3600}',user='viewer')
+        self.assertEqual(code,200)
+        data=json.loads(body)
+        self.assertEqual([e['eventId'] for e in data['events']],[41,42])
+        self.assertNotIn('title',seen_params[0])
+        self.assertEqual(self.request(f'/api/guide/search?from={now+3600}&to={now}',user='viewer')[0],400)
+        self.assertEqual(self.request('/api/guide/search?from=notanumber',user='viewer')[0],400)
+        self.assertEqual(self.request(f'/api/guide/search?from={now}&to={now+20*86400}',user='viewer')[0],400)
+        self.assertEqual(self.request('/api/guide/search',user='viewer')[0],400)
+
+    def test_search_scripts_require_auth(self):
+        for p in ('/search.js','/search-ui.js'):
+            self.assertEqual(self.request(p,user=None)[0],401)
+            self.assertEqual(self.request(p,user='viewer')[0],200)
+
 if __name__=='__main__':unittest.main()
