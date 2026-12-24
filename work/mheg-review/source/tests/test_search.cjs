@@ -84,4 +84,44 @@ assert.deepEqual(parts, [
 const meta = S.highlightParts('Show (HD) [1]', '(hd)');
 assert.equal(meta.some(p => p.match && p.text === '(HD)'), true);
 
-console.log('Search model: ranking, NFKC/leading-zero, scope, time presets, DST 25h day, overnight custom range and safe highlight passed');
+// Simplified / Traditional & HK/TW cross-script channel, programme, filter and highlight matching
+global.TaoZhVariants = require('../web/zh-variants.js');
+const zhChannels = [
+ { id: 'z1', number: 22, name: '鳳凰衛視中文台', tags: ['hk'] },
+ { id: 'z2', number: 81, name: '翡翠臺', tags: ['hk'] },
+ { id: 'z3', number: 91, name: '中央电视台', tags: ['cn'] },
+];
+const zhNow = {
+ z1: { channelUuid: 'z1', title: '午間新聞', summary: '國際財經', start: now - 300, stop: now + 1500 },
+ z3: { channelUuid: 'z3', title: '晚间新闻', summary: '国内资讯', start: now - 300, stop: now + 1500 },
+};
+const zhEvents = [
+ { channelUuid: 'z1', eventId: 101, title: '聖誕特別音樂會', summary: '現場直播', start: now + 3600, stop: now + 7200 },
+ { channelUuid: 'z3', eventId: 102, title: '央视电视剧场', summary: '精彩剧集', start: now + 5400, stop: now + 9000 },
+];
+assert.deepEqual(S.matchChannels(zhChannels, zhNow, { query: '凤凰', now }).map(r => r.channel.id), ['z1']);
+assert.deepEqual(S.matchChannels(zhChannels, zhNow, { query: '翡翠台', now }).map(r => r.channel.id), ['z2']);
+assert.deepEqual(S.matchChannels(zhChannels, zhNow, { query: '電視', now }).map(r => r.channel.id), ['z3']);
+assert.equal(S.matchesChannelFilter(zhChannels[0], '凤凰卫视'), true);
+assert.equal(S.matchesChannelFilter(zhChannels[0], '鳳凰衞視'), true);
+assert.deepEqual(S.matchLiveProgrammes(zhChannels, zhNow, { query: '新闻', now }).map(r => r.channel.id), ['z1', 'z3']);
+assert.deepEqual(S.matchLiveProgrammes(zhChannels, zhNow, { query: '新聞', now }).map(r => r.channel.id), ['z1', 'z3']);
+assert.deepEqual(S.filterProgrammeResults(zhChannels, zhEvents, { query: '圣诞 音乐', now, scope: 'upcoming' }).map(r => r.event.eventId), [101]);
+assert.deepEqual(S.filterProgrammeResults(zhChannels, zhEvents, { query: '電視', now, scope: 'upcoming' }).map(r => r.event.eventId), [102]);
+assert.deepEqual(S.highlightParts('鳳凰衛視中文台', '凤凰'), [
+ { text: '鳳凰', match: true },
+ { text: '衛視中文台', match: false },
+]);
+assert.deepEqual(S.highlightParts('圣诞特别音乐会', '聖誕 音樂'), [
+ { text: '圣诞', match: true },
+ { text: '特别', match: false },
+ { text: '音乐', match: true },
+ { text: '会', match: false },
+]);
+assert.deepEqual(S.highlightParts('鳳凰衞視', '卫'), [
+ { text: '鳳凰', match: false },
+ { text: '衞', match: true },
+ { text: '視', match: false },
+]);
+
+console.log('Search model: ranking, NFKC/leading-zero, scope, time presets, DST 25h day, overnight custom range, S-T cross-script and safe highlight passed');

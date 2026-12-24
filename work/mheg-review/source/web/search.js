@@ -2,8 +2,21 @@
 (function (root) {
  'use strict';
 
+ function resolveZhVariants() {
+  if (root.TaoZhVariants?.foldZh) return root.TaoZhVariants;
+  if (typeof require === 'function') {
+   try { return require('./zh-variants.js'); } catch { return null; }
+  }
+  return null;
+ }
+
+ function foldZh(value) {
+  const zh = resolveZhVariants();
+  return zh ? zh.foldZh(value) : String(value ?? '');
+ }
+
  function normalize(value) {
-  return String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase();
+  return foldZh(String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase());
  }
 
  function stripLeadingZeros(token) {
@@ -257,15 +270,39 @@
   const source = String(text ?? '');
   const tokens = [...new Set(tokenize(query || ''))].sort((a, b) => b.length - a.length);
   if (!source || !tokens.length) return [{ text: source, match: false }];
+  let folded = '';
+  const spans = [];
+  for (let i = 0; i < source.length;) {
+   const cp = String.fromCodePoint(source.codePointAt(i));
+   const next = i + cp.length;
+   const piece = foldZh(cp.normalize('NFKC').toLocaleLowerCase());
+   for (let j = 0; j < piece.length; j++) spans.push([i, next]);
+   folded += piece;
+   i = next;
+  }
   const pattern = new RegExp('(' + tokens.map(escapeRegex).join('|') + ')', 'gi');
+  const rawRanges = [];
+  let m;
+  while ((m = pattern.exec(folded)) !== null) {
+   if (m[0].length === 0) { pattern.lastIndex += 1; continue; }
+   const startSpan = spans[m.index];
+   const endSpan = spans[m.index + m[0].length - 1];
+   if (startSpan && endSpan) rawRanges.push([startSpan[0], endSpan[1]]);
+  }
+  if (!rawRanges.length) return [{ text: source, match: false }];
+  rawRanges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged = [];
+  for (const [start, end] of rawRanges) {
+   const last = merged[merged.length - 1];
+   if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+   else merged.push([start, end]);
+  }
   const parts = [];
   let cursor = 0;
-  let m;
-  while ((m = pattern.exec(source)) !== null) {
-   if (m[0].length === 0) { pattern.lastIndex += 1; continue; }
-   if (m.index > cursor) parts.push({ text: source.slice(cursor, m.index), match: false });
-   parts.push({ text: m[0], match: true });
-   cursor = m.index + m[0].length;
+  for (const [start, end] of merged) {
+   if (start > cursor) parts.push({ text: source.slice(cursor, start), match: false });
+   parts.push({ text: source.slice(start, end), match: true });
+   cursor = end;
   }
   if (cursor < source.length) parts.push({ text: source.slice(cursor), match: false });
   return parts.length ? parts : [{ text: source, match: false }];

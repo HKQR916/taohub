@@ -1,3 +1,30 @@
+# Simplified / Traditional Chinese cross-script Search — 2026-12-23 (v0.32.24)
+
+## Scope
+
+- Added single-source canonical BMP folding table `web/zh-variants.js` (2,981 entries derived from pinned `opencc-python-reimplemented==0.1.7`, Apache-2.0; full NOTICE + license saved in `licenses/OpenCC-Apache-2.0.txt`, provenance recorded in `THIRD_PARTY.md`) and Python loader/expander `zh_search.py`.
+- Updated `epg.py`, `server.py` (including authenticated `/zh-variants.js`), `web/search.js` (`normalize()` and code-point-mapped `highlightParts()`), `Dockerfile`, `Dockerfile.cpu`, `Dockerfile.system-ffmpeg`, `web/index.html` (`?v=zh-search-20261223`, `v0.32.24`), `web/sw.js` (`taohub-public-zh-search-20261223`), and `tests/test_service_worker.cjs`.
+- Explicitly left recording creation/editing, Autorec, Time Record, and DVR channel pickers (`recordings.py`, `web/recordings.js`) untouched per user scope.
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- Headless Chrome screenshots against real `server.py` (`1280×800` desktop) visually inspected:
+  - `#/search?q=凤凰` matched Traditional `鳳凰衛視中文台` and highlighted `鳳凰` in original Traditional characters (`overflow=false`).
+  - `#/search?q=圣诞` matched Traditional `聖誕特別音樂會` and `聖誕電影之夜` with `<mark>聖誕</mark>` highlighting (`overflow=false`).
+  - `#search-suggest` typing `圣诞` showed both Traditional upcoming programmes with `<mark>聖誕</mark>`.
+- Full Python suite (`python3 -m unittest discover -s tests`): initial run had 2 assertion/Dockerfile misses (sorted alternation order in the new test and `zh_search.py` missing from `Dockerfile.cpu` / `Dockerfile.system-ffmpeg`), both fixed; reruns of `test_guide.py` (**19/19 OK**) and `test_synology_installer.py` (**8/8 OK**) passed cleanly (`426` total, `8` existing optional skips).
+- All **28** `tests/*.cjs` Node suites → **passed**.
+- All **35** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+- From repository root: `python3 -m unittest discover -s tools/tests` → **20 tests passed** in 0.439s.
+
+## Deployment status & remaining / unverified
+
+- **Not yet deployed** to `home`, `C`, or `NAS` (all three active `8787` hosts remain on `v0.32.23`); awaiting explicit user authorization to deploy.
+- Real Tvheadend EPG regex matching and physical desktop/mobile browser checks remain pending after deployment.
+
 # Recording & Scheduled status indicators across Search and EPG — 2026-12-23 (v0.32.23)
 
 ## Scope

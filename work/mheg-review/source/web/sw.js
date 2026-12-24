@@ -1,5 +1,5 @@
 'use strict';
-const CACHE='taohub-public-rec-badge-20261223';
+const CACHE='taohub-public-zh-search-20261223';
 const PUBLIC=['/touch-gestures.js','/offline.html','/i18n.js','/locales.js','/icons/icon-192.png','/icons/icon-512.png','/icons/apple-touch-icon.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(c=>c.addAll(PUBLIC)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('harbour-public-')||k.startsWith('taohub-public-')||k.startsWith('taohub-playback-engine-'))&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});

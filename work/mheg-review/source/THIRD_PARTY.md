@@ -148,3 +148,15 @@ The caption font selector references the existing unmodified Noto Sans TC/JP
 and LXGW WenKai OFL assets and local generic families. No new font, vendor,
 license text or media binary is added or modified. Native video players may
 fall back to their own font settings.
+
+## Simplified / Traditional Chinese search folding table (v0.32.24)
+
+`web/zh-variants.js` contains a canonical 2,981-entry BMP single-character
+folding table derived from the already-pinned `opencc-python-reimplemented==0.1.7`
+package (`opencc_python_reimplemented-0.1.7-py2.py3-none-any.whl`, SHA-256
+`41b3b92943c7bed291f448e9c7fad4b577c8c2eae30fcfe5a74edf8818493aa6`, Apache
+License 2.0). Source dictionaries used: `TSCharacters.txt`, `STCharacters.txt`,
+`HKVariants.txt`, `TWVariants.txt`, `HKVariantsRev.txt`, and `TWVariantsRev.txt`.
+`zh_search.py` loads this same table directly for read-only Search and EPG
+queries. The upstream NOTICE and full Apache-2.0 license text are retained in
+`licenses/OpenCC-Apache-2.0.txt`.

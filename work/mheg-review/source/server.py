@@ -36,6 +36,7 @@ import uuid
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from epg import GuideCache, guide_range, guide_search_query, guide_search_params, filter_search_events
+import zh_search
 from access import (session_cookie_value, Access, validate_preferences, client_address, inside,
                     default_channel_access, channel_access_restricted, channel_allowed, filter_channels, DEFAULT_PLAYBACK,
                     ENCODER_PRESETS)
@@ -2182,10 +2183,15 @@ class Handler(BaseHTTPRequestHandler):
             tokens = [tok for tok in q.split() if tok]
             if q and not filtered and len(tokens) >= 2:
                 def matches_any_channel(tok):
-                    tl = tok.lower()
-                    return any(tl == str(c.get('number') or '').lower() or tl in str(c.get('name') or '').lower() for c in permitted_list)
+                    tl = zh_search.fold_zh(tok).lower()
+                    return any(tl == str(c.get('number') or '').lower() or tl in zh_search.fold_zh(c.get('name') or '').lower() for c in permitted_list)
                 non_ch_tokens = [tok for tok in tokens if not matches_any_channel(tok)]
-                fallback_term = ' '.join(non_ch_tokens) if non_ch_tokens else max(tokens, key=len)
+                if non_ch_tokens and len(non_ch_tokens) < len(tokens):
+                    fallback_term = ' '.join(non_ch_tokens)
+                elif non_ch_tokens:
+                    fallback_term = max(non_ch_tokens, key=len)
+                else:
+                    fallback_term = max(tokens, key=len)
                 fb_items, fb_truncated = GUIDE_CACHE.search(
                     (revision, config['url']), fallback_term, channel, fetch,
                     refresh=refresh, start_after=start_after, stop_before=stop_before,
@@ -2195,8 +2201,8 @@ class Handler(BaseHTTPRequestHandler):
                     filtered = [e for e in filtered if e.get('channelUuid') == channel]
                 truncated = truncated or fb_truncated
             elif q and not filtered and not channel and len(tokens) == 1:
-                ql = q.lower()
-                matched_chs = [c for c in permitted_list if ql == str(c.get('number') or '').lower() or ql in str(c.get('name') or '').lower()]
+                ql = zh_search.fold_zh(q).lower()
+                matched_chs = [c for c in permitted_list if ql == str(c.get('number') or '').lower() or ql in zh_search.fold_zh(c.get('name') or '').lower()]
                 if 1 <= len(matched_chs) <= 3:
                     merged, seen = [], set()
                     for ch in matched_chs:
@@ -2291,7 +2297,7 @@ class Handler(BaseHTTPRequestHandler):
             file=ROOT/'web'/path.lstrip('/')
             if not file.is_file():return self.send(404,{'error':'Photo not found.'})
             return self.send(200,file.read_bytes(),'image/jpeg')
-        allowed = {'/retro-player.js':'retro-player.js', '/retro-player.css':'retro-player.css', '/tvh-servers.js':'tvh-servers.js', '/backgrounds.js':'backgrounds.js', '/tv-settings.js':'tv-settings.js', '/recordings.js': 'recordings.js', '/data-remote.js': 'data-remote.js', '/data-settings.js': 'data-settings.js', '/datacast.js': 'datacast.js', '/bml-frame.html': 'bml-frame.html', '/captions.js': 'captions.js', '/': 'index.html', '/app.js': 'app.js', '/translation-ui.js': 'translation-ui.js', '/playback-defaults.js': 'playback-defaults.js', '/reconnect.js': 'reconnect.js', '/player.js': 'player.js', '/player-layout.js': 'player-layout.js', '/ghost.js': 'ghost.js', '/tao-gags.js': 'tao-gags.js', '/catalog.js': 'catalog.js', '/guide.js': 'guide.js', '/guide-ui.js': 'guide-ui.js', '/search.js': 'search.js', '/search-ui.js': 'search-ui.js', '/timezone.js': 'timezone.js', '/access-ui.js': 'access-ui.js', '/channel-access.js': 'channel-access.js', '/style.css': 'style.css',
+        allowed = {'/retro-player.js':'retro-player.js', '/retro-player.css':'retro-player.css', '/tvh-servers.js':'tvh-servers.js', '/backgrounds.js':'backgrounds.js', '/tv-settings.js':'tv-settings.js', '/recordings.js': 'recordings.js', '/data-remote.js': 'data-remote.js', '/data-settings.js': 'data-settings.js', '/datacast.js': 'datacast.js', '/bml-frame.html': 'bml-frame.html', '/captions.js': 'captions.js', '/': 'index.html', '/app.js': 'app.js', '/translation-ui.js': 'translation-ui.js', '/playback-defaults.js': 'playback-defaults.js', '/reconnect.js': 'reconnect.js', '/player.js': 'player.js', '/player-layout.js': 'player-layout.js', '/ghost.js': 'ghost.js', '/tao-gags.js': 'tao-gags.js', '/catalog.js': 'catalog.js', '/guide.js': 'guide.js', '/guide-ui.js': 'guide-ui.js', '/zh-variants.js': 'zh-variants.js', '/search.js': 'search.js', '/search-ui.js': 'search-ui.js', '/timezone.js': 'timezone.js', '/access-ui.js': 'access-ui.js', '/channel-access.js': 'channel-access.js', '/style.css': 'style.css',
                    '/vendor/hls.min.js': 'vendor/hls.min.js'}
         allowed['/sleep-timer.js'] = 'sleep-timer.js'
         allowed['/sleep-timer.js'] = 'sleep-timer.js'

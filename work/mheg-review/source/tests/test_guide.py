@@ -260,4 +260,70 @@ class GuideHTTPTests(unittest.TestCase):
             mgmt.assert_called_once()
             clear_cache.assert_called_once()
 
+    def test_zh_cross_script_folding_regex_cache_and_auth(self):
+        import re as regex_mod
+        import zh_search
+        self.assertEqual(zh_search.build_tvh_regex('NHK News (HD)'), escape_tvh_regex('NHK News (HD)'))
+        pat_simp = zh_search.build_tvh_regex('圣诞')
+        pat_trad = zh_search.build_tvh_regex('聖誕')
+        self.assertEqual(pat_simp, pat_trad)
+        self.assertEqual(pat_simp, '(圣|聖)(誕|诞)')
+        for a, b, c in [('凤凰卫视', '鳳凰衛視', '鳳凰衞視'), ('台湾', '台灣', '臺灣')]:
+            self.assertEqual(zh_search.fold_zh(a), zh_search.fold_zh(b))
+            self.assertEqual(zh_search.fold_zh(b), zh_search.fold_zh(c))
+            rx = regex_mod.compile(zh_search.build_tvh_regex(a))
+            self.assertIsNotNone(rx.search(b))
+            self.assertIsNotNone(rx.search(c))
+        long_q = '聖誕特別音樂會' * 10
+        long_rx = zh_search.build_tvh_regex(long_q)
+        self.assertLessEqual(len(long_rx), 512)
+        self.assertIn(long_q, long_rx)
+        self.assertIn(zh_search.fold_zh(long_q), long_rx)
+
+        # Shared cache entry across Simplified / Traditional
+        future = self.start + 2 * 86400
+        seen = []
+        rows = [
+            dict(channelUuid=CHANNEL, title='聖誕特別音樂會', summary='現場直播', eventId=71, start=future, stop=future + 3600),
+            dict(channelUuid=CHANNEL, title='午間新聞', summary='香港及國際新聞', eventId=72, start=future + 3600, stop=future + 5400),
+            dict(channelUuid=CHANNEL, title='中央电视台新闻联播', summary='晚间新闻', eventId=73, start=future + 5400, stop=future + 7200),
+        ]
+        def fetch(path, params, **kwargs):
+            seen.append(params.get('title', ''))
+            pat = params.get('title', '')
+            if not pat:
+                return dict(entries=rows, totalCount=len(rows))
+            rx = regex_mod.compile(pat, regex_mod.IGNORECASE)
+            matched = [r for r in rows if rx.search(r['title']) or rx.search(r.get('summary', ''))]
+            return dict(entries=matched, totalCount=len(matched))
+        orig_channels = self.access.config['accounts'][1]['channel_access']
+        self.assertEqual(self.request('/zh-variants.js', user=None)[0], 401)
+        self.assertEqual(self.request('/zh-variants.js', user='viewer')[0], 200)
+        from urllib.parse import quote
+        with patch.object(app, 'tvh_json', side_effect=fetch):
+            c1, b1, _ = self.request('/api/guide/search?q=' + quote('圣诞'), user='viewer')
+            c2, b2, _ = self.request('/api/guide/search?q=' + quote('聖誕'), user='viewer')
+            c3, b3, _ = self.request('/api/guide/search?q=' + quote('圣诞 音乐'), user='viewer')
+            c4, b4, _ = self.request('/api/guide/search?q=' + quote('電視'), user='viewer')
+            c5, b5, _ = self.request('/api/guide/search?q=' + quote('新闻'), user='viewer')
+        self.assertEqual((c1, c2, c3, c4, c5), (200, 200, 200, 200, 200))
+        self.assertEqual([e['eventId'] for e in json.loads(b1)['events']], [71])
+        self.assertEqual([e['eventId'] for e in json.loads(b2)['events']], [71])
+        self.assertEqual([e['eventId'] for e in json.loads(b3)['events']], [71])
+        self.assertEqual([e['eventId'] for e in json.loads(b4)['events']], [73])
+        self.assertEqual([e['eventId'] for e in json.loads(b5)['events']], [72, 73])
+        # First two queries ('圣诞' & '聖誕') share the exact same cache entry
+        self.assertEqual(seen[0], '(圣|聖)(誕|诞)')
+        self.assertEqual(seen.count('(圣|聖)(誕|诞)'), 1)
+        self.assertEqual(orig_channels, self.access.config['accounts'][1]['channel_access'])
+
+        # Simplified channel-name query matches Traditional channel name via fallback
+        trad_ch = dict(id=CHANNEL, uuid=CHANNEL, name='鳳凰衛視中文台', number=22, enabled=True, tags=['hk'])
+        with patch.object(app.Handler, 'permitted_channels', return_value=[trad_ch]), \
+             patch.object(app, 'tvh_json', side_effect=lambda p, params, **kw: dict(entries=rows if not params.get('title') else [], totalCount=len(rows) if not params.get('title') else 0)):
+            app.GUIDE_CACHE.clear()
+            cf, bf, _ = self.request('/api/guide/search?q=' + quote('凤凰'), user='viewer')
+        self.assertEqual(cf, 200)
+        self.assertEqual(len(json.loads(bf)['events']), 3)
+
 if __name__=='__main__':unittest.main()

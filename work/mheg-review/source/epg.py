@@ -12,6 +12,7 @@ import threading
 import time
 from zoneinfo import ZoneInfo
 import timezone_settings
+import zh_search
 
 
 def escape_tvh_regex(text):
@@ -55,7 +56,7 @@ def guide_search_params(query):
 
 
 def filter_search_events(events, channels_by_id, query_text):
-    tokens = [tok for tok in str(query_text or '').strip().lower().split() if tok]
+    tokens = [tok for tok in zh_search.fold_zh(query_text).strip().lower().split() if tok]
     if not tokens:
         return [e for e in events if e.get('channelUuid') in channels_by_id]
     matched = []
@@ -64,13 +65,13 @@ def filter_search_events(events, channels_by_id, query_text):
         ch = channels_by_id.get(ch_id)
         if not ch:
             continue
-        haystack = ' '.join(str(v or '') for v in (
+        haystack = zh_search.fold_zh(' '.join(str(v or '') for v in (
             row.get('title'),
             row.get('summary'),
             row.get('description'),
             ch.get('name'),
             ch.get('number'),
-        )).lower()
+        ))).lower()
         if all(tok in haystack for tok in tokens):
             matched.append(row)
     return matched
@@ -116,7 +117,7 @@ class GuideCache:
 
     def search(self, source, query_text, channel, fetch, now=None, refresh=False, limit=500, start_after=None, stop_before=None):
         term = str(query_text or '').strip()
-        term_norm = term.lower()
+        term_norm = zh_search.fold_zh(term).lower()
         now_bucket = int((time.time() if now is None else now) // 60) * 60
         start_bucket = None if start_after is None else int(start_after // 60) * 60
         stop_bucket = None if stop_before is None else int(stop_before // 60) * 60
@@ -165,7 +166,7 @@ class GuideCache:
             'filter': json.dumps(filters),
         }
         if term:
-            params['title'] = escape_tvh_regex(term)
+            params['title'] = zh_search.build_tvh_regex(term)
             params['fulltext'] = 1
         if channel:
             params['channel'] = channel
