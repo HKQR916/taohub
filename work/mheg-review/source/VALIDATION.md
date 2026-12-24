@@ -1,3 +1,34 @@
+# Fix `.global-search` CSS selector leak in `#search-suggest` — 2026-12-23 (v0.32.21)
+
+## Scope
+
+- Scoped `.global-search input` and `.global-search button` rules in `web/style.css` to direct children (`.global-search>input`, `.global-search>button`, `.global-search>button:hover`) so topbar submit button styles no longer leak onto `#search-suggest` pills or suggestion rows, and set `.search-suggest` border to `#3f3f3f`.
+- Bumped `/style.css?v=gsearch-20261223b`, `#tao-version` and `.about-version` to `v0.32.21` in `web/index.html`, and SW cache to `taohub-public-gsearch-20261223b` in `web/sw.js` and `tests/test_service_worker.cjs`.
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (unless noted otherwise):
+
+- Headless Chrome screenshots against real `server.py` (`1280×800` desktop and `390×844` mobile) visually inspected: `#search-suggest` pills (`29px` tall, `11px` font), full-width action row (`355px` desktop / `348px` mobile, dark background, `overflowX=0`), channel rows, and `#/search` Search Result Page render cleanly with no leaked button styling.
+- `python3 -m unittest discover -s tests` → **424 tests passed** in 76.592s (**8 skipped**: existing optional real-media/dependency skips).
+- All **28** `tests/*.cjs` Node suites → **passed**.
+- All **34** `web/*.js` files (`node --check`) → **passed**.
+- `bash -n install.sh` → **passed** (exit `0`).
+- From repository root: `python3 -m unittest discover -s tools/tests` → **20 tests passed** in 0.499s.
+
+## Deployed & verified hosts (`home`, `C`, `NAS`, port `8787` instances only)
+
+- Per-host candidate image checks (`home`, `C`, `NAS`): `tests/test_service_worker.cjs`, `tests/test_search.cjs`, and `tests/test_i18n.cjs` **passed** on each host.
+- Post-activation container verification (`home` `settings_preserved=13`, `C` `settings_preserved=13`, `NAS` `settings_preserved=4`):
+  - `runtime_preserved=true`, `payload_hashes=4`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`.
+- External HTTP/HTTPS checks across all 5 endpoints (LAN + Tailscale for `home` and `C`, LAN for `NAS`):
+  - HTTP `200` on `/`, `/sw.js` (`taohub-public-gsearch-20261223b`), and `/style.css?v=gsearch-20261223b` (`.global-search>button`).
+  - HTTP `401` on anonymous `/api/me`, `/api/guide/search`, `/search.js`, and `/search-ui.js`.
+
+## Remaining / unverified
+
+- Confirm updated popover appearance on physical iPhone Safari / desktop browser after refreshing cached assets.
+
 # iOS guide time input fix & Google-style search page — 2026-12-23 (v0.32.20)
 
 ## Scope

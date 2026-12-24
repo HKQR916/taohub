@@ -1,3 +1,9 @@
+### v0.32.21 — Fix `.global-search` CSS selector leak inside search suggestion popover
+
+- Scoped `.global-search input` and `.global-search button` rules in `web/style.css` to direct children (`.global-search>input`, `.global-search>button`, `.global-search>button:hover`) so the topbar search button styling (`width: 54px`, orange background, `font-size: 26px`) no longer leaks onto scope pills or suggestion rows inside `#search-suggest`.
+- Strengthened the `.search-suggest` border (`#3f3f3f`) in classic dark theme for clearer separation over dark backgrounds.
+- Bumped stylesheet query tag to `/style.css?v=gsearch-20261223b`, SW cache to `taohub-public-gsearch-20261223b` (`tests/test_service_worker.cjs`), and displayed version to `v0.32.21` (`#tao-version` and `.about-version`).
+
 ### v0.32.20 — Fix iOS guide time input overflow and add Google-style search bar & Search Result Page
 
 - **iOS Safari date/time input sizing fix (`web/style.css`)**: Added `-webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box;` and left-aligned `::-webkit-date-and-time-value` for `time`, `date`, and `datetime-local` inputs, and converted `.guide-toolbar` at `<= 600px` into a strict two-column CSS Grid (`minmax(0, 1fr) minmax(0, 1fr)`) so `#guide-time` no longer overflows past the right border on iPhone Safari.

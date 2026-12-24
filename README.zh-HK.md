@@ -250,7 +250,7 @@ curl --fail --location --proto '=https' --tlsv1.2 https://github.com/HKQR916/tao
 - [驗證記錄及已知限制](work/mheg-review/source/VALIDATION.md)
 - [開發規則](AGENTS.md) · [公開交接](HANDOFF.md) · [GitHub 同步](GITHUB-SYNC.md)
 
-應用來源、測試同 Docker 建置全部擺喺 `work/mheg-review/source/`，記住保留呢個目錄結構呀～呢份導覽以 v0.32.20 來源快照為準；上面啲截圖都係示範環境畫面，唔代表你收睇嘅所有頻道或者裝置都一定通過相容性認證。
+應用來源、測試同 Docker 建置全部擺喺 `work/mheg-review/source/`，記住保留呢個目錄結構呀～呢份導覽以 v0.32.21 來源快照為準；上面啲截圖都係示範環境畫面，唔代表你收睇嘅所有頻道或者裝置都一定通過相容性認證。
 
 ## 鳴謝及授權說明
 

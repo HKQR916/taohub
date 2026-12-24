@@ -252,7 +252,7 @@ curl --fail --location --proto '=https' --tlsv1.2 https://github.com/HKQR916/tao
 - [検証記録と既知の制限](work/mheg-review/source/VALIDATION.md)
 - [開発規則](AGENTS.md) · [公開引き継ぎ](HANDOFF.md) · [GitHub 同期](GITHUB-SYNC.md)
 
-アプリ本体、テスト、Docker ビルドは全部 `work/mheg-review/source/` の中にあるから、このディレクトリー構成はそのまま大事にしておいてね！ この紹介ページは v0.32.20 のソーススナップショットに合わせて書いてあるよ。スクリーンショットは動作例だから、すべてのチャンネルや端末での動作を保証するものではないからね。
+アプリ本体、テスト、Docker ビルドは全部 `work/mheg-review/source/` の中にあるから、このディレクトリー構成はそのまま大事にしておいてね！ この紹介ページは v0.32.21 のソーススナップショットに合わせて書いてあるよ。スクリーンショットは動作例だから、すべてのチャンネルや端末での動作を保証するものではないからね。
 
 ## 謝辞とライセンスに関する注記
 

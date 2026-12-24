@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.20. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.21. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,13 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.21 — 2026-12-23
+
+- **Fixed `.global-search` CSS leak in `#search-suggest` (`web/style.css`, `web/index.html`, `web/sw.js`, `tests/test_service_worker.cjs`)**:
+  - Changed `.global-search input` and `.global-search button` selectors to direct children (`.global-search>input`, `.global-search>button`, `.global-search>button:hover`) so scope pills and suggestion rows inside `#search-suggest` no longer inherit the topbar submit button's `54px` width, orange fill, or `26px` font size.
+  - Updated `.search-suggest` border to `#3f3f3f` for classic dark theme contrast, bumped `/style.css?v=gsearch-20261223b`, SW cache `taohub-public-gsearch-20261223b`, and version `v0.32.21`.
+- **Verified**: Visually inspected headless Chrome screenshots of `#search-suggest` and `#/search` on desktop (`1280×800`) and mobile (`390×844`) against real `server.py`; local `424` Python tests OK (`8` optional skips), `28` Node suites, `34` `web/*.js` syntax checks, `bash -n install.sh`, `20` `tools/tests` OK; deployed & verified across `home`, `C`, and `NAS` port `8787` instances (`payload_hashes=4`, `runtime_preserved=true`, `media_unchanged=true`, `other_instances_unchanged=true`, `http=200`, `anonymous_management=401`) and all 5 external endpoints.
 
 ## v0.32.20 — 2026-12-23
 
