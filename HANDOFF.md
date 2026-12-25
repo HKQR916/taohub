@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.26. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.27. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,15 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.27 — 2026-12-24
+
+- **480p 25/30fps & 480p 50/60fps 1 Mbps HQ presets (`access.py`, `server.py`, `web/index.html`, `web/app.js`, `web/locales.js`, `web/sw.js`)**:
+  - Added `sd_smooth` (`480p 50/60fps · 1 Mbps HQ`) and `sd_low` (`480p 25/30fps · 1 Mbps HQ`), both supporting H.264 (default) and H.265/HEVC, rejecting `copy`, capping `854×480` / `<=1000 kbps` / `96 kbps` AAC, and respecting account limits and explicit global presets.
+  - Applied HQ scaling (`scale_vaapi=...:mode=hq` / CPU `lanczos`), VAAPI `-bf 2` (translation still forces `-bf 0`) + auto `h264_vaapi` `-quality 1`, CPU `fast`/`veryfast` auto presets + `-aq-mode 2` / `:aq-mode=2`, and 3s VBV buffer (`bufsize = bitrate_kbps * 3`).
+  - Bumped asset tags to `?v=sd1m-20261224`, SW cache to `taohub-public-sd1m-20261224`, and displayed version to `v0.32.27`.
+- **Verified locally**: `431` Python tests OK (`8` optional skips) in `94.808s`, `28` Node suites, `35` `web/*.js` syntax checks, `bash -n install.sh`, `20` `tools/tests` OK. VAAPI `h264_vaapi`/`hevc_vaapi` `-bf 2` + `mode=hq` probe passed on `home`, `C`, and `NAS` before implementation.
+- **Pending**: Not deployed to `home`, `C`, or `NAS` yet.
 
 ## v0.32.26 — 2026-12-24
 

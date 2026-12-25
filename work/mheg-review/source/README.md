@@ -1,3 +1,14 @@
+### v0.32.27 — 480p 25/30fps and 480p 50/60fps 1 Mbps HQ playback presets
+
+- **Two new quality-tuned 1 Mbps presets (`access.py`, `server.py`, `web/index.html`, `web/app.js`, `web/locales.js`)**:
+  - **`sd_smooth` (`480p 50/60fps · 1 Mbps HQ`)**: Scales cleanly to `854×480`, preserves field-rate `50 / 59.94 / 60 fps` motion (capped at `60 fps`), caps video at `1000 kbps`, and encodes audio at `96 kbps` AAC.
+  - **`sd_low` (`480p 25/30fps · 1 Mbps HQ`)**: Scales cleanly to `854×480`, runs at single-frame `25 / 29.97 / 30 fps` (`send_frame` for interlaced, `none` for progressive), caps video at `1000 kbps`, and encodes audio at `96 kbps` AAC.
+- **Higher efficiency at 1 Mbps (supports H.264 default & H.265/HEVC)**:
+  - **Intel VAAPI**: Uses `scale_vaapi=...:mode=hq`, `-bf 2` (bilingual translation still overrides to `-bf 0`), `-quality 1` when `h264` quality is `auto` (explicit global `vaapi_quality` honored), and a 3-second VBV buffer (`bufsize = bitrate_kbps * 3`).
+  - **CPU (`libx264` / `libx265`)**: Uses Lanczos scaling, adaptive quantization (`-aq-mode 2` / `:aq-mode=2`), `fast` (`h264`) or `veryfast` (`h265`) when global `cpu_preset` is `auto` (explicit global preset honored), and a 3-second VBV buffer.
+  - Both modes reject `Original video (copy)` and continue enforcing account limits (`max_bitrate_kbps`, `max_height`, `max_fps`, allowed codecs).
+- Bumped asset query tags to `?v=sd1m-20261224` (`locales.js`, `app.js`), SW cache to `taohub-public-sd1m-20261224` (`tests/test_service_worker.cjs`), and displayed version to `v0.32.27`.
+
 ### v0.32.26 — DVB subtitle timing/canvas fixes, 1seg mode & High quality H.264 preset
 
 - **Friend `.bat` audit**: Confirmed `-pre_buffer_queue_size` and `-sync_start_time` do not exist in TaoHub's `ffmpeg 7.1.5-taohub-arib-clear-2` or upstream FFmpeg 8.0.1 and are never passed. Real broadcast diagnostics showed DVB subtitle PES packets arriving `0.43s–0.91s` late behind video (previously bypassing interleaving on recordings), and forcing `-canvas_size 720x576` when opening packets lacked subtitles clipped/dropped `1920×1080` HD DVB subtitles below `y=576`.

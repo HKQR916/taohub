@@ -145,7 +145,8 @@ class ServerTests(unittest.TestCase):
                              {'mode':'copy','subtitle':0}, {'codec':'h266'},
                              {'bitrate_kbps':499}, {'bitrate_kbps':40001}, {'bitrate_kbps':True},
                              {'compatibility':'unknown'}, {'compatibility':'ios','mode':'copy'},
-                             {'compatibility':'oneseg','mode':'copy'}, {'compatibility':'hq','mode':'copy'}):
+                             {'compatibility':'oneseg','mode':'copy'}, {'compatibility':'hq','mode':'copy'},
+                             {'compatibility':'sd_low','mode':'copy'}, {'compatibility':'sd_smooth','mode':'copy'}):
                 code, _ = self.request('/api/play', {'channel':CHANNEL, **settings})
                 self.assertEqual(code, 400)
             playback.assert_not_called()
@@ -493,6 +494,85 @@ class ServerTests(unittest.TestCase):
                                         (3.25,True),(4.5,False),(5.25,True),(6.25,False)]:
                     frame=pixels[int(seconds*4)*14400:(int(seconds*4)+1)*14400]
                     self.assertEqual(max(frame)>40,visible,(compatibility,seconds))
+
+    def test_sd_1mbps_hq_modes_options_commands_limits_and_media(self):
+        from access import Access, DEFAULT_LIMITS
+        with tempfile.TemporaryDirectory() as td:
+            acc=Access(td);acc.config['enabled']=False
+            with patch.object(app,'ACCESS',acc),patch.object(app,'intel_bob_capability',return_value={'available':False}):
+                # PAL, NTSC, and progressive frame-rate mapping
+                for src_rate, interlaced, low_want, low_deint, smooth_want, smooth_deint in [
+                    ('25/1', True, '25', 'send_frame', '50', 'send_field'),
+                    ('30000/1001', True, '30000/1001', 'send_frame', '60000/1001', 'send_field'),
+                    ('50/1', False, '25', 'none', '50', 'none'),
+                    ('60000/1001', False, '30000/1001', 'none', '60000/1001', 'none'),
+                ]:
+                    info={'subtitles':[],'width':1920,'height':1080,'source_frame_rate':src_rate,'scan_known':True,'interlaced':interlaced}
+                    low=app.playback_options({'mode':'cpu','compatibility':'sd_low','codec':'h264','bitrate_kbps':8000,'frame_rate':'50'},info,{'limits':DEFAULT_LIMITS},{})
+                    self.assertEqual((low['frame_rate'],low['processing']['deinterlace'],low['bitrate_kbps'],low['max_height'],low['codec']),(low_want,low_deint,1000,480,'h264'))
+                    sm=app.playback_options({'mode':'cpu','compatibility':'sd_smooth','codec':'h265','bitrate_kbps':8000,'frame_rate':'25'},info,{'limits':DEFAULT_LIMITS},{})
+                    self.assertEqual((sm['frame_rate'],sm['processing']['deinterlace'],sm['bitrate_kbps'],sm['max_height'],sm['codec']),(smooth_want,smooth_deint,1000,480,'h265'))
+                # Account limits clamp bitrate, height, fps, and allow h265-only accounts
+                acc.config['enabled']=True
+                info={'subtitles':[],'width':1920,'height':1080,'source_frame_rate':'25/1','scan_known':True,'interlaced':True}
+                capped=app.playback_options({'mode':'cpu','compatibility':'sd_smooth','codec':'h265','bitrate_kbps':8000},
+                    info,{'limits':{**DEFAULT_LIMITS,'max_bitrate_kbps':600,'max_height':360,'max_fps':25,'codecs':['h265']}},{})
+                self.assertEqual((capped['codec'],capped['bitrate_kbps'],capped['max_height'],capped['frame_rate']),('h265',600,360,'25'))
+
+        # Verify VAAPI flags (HQ scale, B-frames, quality=1 for h264 auto, translation -bf 0 override)
+        va=app.command(Path('/tmp'),'vaapi',deinterlacer='vaapi_bob',frame_rate='50',bitrate_kbps=1000,max_height=480,
+                       processing={'deinterlace':'send_field'},compatibility='sd_smooth',codec='h264')
+        self.assertIn(':mode=hq:format=nv12',va[va.index('-vf')+1])
+        self.assertEqual(va[va.index('-bf')+1],'2')
+        self.assertEqual(va[va.index('-quality')+1],'1')
+        self.assertEqual(va[va.index('-bufsize')+1],'3000k')
+        self.assertEqual(va[va.index('-b:a')+1],'96k')
+        # hevc_vaapi auto omits -quality; explicit vaapi_quality is honored
+        va_hevc=app.command(Path('/tmp'),'vaapi',deinterlacer='vaapi_bob',frame_rate='50',bitrate_kbps=1000,max_height=480,
+                            processing={'deinterlace':'send_field'},compatibility='sd_smooth',codec='h265')
+        self.assertNotIn('-quality',va_hevc)
+        va_exp=app.command(Path('/tmp'),'vaapi',deinterlacer='vaapi_bob',frame_rate='50',bitrate_kbps=1000,max_height=480,
+                           processing={'deinterlace':'send_field'},compatibility='sd_smooth',codec='h265',vaapi_quality=3)
+        self.assertEqual(va_exp[va_exp.index('-quality')+1],'3')
+        # Bilingual translation keeps -bf 0 override
+        va_tr=app.command(Path('/tmp'),'vaapi',deinterlacer='vaapi_bob',frame_rate='50',bitrate_kbps=1000,max_height=480,
+                          processing={'deinterlace':'send_field'},compatibility='sd_smooth',codec='h264',translation=(1,{}))
+        self.assertEqual(va_tr[len(va_tr)-1 - va_tr[::-1].index('-bf') + 1],'0')
+
+        # Verify CPU flags (lanczos, fast/veryfast auto, aq-mode=2, explicit cpu_preset honored)
+        cp=app.command(Path('/tmp'),'cpu',frame_rate='25',bitrate_kbps=1000,max_height=480,
+                       processing={'deinterlace':'send_frame'},compatibility='sd_low',codec='h264')
+        self.assertIn(':flags=lanczos',cp[cp.index('-vf')+1])
+        self.assertEqual(cp[cp.index('-preset')+1],'fast')
+        self.assertEqual(cp[cp.index('-aq-mode')+1],'2')
+        self.assertEqual(cp[cp.index('-bufsize')+1],'3000k')
+        self.assertEqual(cp[cp.index('-b:a')+1],'96k')
+        cp_hevc=app.command(Path('/tmp'),'cpu',frame_rate='25',bitrate_kbps=1000,max_height=480,
+                            processing={'deinterlace':'send_frame'},compatibility='sd_low',codec='h265')
+        self.assertEqual(cp_hevc[cp_hevc.index('-preset')+1],'veryfast')
+        self.assertIn(':aq-mode=2',cp_hevc[cp_hevc.index('-x265-params')+1])
+        cp_exp=app.command(Path('/tmp'),'cpu',frame_rate='25',bitrate_kbps=1000,max_height=480,
+                           processing={'deinterlace':'send_frame'},compatibility='sd_low',codec='h264',cpu_preset='medium')
+        self.assertEqual(cp_exp[cp_exp.index('-preset')+1],'medium')
+
+        if shutil.which('ffmpeg') and shutil.which('ffprobe'):
+            with tempfile.TemporaryDirectory() as td:
+                folder=Path(td);source=folder/'src25i.ts'
+                subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','testsrc2=size=720x576:rate=50:duration=2',
+                    '-f','lavfi','-i','sine=frequency=440:duration=2','-vf','tinterlace=interleave_top',
+                    '-c:v','mpeg2video','-flags','+ildct+ilme','-top','1','-c:a','ac3','-f','mpegts',str(source)],check=True,timeout=20)
+                for compat, want_fps, deint in [('sd_low','25/1','send_frame'),('sd_smooth','50/1','send_field')]:
+                    out=folder/compat;out.mkdir()
+                    args=app.command(out,'cpu',frame_rate=want_fps.split('/')[0],bitrate_kbps=1000,max_height=480,
+                                     processing={'deinterlace':deint},compatibility=compat,codec='h264')
+                    args[args.index('pipe:0')]=str(source)
+                    subprocess.run(args,check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=25)
+                    self.assertTrue((out/'init.mp4').exists())
+                    self.assertTrue((out/'master.m3u8').exists())
+                    streams=json.loads(subprocess.check_output(['ffprobe','-v','quiet','-show_streams','-of','json',str(out/'index.m3u8')]))['streams']
+                    v=next(s for s in streams if s['codec_type']=='video');a=next(s for s in streams if s['codec_type']=='audio')
+                    self.assertEqual((v['codec_name'],v['profile'],v['width'],v['height'],v['avg_frame_rate']),('h264','High',854,480,want_fps))
+                    self.assertEqual((a['codec_name'],a['sample_rate']),('aac','48000'))
 
     def test_oneseg_and_hq_modes_api_commands_and_limits(self):
         info={'subtitles':[{'index':0,'codec':'dvb_subtitle','canvas':None}],

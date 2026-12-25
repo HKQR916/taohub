@@ -934,7 +934,7 @@ def playback_options(body, info, principal, headers):
         raise ValueError('Invalid maximum video height.')
     if (mode not in ('vaapi', 'cpu', 'copy') or not 0 <= audio <= 7
             or requested_rate not in ('auto', '25', '50', '30', '60', '30000/1001', '60000/1001')
-            or codec not in ('h264', 'h265', 'audio') or compatibility not in ('standard', 'hq', 'ios', 'oneseg') or isinstance(bitrate_kbps, bool)
+            or codec not in ('h264', 'h265', 'audio') or compatibility not in ('standard', 'hq', 'ios', 'sd_smooth', 'sd_low', 'oneseg') or isinstance(bitrate_kbps, bool)
             or not isinstance(bitrate_kbps, int) or not 500 <= bitrate_kbps <= 40000):
         raise ValueError('Invalid playback settings.')
     if subtitle is not None:
@@ -970,7 +970,7 @@ def playback_options(body, info, principal, headers):
             deinterlacer = 'bwdif'
     if audio_only:
         mode, subtitle = 'audio', None
-    elif compatibility in ('ios', 'oneseg', 'hq') and mode == 'copy':
+    elif compatibility in ('ios', 'oneseg', 'hq', 'sd_low', 'sd_smooth') and mode == 'copy':
         raise ValueError('This playback mode requires Intel or CPU video processing.')
     if info.get('audio_tracks') and audio >= info['audio_tracks']:
         raise ValueError('This audio track is unavailable. Select another audio track.')
@@ -985,6 +985,27 @@ def playback_options(body, info, principal, headers):
         codec, bitrate_kbps = 'h264', min(bitrate_kbps, 350)
         max_height = min(max_height, 180) if max_height else 180
         processing = {'deinterlace': 'send_frame' if info.get('interlaced') else 'none', 'frame_rate': '15'}
+    elif compatibility == 'sd_low' and processing:
+        bitrate_kbps = min(bitrate_kbps, 1000)
+        max_height = min(max_height, 480) if max_height else 480
+        src = Fraction(info['source_frame_rate']) if info.get('source_frame_rate') else None
+        if src is not None:
+            if info.get('interlaced'):
+                target, deint = src / 2 if src > 30 else src, 'send_frame'
+            else:
+                target, deint = src / 2 if src > 30 else src, 'none'
+        else:
+            cur = Fraction(processing['frame_rate'])
+            target = cur / 2 if cur > 30 else cur
+            deint = 'none' if info.get('scan_known') and not info.get('interlaced') else 'send_frame'
+        processing = {**processing, 'frame_rate': str(target), 'deinterlace': deint}
+    elif compatibility == 'sd_smooth' and processing:
+        bitrate_kbps = min(bitrate_kbps, 1000)
+        max_height = min(max_height, 480) if max_height else 480
+        if info.get('source_frame_rate') and info.get('scan_known'):
+            processing = resolve_processing(info, 'auto')
+        if Fraction(processing['frame_rate']) > 60:
+            processing = resolve_processing(info, '60')
     policy = principal['limits']
     if ACCESS.config['enabled']:
         if mode != 'audio' and compatibility in ('ios', 'oneseg', 'hq') and 'h264' not in policy['codecs']:
@@ -1120,13 +1141,15 @@ def command(folder, mode, audio=0, frame_rate=50, subtitle=None, canvas=None,
     pixel_format = 'format=nv12,hwupload' if mode == 'vaapi' else 'format=yuv420p'
     # Stretch the complete picture, including burned-in captions, to 16:9.
     # Encode this geometry so native fullscreen and external HLS players agree.
-    ceiling = min(max_height or 8192, 180 if compatibility == 'oneseg' else 720 if compatibility == 'ios' else 8192)
+    sd_hq = compatibility in ('sd_low', 'sd_smooth')
+    ceiling = min(max_height or 8192, 180 if compatibility == 'oneseg' else 480 if sd_hq else 720 if compatibility == 'ios' else 8192)
     height = f'min(ih,{ceiling})' if ceiling < 8192 else 'ih'
-    scale_flags = ':flags=lanczos' if compatibility == 'hq' else ''
+    scale_flags = ':flags=lanczos' if compatibility in ('hq', 'sd_low', 'sd_smooth') else ''
     scale = (f"scale=w='round(oh*16/9/2)*2':h='trunc({height}/2)*2'{scale_flags},"
              'setsar=1,setdar=16/9,')
     if hardware_bob:
-        gpu_scale = (f"scale_vaapi=w='round(oh*16/9/2)*2':h='trunc({height}/2)*2':format=nv12,"
+        vaapi_scale_mode = ':mode=hq' if sd_hq else ''
+        gpu_scale = (f"scale_vaapi=w='round(oh*16/9/2)*2':h='trunc({height}/2)*2'{vaapi_scale_mode}:format=nv12,"
                      'setsar=1,setdar=16/9')
         if subtitle is None:
             args += ['-map', '0:v:0', '-vf', deinterlace + ',' + gpu_scale]
@@ -1157,15 +1180,21 @@ def command(folder, mode, audio=0, frame_rate=50, subtitle=None, canvas=None,
     # Software algorithms decode/filter on CPU; VAAPI bob decodes/filters on GPU.
     if mode == 'vaapi':
         args += ['-c:v', 'hevc_vaapi' if codec == 'h265' else 'h264_vaapi',
-                 '-profile:v', 'main' if codec == 'h265' else 'high', '-bf', '0']
+                 '-profile:v', 'main' if codec == 'h265' else 'high', '-bf', '2' if sd_hq else '0']
         if vaapi_quality != -1:
             args += ['-quality', str(vaapi_quality)]
+        elif sd_hq and codec == 'h264':
+            args += ['-quality', '1']
     elif mode == 'cpu':
-        args += ['-c:v', 'libx265' if codec == 'h265' else 'libx264', '-preset', cpu_encoding_preset(codec, cpu_preset)]
+        preset = ('veryfast' if codec == 'h265' else 'fast') if sd_hq and cpu_preset in (None, 'auto') else cpu_encoding_preset(codec, cpu_preset)
+        args += ['-c:v', 'libx265' if codec == 'h265' else 'libx264', '-preset', preset]
         if codec == 'h265':
-            args += ['-x265-params', f'log-level=error:open-gop=0:scenecut=0:keyint={gop}:min-keyint={gop}:pools=4:frame-threads=2']
+            x265_aq = ':aq-mode=2' if sd_hq else ''
+            args += ['-x265-params', f'log-level=error:open-gop=0:scenecut=0:keyint={gop}:min-keyint={gop}:pools=4:frame-threads=2{x265_aq}']
         else:
             args += ['-keyint_min', str(gop), '-sc_threshold', '0']
+            if sd_hq:
+                args += ['-aq-mode', '2']
     elif mode == 'copy':
         args += ['-c:v', 'copy']
     else:
@@ -1180,14 +1209,15 @@ def command(folder, mode, audio=0, frame_rate=50, subtitle=None, canvas=None,
     elif compatibility == 'oneseg' and mode != 'copy':
         args += ['-profile:v', 'main', '-level:v', '3.1', '-bf', '0']
     if mode != 'copy':
+        bufsize = bitrate_kbps * 3 if sd_hq else bitrate_kbps * 2
         args += ['-b:v', f'{bitrate_kbps}k', '-maxrate', str(bitrate_kbps if ACCESS.config['enabled'] else math.ceil(bitrate_kbps * 1.25)) + 'k',
-                 '-bufsize', f'{bitrate_kbps * 2}k', '-r', str(rate), '-g', str(gop), '-flags', '+cgop']
+                 '-bufsize', f'{bufsize}k', '-r', str(rate), '-g', str(gop), '-flags', '+cgop']
     if translation and mode != 'copy':
         args += ['-bf', '0']
     fragmented = mode != 'copy'
     if fragmented:
         args += ['-tag:v', 'hvc1' if codec == 'h265' else 'avc1']
-    audio_b = '64k' if compatibility == 'oneseg' else '256k' if compatibility == 'hq' else '160k'
+    audio_b = '64k' if compatibility == 'oneseg' else '96k' if sd_hq else '256k' if compatibility == 'hq' else '160k'
     args += ['-af', 'aresample=48000:async=1000:first_pts=0',
              '-c:a', 'aac', '-profile:a', 'aac_low', '-b:a', audio_b, '-ac', '2', '-ar', '48000',
              '-max_muxing_queue_size', '2048', '-f', 'hls', '-hls_time', '2',
@@ -1358,7 +1388,7 @@ class Playback:
         if mode == 'audio':
             self.output.update(codec='aac', bitrate_kbps=bitrate_kbps if type(bitrate_kbps) is int and 32 <= bitrate_kbps <= 256 else 160, frame_rate=None, max_height=0, deinterlacer=None)
         else:
-            self.output['audio_bitrate_kbps'] = 64 if compatibility == 'oneseg' else 256 if compatibility == 'hq' else 160
+            self.output['audio_bitrate_kbps'] = 64 if compatibility == 'oneseg' else 96 if compatibility in ('sd_low', 'sd_smooth') else 256 if compatibility == 'hq' else 160
         if subtitle is not None and subtitle_codec=='dvb_subtitle':
             self.output['subtitle_compositor']='vaapi' if mode=='vaapi' and deinterlacer=='vaapi_bob' and intel_dvb_overlay_available() else 'cpu'
         self.datacast = None

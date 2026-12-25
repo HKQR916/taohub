@@ -1,3 +1,22 @@
+# 480p 25/30fps & 480p 50/60fps 1 Mbps HQ playback presets — 2026-12-24 (v0.32.27, local only)
+
+## Scope
+
+- Added `sd_smooth` (`480p 50/60fps · 1 Mbps HQ`) and `sd_low` (`480p 25/30fps · 1 Mbps HQ`) across `access.py`, `server.py`, `web/index.html`, `web/app.js`, `web/locales.js`, `web/sw.js`, `tests/test_service_worker.cjs`, `tests/test_transcoding.py`, and `tests/test_server.py`.
+- Both presets cap resolution at `854×480`, bitrate at `1000 kbps`, and audio at `96 kbps` AAC, use HQ scaling (`scale_vaapi=...:mode=hq` / CPU `lanczos`), B-frames (`-bf 2` on VAAPI; translation still forces `-bf 0`), `-quality 1` for auto `h264_vaapi`, adaptive quantization (`-aq-mode 2` / `:aq-mode=2`) and `fast`/`veryfast` auto presets on CPU, and a 3-second VBV buffer. Both support `h264` and `h265`, reject `copy`, and preserve explicit global presets and account limits.
+- Pre-checked VAAPI encoding flags across all three active Intel hosts (`home`, `C`, `NAS`): `h264_vaapi` (`-bf 2 -quality 1`, `scale_vaapi=...:mode=hq`) and `hevc_vaapi` (`-bf 2`) passed `rc=0`; `h264_vaapi` / `hevc_vaapi` fMP4 HLS test passed on `home` (`has_b_frames=1`, `854×480`, `50/1`).
+
+## Verified locally
+
+Run from `work/mheg-review/source/`:
+
+- `python3 -m unittest discover -s tests` → **431 tests OK (8 existing optional skips)** in `94.808s`, including real FFmpeg fMP4 HLS checks for `sd_low` (`854×480 @ 25/1 fps`) and `sd_smooth` (`854×480 @ 50/1 fps`), PAL/NTSC/progressive frame-rate mapping, account limit clamping, VAAPI/CPU flags, translation `-bf 0` override, and explicit global preset preservation.
+- All **28** `tests/*.cjs` Node suites → **passed**; all **35** `web/*.js` (`node --check`) → **passed**; `bash -n install.sh` → **passed**; `tools/tests` → **20/20 OK**.
+
+## Remaining / not deployed
+
+- Not deployed to `home`, `C`, or `NAS` yet (awaiting user request). Real-broadcast 1 Mbps visual quality and device playback confirmation remain pending.
+
 # DVB subtitle timing/canvas fixes, 1seg & High quality H.264 presets — 2026-12-24 (v0.32.26)
 
 ## Findings & scope

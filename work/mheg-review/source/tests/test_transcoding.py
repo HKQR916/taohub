@@ -37,7 +37,7 @@ class TranscodingTests(unittest.TestCase):
 
     def test_global_validation(self):
         self.assertEqual(validate_transcoding(DEFAULT_TRANSCODING), DEFAULT_TRANSCODING)
-        for compat in ('standard', 'hq', 'ios', 'oneseg', 'auto'):
+        for compat in ('standard', 'hq', 'ios', 'sd_smooth', 'sd_low', 'oneseg', 'auto'):
             self.assertEqual(validate_transcoding({**DEFAULT_TRANSCODING, 'compatibility': compat})['compatibility'], compat)
         for key, value in [('mode', 'copy'), ('mode', []), ('codec', 'evil'), ('frame_rate', '120'),
                            ('compatibility', 'invalid'), ('deinterlacer', 'unknown'), ('subtitle_mode', True),
