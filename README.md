@@ -406,7 +406,7 @@ and remaining physical-device notes.
 
 All application source, tests and Docker builds live inside
 `work/mheg-review/source/` — please keep that directory structure intact! This
-tour follows the v0.32.27 source snapshot (including 480p 25/30 & 50/60 1 Mbps HQ presets, DVB subtitle auto-canvas and recording interleaving fixes, `1seg` & `High quality · H.264` presets, Simplified/Traditional cross-script Search, and red **REC** / **Recording now** & green **Scheduled** badges across Search and the Programme guide); the screenshots are from an example
+tour follows the v0.32.28 source snapshot (including 168 background photos, 480p 25/30 & 50/60 1 Mbps HQ presets, DVB subtitle auto-canvas and recording interleaving fixes, `1seg` & `High quality · H.264` presets, Simplified/Traditional cross-script Search, and red **REC** / **Recording now** & green **Scheduled** badges across Search and the Programme guide); the screenshots are from an example
 setup, so your own channels and device behavior may vary.
 
 ## Credits and notices

@@ -1,6 +1,6 @@
 (function(root){
  'use strict';
- const FILES=Object.freeze(Array.from({length:158},(_,i)=>i+1));
+ const FILES=Object.freeze(Array.from({length:168},(_,i)=>i+1));
  function pick(previous,random=Math.random){const options=FILES.filter(n=>n!==previous);return options[Math.floor(random()*options.length)];}
  function create(stage){
   const layer=document.createElement('div');layer.className='player-background';layer.hidden=true;layer.setAttribute('aria-hidden','true');

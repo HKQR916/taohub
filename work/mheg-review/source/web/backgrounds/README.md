@@ -34,3 +34,11 @@ exported with Lanczos resize to 1920×1080 as 146.jpg–158.jpg (total 158 photo
 All 13 exports are progressive RGB JPEGs stripped of original EXIF/GPS metadata;
 only cropping/resizing and JPEG encoding were applied. See `photo-import.json`
 for focal centers, crop boxes, and SHA256 hashes.
+
+## User upload additions (2026-12-24)
+
+The user supplied another 10 owned photographs, cropped individually to 16:9 and
+exported with Lanczos resize to 1920×1080 as 159.jpg–168.jpg (total 168 photos).
+All 10 exports are progressive RGB JPEGs stripped of original EXIF/GPS metadata;
+only cropping/resizing and JPEG encoding were applied. See `photo-import.json`
+for focal centers, crop boxes, and SHA256 hashes.

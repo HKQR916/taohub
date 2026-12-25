@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2026-12-17
 
-Application: `work/mheg-review/source/`, version v0.32.27. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.28. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -47,6 +47,13 @@ and a few existing source whitespace findings; these bytes are preserved rather
 than rewriting upstream assets. The task-owned synchronization/docs diff passes
 its whitespace check. No live service restart/deployment or paid API was needed
 for the GitHub setup.
+
+## v0.32.28 — 2026-12-24
+
+- **Background library (`159.jpg`–`168.jpg`, total `168`)**: Added 10 individually cropped `1920×1080` progressive RGB JPEGs (EXIF/GPS stripped), visually inspected all 8 cropped 3:2 frames, and updated `web/backgrounds.js`, `photo-import.json`, READMEs, `tests/test_photo_backgrounds.py`, and `tests/test_backgrounds.cjs`.
+- **Asset & SW bump**: `?v=sd1m-20261224b`, `taohub-public-sd1m-20261224b`, displayed version `v0.32.28` (includes `v0.32.27` 480p 25/30 & 50/60 1 Mbps HQ presets).
+- **Verified & deployed**: Local `70/70` targeted Python tests (`1` skip), `28` Node suites, `35` `web/*.js`, `install.sh`, `20` `tools/tests` OK. All three active `8787` instances (`home`, `C`, `NAS`) passed candidate verification, backup, overlay activation (`compose.sd1m-photos-v03228.yaml`), `runtime_preserved=true`, `media_unchanged=true`, `data_preserved` (`14`/`13`/`4`), `others_unchanged=true`, `http=200`, `anon=401`, `bg168_anon=401`, and all 5 external endpoints.
+- **Pending**: Real-broadcast 1 Mbps visual quality confirmation for `sd_smooth` / `sd_low` on physical devices.
 
 ## v0.32.27 — 2026-12-24
 

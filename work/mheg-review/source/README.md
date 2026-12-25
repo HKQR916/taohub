@@ -1,3 +1,8 @@
+### v0.32.28 — 10 new cropped 1920×1080 backgrounds (`159.jpg`–`168.jpg`, total 168)
+
+- Added 10 user-supplied owned photographs (`159.jpg`–`168.jpg`, total `168` backgrounds) cropped individually to `16:9` and Lanczos-resized to `1920×1080` progressive RGB JPEGs (quality `92`, EXIF/GPS stripped). Updated `web/backgrounds.js`, `web/backgrounds/photo-import.json`, `web/backgrounds/README.md`, `photo-build/README.md`, `tests/test_photo_backgrounds.py`, and `tests/test_backgrounds.cjs`.
+- Bumped asset query tags to `?v=sd1m-20261224b` (`backgrounds.js`, `locales.js`, `app.js`), SW cache to `taohub-public-sd1m-20261224b` (`tests/test_service_worker.cjs`), and displayed version to `v0.32.28` (carrying the `v0.32.27` 480p 25/30 & 50/60 1 Mbps HQ presets).
+
 ### v0.32.27 — 480p 25/30fps and 480p 50/60fps 1 Mbps HQ playback presets
 
 - **Two new quality-tuned 1 Mbps presets (`access.py`, `server.py`, `web/index.html`, `web/app.js`, `web/locales.js`)**:

@@ -1,3 +1,26 @@
+# 10 new 1920×1080 backgrounds (`159.jpg`–`168.jpg`) & v0.32.27/v0.32.28 rollout — 2026-12-24 (v0.32.28)
+
+## Scope
+
+- Added 10 individually cropped `1920×1080` progressive RGB JPEGs (`159.jpg`–`168.jpg`, total `168`, EXIF/GPS stripped) and recorded focal centers, crop boxes, and SHA256 hashes in `web/backgrounds/photo-import.json`; visually inspected all 8 cropped 3:2 frames (`161.jpg`–`168.jpg`).
+- Updated `web/backgrounds.js`, `web/backgrounds/README.md`, `photo-build/README.md`, `tests/test_photo_backgrounds.py`, `tests/test_backgrounds.cjs`, `web/index.html` (`?v=sd1m-20261224b`, `v0.32.28`), `web/sw.js` (`taohub-public-sd1m-20261224b`), and `tests/test_service_worker.cjs`.
+
+## Verified locally
+
+- `PYTHONPATH=tests python3 -m unittest test_photo_backgrounds test_transcoding test_server` → **70/70 OK** (`1` skip).
+- All **28** `tests/*.cjs` Node suites (including `test_backgrounds.cjs` asserting `168` files) → **passed**; all **35** `web/*.js` (`node --check`) → **passed**; `bash -n install.sh` → **passed**; `tools/tests` → **20/20 OK**.
+
+## Deployed & verified hosts (`home`, `C`, `NAS`, port `8787` instances only)
+
+- Built offline candidate images with verified 19-file SHA256 payloads (carrying both `v0.32.27` 480p 1 Mbps HQ presets and the 10 new backgrounds).
+- Candidate checks passed `test_photo_backgrounds` and `test_transcoding` on `home` (`18/18` + `sd_smooth_h264`, `sd_low_h264`, `sd_smooth_hevc` VAAPI OK), `NAS` (`18/18`), and `C` (`17/18`; only the unconfigured `arib-router` env error in bare `docker run`).
+- Stopped-data backups, Compose overlay activation (`compose.sd1m-photos-v03228.yaml`), and post-checks succeeded on `home` (`data_preserved=14`), `C` (`data_preserved=13`), and `NAS` (`data_preserved=4`), with `running 0`, `runtime_preserved=true`, `media_unchanged=true`, `others_unchanged=true`, `http=200`, `anon=401`, and `bg168_anon=401`.
+- All `5` external HTTP/Tailscale HTTPS endpoints verified serving `root=200`, `anon_mgmt=401`, and `/sw.js` with `taohub-public-sd1m-20261224b`.
+
+## Remaining / unverified
+
+- Real-broadcast 1 Mbps visual quality and physical device playback confirmation for `sd_smooth` / `sd_low` remain pending.
+
 # 480p 25/30fps & 480p 50/60fps 1 Mbps HQ playback presets — 2026-12-24 (v0.32.27, local only)
 
 ## Scope
