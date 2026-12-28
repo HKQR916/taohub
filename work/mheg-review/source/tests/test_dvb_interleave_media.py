@@ -140,3 +140,51 @@ class DvbInterleaveMediaTests(unittest.TestCase):
     '-i','pipe:0','-filter_complex',g,'-map','[out]','-fps_mode','passthrough','-f','rawvideo','pipe:1'],hd_ts.read_bytes())
    visible_frames=sum(1 for i in range(len(raw)//(160*90)) if any(abs(v-64)>10 for v in raw[i*14400:(i+1)*14400]))
    self.assertGreaterEqual(visible_frames,20)
+
+ def test_late_sd_dvb_prescaled_bgra_matches_explicit_canvas_geometry(self):
+  encoders=run([FF,'-hide_banner','-encoders']).decode()
+  if not all(x in encoders for x in ('libx264','dvbsub')):self.skipTest('Synthetic fixture encoders unavailable')
+  with tempfile.TemporaryDirectory(prefix='dvb-sd-dyn-test-') as td:
+   folder=Path(td)
+   segs=[]
+   def seg(t,kind,payload):segs.append(b'PG'+struct.pack('>IIBH',round(t*90000),round(t*90000),kind,len(payload))+payload)
+   for n,(t,on) in enumerate(((4.5,True),(5.7,False))):
+    pcs=struct.pack('>HHBHBBB',720,576,0x10,n,0x80 if n==0 else 0,0,0)+bytes([int(on)])
+    if on:pcs+=struct.pack('>HBBHH',0,0,0,336,480)
+    seg(t,0x16,pcs)
+    if on:
+     seg(t,0x17,bytes([1,0])+struct.pack('>HHHH',336,480,48,32))
+     seg(t,0x14,bytes([0,n,0,16,128,128,0,1,235,128,128,255]))
+     rle=bytes([0,0x80|48,1,0,0])*32
+     seg(t,0x15,struct.pack('>HBB',0,n,0xc0)+(len(rle)+4).to_bytes(3,'big')+struct.pack('>HH',48,32)+rle)
+    seg(t,0x80,b'')
+   sup=folder/'sd_late.sup';sup.write_bytes(b''.join(segs))
+   sd_ts=folder/'sd_late.ts'
+   blank=bytes([16])*(320*180)+bytes([128])*(320*180//2)
+   subprocess.run([FF,'-v','error','-f','rawvideo','-pixel_format','nv12','-video_size','320x180','-framerate','25','-i','pipe:0',
+    '-fix_sub_duration','-i',str(sup),'-map','0:v:0','-map','1:s:0','-vf','scale=1920:1080',
+    '-c:v','libx264','-preset','ultrafast','-c:s','dvbsub','-f','mpegts',str(sd_ts)],input=blank*175,check=True,timeout=25)
+   data=sd_ts.read_bytes()
+   def bbox(canvas_arg):
+    args=[FF,'-hide_banner','-loglevel','error','-fflags','+genpts+discardcorrupt','-analyzeduration','3000000','-probesize','5000000']
+    if canvas_arg:args+=['-canvas_size:s:0',canvas_arg]
+    g='[0:v:0]scale=160:90,lutyuv=y=64:u=128:v=128[base];[0:s:0]scale=160:90:flags=bilinear,setsar=1,format=bgra[sub];[base][sub]overlay=x=0:y=0:eof_action=pass:repeatlast=0:shortest=0,format=gray[out]'
+    raw=run(args+['-i','pipe:0','-filter_complex',g,'-map','[out]','-fps_mode','passthrough','-f','rawvideo','pipe:1'],data)
+    boxes=[]
+    for i in range(len(raw)//14400):
+     frame=raw[i*14400:(i+1)*14400]
+     xs,ys=[],[]
+     for y in range(90):
+      row=frame[y*160:(y+1)*160]
+      for x,v in enumerate(row):
+       if v>120:xs.append(x);ys.append(y)
+     if xs:boxes.append((min(xs),min(ys),max(xs),max(ys)))
+    return len(boxes),(boxes[0] if boxes else None)
+   auto_count,auto_box=bbox(None)
+   explicit_count,explicit_box=bbox('720x576')
+   self.assertGreaterEqual(auto_count,20)
+   self.assertEqual(auto_count,explicit_count)
+   self.assertEqual(auto_box,explicit_box)
+   # Bottom-center on 160x90 (not shrunken into top-left ~28,40).
+   self.assertGreaterEqual(auto_box[0],65)
+   self.assertGreaterEqual(auto_box[1],68)

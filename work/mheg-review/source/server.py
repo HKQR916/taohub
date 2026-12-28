@@ -1160,7 +1160,7 @@ def command(folder, mode, audio=0, frame_rate=50, subtitle=None, canvas=None,
             out_w = math.floor(out_h * 16 / 9 / 2 + .5) * 2
             if subtitle_codec=='dvb_subtitle' and intel_dvb_overlay_available():
                 graph=dvb_overlay_graph(f'[0:v:0]{deinterlace},{gpu_scale}',
-                                        f'[0:s:{subtitle}]format=bgra,hwupload',out_w,out_h)
+                                        f'[0:s:{subtitle}]scale={out_w}:{out_h}:flags=bilinear,setsar=1,format=bgra,hwupload',out_w,out_h)
                 args += ['-filter_complex',graph,'-map','[picture]']
             else:
                 args += ['-filter_complex', f'[0:v:0]{deinterlace},{gpu_scale},hwdownload,format=nv12[base];'

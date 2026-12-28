@@ -1,3 +1,25 @@
+# Intel VAAPI DVB subtitle dynamic-canvas fix — 2026-12-28 (v0.32.29)
+
+## Findings & scope
+
+- Reproduced on a live `1920×1080` Hong Kong DVB broadcast feed with Intel VAAPI (`ffmpeg 7.1.5-taohub-arib-clear-2`):
+  - When opening probe packets carried no DVB subtitle packet, `track['canvas']` stayed `None` and `command()` omitted `-canvas_size:s:N` (preserving late-arriving `1920×1080` HD subtitles).
+  - Without `-canvas_size`, FFmpeg's `sub2video` started with empty `1920×1080` frames and dynamically switched to `720×576` when an SD (no-DDS) DVB subtitle packet arrived.
+  - Feeding `[0:s:N]format=bgra,hwupload` directly into `hwupload` did not rescale/reallocate the VAAPI surface pool, copying the `720×576` frame unscaled into the top-left corner (observed `192×108` bbox `(29, 52, 44, 54)` instead of bottom-center `(76, 96, 117, 102)`).
+- Fixed `server.py` (`command()`) to scale the sparse subtitle stream on CPU before upload (`[0:s:N]scale={out_w}:{out_h}:flags=bilinear,setsar=1,format=bgra,hwupload`). Verified on the same live Intel VAAPI stream: both `canvas=None` and `canvas=720x576` produced identical bottom-center bbox `(76, 96, 117, 102)`. Main video remains entirely on VAAPI GPU (`scale_vaapi` + `overlay_vaapi`, no `hwdownload`).
+- Updated `tests/test_dvb_gpu.py`, added `test_late_sd_dvb_prescaled_bgra_matches_explicit_canvas_geometry` in `tests/test_dvb_interleave_media.py`, bumped `web/sw.js` (`taohub-public-dvb-vaapi-20261228`), `tests/test_service_worker.cjs`, and `web/index.html` (`v0.32.29`).
+
+## Verified locally
+
+Run from `work/mheg-review/source/` (Node via bundled runtime binary):
+
+- `python3 -m unittest discover -s tests` → **432 tests OK (8 existing optional skips)** in `80.647s` (including new synthetic late-SD dynamic-canvas media test).
+- All **28** `tests/*.cjs` Node suites → **passed**; all **35** `web/*.js` (`node --check`) → **passed**; `bash -n install.sh` → **passed**; `python3 -m unittest discover -s tools/tests` → **20/20 OK**.
+
+## Remaining / not deployed
+
+- Host deployment to active `8787` instances is pending user request. Physical device visual confirmation of the fixed live broadcast stream remains pending after deployment.
+
 # 10 new 1920×1080 backgrounds (`159.jpg`–`168.jpg`) & v0.32.27/v0.32.28 rollout — 2026-12-24 (v0.32.28)
 
 ## Scope

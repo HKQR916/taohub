@@ -37,9 +37,16 @@ class DvbGpuTests(unittest.TestCase):
  def test_gpu_graph_keeps_video_on_device_and_preserves_clear_geometry(self):
   with patch.object(app,'intel_dvb_overlay_available',return_value=True):
    for height,width in ((1080,1920),(720,1280)):
-    args=app.command(Path('/tmp'),'vaapi',subtitle=1,canvas=(1920,1080),subtitle_codec='dvb_subtitle',deinterlacer='vaapi_bob',max_height=height,frame_rate='60000/1001')
-    graph=args[args.index('-filter_complex')+1];self.assertIn('[0:s:1]format=bgra,hwupload',graph);self.assertIn(f'overlay_vaapi=x=0:y=0:w={width}:h={height}:',graph)
-    self.assertNotIn('hwdownload',graph);self.assertNotIn(']scale=',graph);self.assertIn('eof_action=pass:repeatlast=0:shortest=0',graph);self.assertEqual(args[args.index('-r')+1],'60000/1001');self.assertIn('h264_vaapi',args)
+    for sub_canvas in ((720,576),None):
+     args=app.command(Path('/tmp'),'vaapi',subtitle=1,canvas=(1920,1080),subtitle_canvas=sub_canvas,subtitle_codec='dvb_subtitle',deinterlacer='vaapi_bob',max_height=height,frame_rate='60000/1001')
+     graph=args[args.index('-filter_complex')+1]
+     self.assertIn(f'[0:s:1]scale={width}:{height}:flags=bilinear,setsar=1,format=bgra,hwupload',graph)
+     self.assertIn(f'overlay_vaapi=x=0:y=0:w={width}:h={height}:',graph)
+     self.assertIn('scale_vaapi=',graph)
+     self.assertNotIn('hwdownload',graph)
+     self.assertIn('eof_action=pass:repeatlast=0:shortest=0',graph)
+     self.assertEqual(args[args.index('-r')+1],'60000/1001')
+     self.assertIn('h264_vaapi',args)
  def test_unsupported_and_non_dvb_leave_previous_paths(self):
   for codec,available in (('dvb_subtitle',False),('arib_caption',True)):
    with patch.object(app,'intel_dvb_overlay_available',return_value=available):

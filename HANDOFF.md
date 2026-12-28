@@ -1,8 +1,8 @@
 # TaoHub — public development handoff
 
-## Current snapshot — 2026-12-17
+## Current snapshot — 2026-12-28
 
-Application: `work/mheg-review/source/`, version v0.32.28. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.29. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -16,6 +16,12 @@ GitHub). Those notes contain real deployment details and are not needed to build
 or test the software. Public deployment documentation uses example addresses.
 
 ## Features and recent verification
+
+v0.32.29 fixes shrunken top-left DVB subtitles on Intel VAAPI when `-canvas_size` is
+omitted and `sub2video` transitions dynamically from `1920×1080` to `720×576`: the
+sparse subtitle stream is now scaled on CPU before `format=bgra,hwupload` while the
+main video stays entirely on VAAPI GPU. Host deployment to active `8787` instances
+is pending user authorization.
 
 v0.32.7 adds optional host-managed Tailscale HTTPS alongside HTTP and the Default
 Language label. The desktop/mobile VLC HLS handoff is in v0.32.6. Earlier changes

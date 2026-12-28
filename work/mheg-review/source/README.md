@@ -1,3 +1,11 @@
+### v0.32.29 — Fix Intel VAAPI DVB subtitle scaling on dynamic SD/HD canvas transitions
+
+- **Fixed shrunken top-left DVB subtitles on Intel VAAPI (`server.py`, `tests/test_dvb_gpu.py`, `tests/test_dvb_interleave_media.py`)**:
+  - When opening probe packets contain no DVB subtitle packet (`track['canvas']` is `None`), `command()` omits `-canvas_size:s:N` so late-arriving HD subtitles are not clipped at `y=576`. However, FFmpeg's `sub2video` starts emitting empty transparent frames at the main video resolution (`1920×1080`) and switches to `720×576` when an SD no-DDS DVB subtitle arrives (for example, Hong Kong broadcast feeds).
+  - On the Intel VAAPI Bob + GPU `overlay_vaapi` path, feeding `[0:s:N]format=bgra,hwupload` directly into `hwupload` kept the initial `1920×1080` VAAPI surface pool and copied the `720×576` frame unscaled into the top-left corner.
+  - Now scales the sparse subtitle stream on CPU before upload (`[0:s:N]scale={out_w}:{out_h}:flags=bilinear,setsar=1,format=bgra,hwupload`) so `hwupload` always receives fixed `{out_w}×{out_h}` BGRA frames while keeping the main video entirely on VAAPI GPU and preserving late HD DVB subtitle adaptation.
+- Bumped SW cache to `taohub-public-dvb-vaapi-20261228` (`web/sw.js`, `tests/test_service_worker.cjs`) and displayed version to `v0.32.29` (`web/index.html`).
+
 ### v0.32.28 — 10 new cropped 1920×1080 backgrounds (`159.jpg`–`168.jpg`, total 168)
 
 - Added 10 user-supplied owned photographs (`159.jpg`–`168.jpg`, total `168` backgrounds) cropped individually to `16:9` and Lanczos-resized to `1920×1080` progressive RGB JPEGs (quality `92`, EXIF/GPS stripped). Updated `web/backgrounds.js`, `web/backgrounds/photo-import.json`, `web/backgrounds/README.md`, `photo-build/README.md`, `tests/test_photo_backgrounds.py`, and `tests/test_backgrounds.cjs`.
