@@ -1,3 +1,23 @@
+# Search & EPG searchable channel filter and Default DVR profile — 2026-12-29 (v0.32.30)
+
+## Scope
+
+- Added reusable authenticated `web/channel-picker.js` (registered in `server.py`) supporting channel number matching (NFKC + leading-zero stripping), channel name search, Simplified/Traditional Chinese cross-script folding (reusing `web/zh-variants.js`), keyboard navigation, clear button, safe `composedPath()` outside-click handling, dark/`hello` themes, and inline mobile dropdown layout.
+- Integrated searchable channel filter into `#/search` (`web/search.js`, `web/search-ui.js`, `web/index.html`, preserving legacy `?ch=` URL bookmarks) and `#/guide` (`web/guide.js`, `web/guide-ui.js`, `web/index.html`), syncing options dynamically with tag/favourites/visibility filters and passing exact `channel=<id>` to `/api/guide/search`.
+- Fixed non-default DVR profile selection: `order_dvr_profiles()` in `recordings.py` moves Tvheadend's built-in Default profile (blank name, or named fallback `Default` / `(default profile)` / `Default Profile`) to index `0`; `defaultProfileUuid()` in `web/recordings.js` selects it across Instant record, Record program, new/EPG-seeded entries, Autorec, and Time Record even when upstream reorders profiles. Added S/T Chinese folding to DVR modal channel search.
+- Added `"Channel"` and `"Clear channel filter"` entries in `web/locales.js`; bumped asset query tags to `?v=chfilter-20261229`, SW cache to `taohub-public-chfilter-20261229`, and displayed version to `v0.32.30`.
+
+## Verified locally
+
+Run from `work/mheg-review/source/`:
+
+- `python3 -m unittest discover -s tests` → **433 tests OK (8 existing optional skips)** in `81.269s` (including new `test_default_profile_ordered_first` and `/channel-picker.js` `401`/`200` auth checks).
+- All **29** `tests/*.cjs` Node suites (including new `test_channel_picker.cjs`, updated `test_guide.cjs`, `test_search.cjs`, `test_dvr_ui.cjs`, `test_service_worker.cjs`) → **passed**; all **36** `web/*.js` (`node --check`) → **passed**; `bash -n install.sh` → **passed**; `python3 -m unittest discover -s tools/tests` → **20/20 OK**.
+
+## Remaining / host rollout
+
+- Host rollout to active `8787` instances proceeds immediately after Release publication. Physical mobile visual checks remain pending.
+
 # Intel VAAPI DVB subtitle dynamic-canvas fix — 2026-12-28 (v0.32.29)
 
 ## Findings & scope

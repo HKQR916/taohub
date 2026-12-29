@@ -315,6 +315,13 @@ window.TaoDvr = (() => {
   return row.channelname || state?.channels?.find(c => c.id === row.channel)?.name || t('All channels');
  }
 
+ function defaultProfileUuid() {
+  const profiles = state?.profiles || [];
+  if (!profiles.length) return '';
+  const match = profiles.find(p => ['', 'default', '(default profile)', 'default profile'].includes(String(p.name || '').trim().toLowerCase()));
+  return (match || profiles[0]).uuid;
+ }
+
  function profileLabel(row) {
   if (!row.config_name) return t('Default');
   return state?.profiles?.find(p => p.uuid === row.config_name)?.name || t('Default');
@@ -814,7 +821,7 @@ window.TaoDvr = (() => {
     settings: {
      enabled: true,
      channel: channel.id,
-     config_name: state.profiles[0].uuid,
+     config_name: defaultProfileUuid(),
      title: {eng: title},
      start: now,
      stop,
@@ -868,7 +875,7 @@ window.TaoDvr = (() => {
     settings: {
      enabled: true,
      channel: channel.id,
-     config_name: state.profiles[0].uuid,
+     config_name: defaultProfileUuid(),
      title: {eng: title},
      start: Math.floor(currentEvent.start),
      stop: Math.floor(currentEvent.stop),
@@ -968,7 +975,8 @@ window.TaoDvr = (() => {
  }
 
  function normalizeChannelQuery(value) {
-  return String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase();
+  const raw = String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase();
+  return globalThis.TaoZhVariants?.foldZh ? globalThis.TaoZhVariants.foldZh(raw) : raw;
  }
 
  function stripLeadingZeros(value) {
@@ -1173,12 +1181,13 @@ window.TaoDvr = (() => {
   let modalTz = tzApi?.current?.() || 'Asia/Hong_Kong';
   const values = {
    enabled: true, title: kind === 'entry' ? {eng: ''} : '', channel: state.channels[0]?.id || '',
-   config_name: state.profiles[0]?.uuid || '', name: '', comment: '',
+   config_name: defaultProfileUuid(), name: '', comment: '',
    start: kind === 'entry' ? now + 300 : kind === 'autorec' ? -1 : 1200,
    stop: kind === 'entry' ? now + 3900 : 1260, start_window: -1, weekdays: [1, 2, 3, 4, 5, 6, 7],
    minduration: 0, maxduration: 0, fulltext: false, record: 15, start_extra: -1, stop_extra: -1,
    pri: 6, maxcount: 0, maxsched: 0, ...row, ...seed
   };
+  if (!values.config_name) values.config_name = defaultProfileUuid();
   if (kind !== 'entry' && row && tzApi?.convertRuleClock && modalTz !== serverTz) {
    const conv = tzApi.convertRuleClock(values.start, values.stop, values.start_window, values.weekdays, serverTz, modalTz);
    values.start = conv.start;

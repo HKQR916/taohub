@@ -1,3 +1,15 @@
+### v0.32.30 — Searchable channel filter in Search & EPG and Default recording profile
+
+- **Reusable searchable channel filter (`web/channel-picker.js`, `web/style.css`, `server.py`, `web/locales.js`)**:
+  - Added an authenticated `channel-picker.js` widget supporting channel number matching (with leading-zero stripping and NFKC full-width digits), channel name search, Simplified/Traditional Chinese cross-script folding (reusing `web/zh-variants.js`), keyboard navigation (`ArrowDown`/`ArrowUp`/`Enter`/`Escape`), clear button, safe outside-click dismissal (`composedPath()`), XSS-safe DOM rendering (`textContent`), dark/`hello` theme styling, and inline mobile dropdown layout.
+- **Search Page & Programme Guide integration (`web/search.js`, `web/search-ui.js`, `web/guide.js`, `web/guide-ui.js`, `web/index.html`)**:
+  - Replaced the free-text channel filter input on `#/search` and added a channel filter control on `#/guide` using the searchable channel picker. Options dynamically follow tag, favourites, and visibility filters (resetting automatically if the selected channel leaves the filtered set).
+  - Both pages apply exact `channelId` filtering client-side and pass `channel=<id>` to `/api/guide/search` (with `#/search` preserving legacy `?ch=` bookmark compatibility).
+- **Default DVR recording profile (`recordings.py`, `web/recordings.js`)**:
+  - Added `order_dvr_profiles()` to move Tvheadend's built-in Default profile (blank name, or named fallback `Default` / `(default profile)` / `Default Profile`) to index `0` while keeping the relative order of all other profiles.
+  - Added `defaultProfileUuid()` in `web/recordings.js` so Instant record, Record program, new/EPG-seeded recordings, Autorec, and Time Record default to the Default profile even if upstream reorders profiles. Added S/T Chinese folding to the DVR modal channel search.
+- Bumped asset query tags to `?v=chfilter-20261229` (`locales.js`, `style.css`, `channel-picker.js`, `guide.js`, `guide-ui.js`, `search.js`, `search-ui.js`, `recordings.js`), SW cache to `taohub-public-chfilter-20261229` (`web/sw.js`, `tests/test_service_worker.cjs`), and displayed version to `v0.32.30` (`web/index.html`).
+
 ### v0.32.29 — Fix Intel VAAPI DVB subtitle scaling on dynamic SD/HD canvas transitions
 
 - **Fixed shrunken top-left DVB subtitles on Intel VAAPI (`server.py`, `tests/test_dvb_gpu.py`, `tests/test_dvb_interleave_media.py`)**:

@@ -31,4 +31,7 @@ equal(G.searchResults(channels,multi,{hidden:new Set(['one'])}).map(r=>r.channel
 equal(G.searchResults(channels,multi,{tag:'jp'}).map(r=>r.channel.id),['two']);
 equal(G.searchResults(channels,multi,{tag:'untagged'}).map(r=>r.channel.id),['three']);
 equal(G.searchResults(channels,multi,{favouritesOnly:true,favourites:new Set(['one','two'])}).map(r=>r.channel.id),['one','two']);
+equal(G.rows(channels,events,{channelId:'two'}).map(r=>r.channel.id),['two']);
+equal(G.searchResults(channels,multi,{channelId:'three'}).map(r=>r.channel.id),['three']);
+equal(G.searchResults(channels,multi,{channelId:'one',tag:'jp'}).map(r=>r.channel.id),[]);
 console.log(`${checks} guide assertions passed`);

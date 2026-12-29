@@ -598,3 +598,39 @@ html[data-theme=hello] .gsearch-item.rec-scheduled,html[data-theme=hello] .epg-s
 html[data-theme=hello] .epg-event.rec-recording,html[data-theme=hello] .epg-event.rec-recording:nth-child(even){background:#3c1920;box-shadow:inset 4px 0 #ef4444,inset 0 -1px var(--line)}
 html[data-theme=hello] .epg-event.rec-scheduled,html[data-theme=hello] .epg-event.rec-scheduled:nth-child(even){background:#133128;box-shadow:inset 4px 0 #22c55e,inset 0 -1px var(--line)}
 @media(prefers-reduced-motion:reduce){.rec-badge.rec-recording .rec-dot{animation:none}}
+/* v0.32.30: Searchable channel filter picker for Search and Programme Guide */
+.filter-field{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%;overflow:visible}
+.filter-field>label{font-size:11px;color:var(--muted);margin:0}
+.guide-toolbar .guide-channel-field{flex:1.3;min-width:170px;max-width:260px;gap:8px;overflow:visible}
+.guide-toolbar .guide-channel-field>label{font-size:10px;color:#aaa;min-width:0}
+.ch-picker{position:relative;width:100%;min-width:0}
+.ch-picker-control{display:flex;align-items:stretch;gap:0;width:100%;min-width:0}
+.ch-picker-trigger{flex:1;min-width:0;height:38px;line-height:1.3;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#101010;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:7px 10px;font-size:12px;text-align:left;box-sizing:border-box;outline-offset:-1px}
+.guide-toolbar .ch-picker-trigger{background:#090909;border-color:#3b3b3b;border-radius:3px;color:#eee}
+.ch-picker-trigger:hover{border-color:var(--muted)}
+.ch-picker-trigger.has-value{border-top-right-radius:0;border-bottom-right-radius:0;border-color:var(--accent);color:var(--accent)}
+.ch-picker-trigger:focus-visible{border-color:var(--accent);outline:1px solid var(--accent);outline-offset:0}
+.ch-picker-trigger-text{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-picker-caret{flex:none;color:var(--muted);font-size:11px}
+.ch-picker-clear{flex:none;width:32px;height:38px;padding:0;border:1px solid var(--accent);border-left:0;border-radius:0 5px 5px 0;background:#18130a;color:var(--accent);font-size:16px;line-height:1;display:grid;place-items:center;cursor:pointer;box-sizing:border-box}
+.guide-toolbar .ch-picker-clear{border-radius:0 3px 3px 0}
+.ch-picker-clear:hover{background:#2a1f0d;color:#fff}
+.ch-picker-menu{position:absolute;top:calc(100% + 4px);left:0;right:0;min-width:220px;z-index:45;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px #000b;overflow:hidden;box-sizing:border-box}
+.ch-picker-search{width:100%;height:34px;box-sizing:border-box;background:#121212;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:6px 10px;font-size:13px;line-height:1.3;outline-offset:-1px}
+.ch-picker-search:focus-visible{border-color:var(--accent);outline:1px solid var(--accent);outline-offset:0}
+.ch-picker-options{display:block;max-height:240px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.ch-picker-option{display:block;width:100%;box-sizing:border-box;margin:0 0 2px;background:transparent;color:var(--text);border:0;border-radius:5px;padding:8px 10px;font-size:13px;line-height:1.35;min-height:34px;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;outline-offset:-1px}
+.ch-picker-option:last-child{margin-bottom:0}
+.ch-picker-option:hover,.ch-picker-option.active{background:var(--raised)}
+.ch-picker-option[aria-selected=true]{background:var(--soft);color:var(--accent);font-weight:600}
+.ch-picker-empty{padding:10px 8px;color:var(--muted);font-size:12px;text-align:center}
+html[data-theme=hello] .ch-picker-trigger,html[data-theme=hello] .guide-toolbar .ch-picker-trigger,html[data-theme=hello] .ch-picker-search{background:var(--bg);border-color:var(--line);color:var(--text)}
+html[data-theme=hello] .ch-picker-trigger.has-value{border-color:var(--accent);color:var(--accent)}
+html[data-theme=hello] .ch-picker-clear{background:var(--raised);border-color:var(--accent);color:var(--accent)}
+html[data-theme=hello] .ch-picker-menu{background:var(--panel);border-color:var(--line)}
+@media(max-width:600px){
+ .guide-toolbar .guide-channel-field{grid-column:1/-1;width:100%;max-width:100%;min-width:0;overflow:visible}
+ .ch-picker-menu{position:static;min-width:0;width:100%;margin-top:6px;box-shadow:none}
+ .ch-picker-options{max-height:190px}
+ .ch-picker-search,.guide-toolbar .ch-picker-search,.gsearch-filters .ch-picker-search{font-size:16px}
+}

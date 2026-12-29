@@ -51,6 +51,7 @@ window.TaoSearch = {
   let state = {
    q: '',
    scope: 'all',
+   channelId: '',
    ch: '',
    tag: 'all',
    time: 'any',
@@ -86,7 +87,8 @@ window.TaoSearch = {
    const params = new URLSearchParams();
    if (next.q.trim()) params.set('q', next.q.trim());
    if (next.scope && next.scope !== 'all') params.set('scope', next.scope);
-   if (next.ch.trim()) params.set('ch', next.ch.trim());
+   if (next.channelId) params.set('channel', next.channelId);
+   else if (next.ch.trim()) params.set('ch', next.ch.trim());
    if (next.tag && next.tag !== 'all') params.set('tag', next.tag);
    if (next.time && next.time !== 'any') params.set('time', next.time);
    if (next.time === 'custom') {
@@ -108,6 +110,7 @@ window.TaoSearch = {
    const parsed = {
     q: (params.get('q') || '').slice(0, 200),
     scope: SCOPES.includes(scopeVal) ? scopeVal : 'all',
+    channelId: /^[a-f0-9]{32}$/i.test(params.get('channel') || '') ? params.get('channel') : '',
     ch: (params.get('ch') || '').slice(0, 100),
     tag: params.get('tag') || 'all',
     time: TIME_PRESETS.includes(timeVal) ? timeVal : 'any',
@@ -132,6 +135,34 @@ window.TaoSearch = {
    state.tag = select.value;
   }
 
+  const channelPicker = window.TaoChannelPicker?.createPicker($('#search-channel-picker'), {
+   id: 'search-channel',
+   onChange(val) {
+    state.channelId = val;
+    state.ch = '';
+    page = 0;
+    showAllChannels = false;
+    pushAndLoad(false);
+   },
+  });
+
+  function populateChannelPicker() {
+   if (!channelPicker || !window.TaoChannelPicker) return;
+   const items = window.TaoChannelPicker.buildChannelItems(context.channels(), {
+    hidden: context.hidden(),
+    tag: state.tag,
+    favouritesOnly: state.fav,
+    favourites: context.favourites(),
+    includeAll: true,
+    allLabel: t('All channels'),
+   });
+   channelPicker.setItems(items);
+   if (state.channelId && !items.some(item => item.value === state.channelId)) {
+    state.channelId = '';
+   }
+   channelPicker.setValue(state.channelId, true);
+  }
+
   function populateDateSelect() {
    const select = $('#search-filter-date');
    if (!select || !G) return;
@@ -153,8 +184,7 @@ window.TaoSearch = {
     btn.setAttribute('aria-selected', String(active));
     btn.setAttribute('aria-pressed', String(active));
    });
-   const chInput = $('#search-filter-channel');
-   if (chInput) chInput.value = state.ch;
+   channelPicker?.setValue(state.channelId, true);
    const tagSel = $('#search-filter-tag');
    if (tagSel && [...tagSel.options].some(o => o.value === state.tag)) tagSel.value = state.tag;
    const timeSel = $('#search-filter-time');
@@ -175,7 +205,8 @@ window.TaoSearch = {
    const pageInput = $('#search-page-input');
    const topInput = $('#search');
    state.q = (isSearchVisible() && pageInput ? pageInput.value : (topInput?.value || '')).slice(0, 200);
-   state.ch = ($('#search-filter-channel')?.value || '').slice(0, 100);
+   state.channelId = channelPicker ? channelPicker.getValue() : '';
+   if (state.channelId) state.ch = '';
    state.tag = $('#search-filter-tag')?.value || 'all';
    const timeVal = $('#search-filter-time')?.value || 'any';
    state.time = TIME_PRESETS.includes(timeVal) ? timeVal : 'any';
@@ -194,6 +225,7 @@ window.TaoSearch = {
   }
 
   function resolveUniqueChannelId() {
+   if (state.channelId) return state.channelId;
    if (!state.ch.trim()) return '';
    const hits = M.matchChannels(context.channels(), context.nowEvents(), {
     hidden: context.hidden(),
@@ -495,7 +527,8 @@ window.TaoSearch = {
    const sched = make('button', 'subtle', t('Channel schedule'));
    sched.type = 'button';
    sched.onclick = () => {
-    state.ch = String(channel.number || channel.name || '');
+    state.channelId = channel.id;
+    state.ch = '';
     state.scope = 'upcoming';
     if (state.time === 'any') state.time = '7d';
     page = 0;
@@ -594,6 +627,7 @@ window.TaoSearch = {
     favourites: context.favourites(),
     favouritesOnly: state.fav,
     tag: state.tag,
+    channelId: state.channelId,
     channelFilter: state.ch,
     query: state.q,
     now,
@@ -842,9 +876,9 @@ window.TaoSearch = {
    }
 
    const tagSel = $('#search-filter-tag');
-   if (tagSel) tagSel.onchange = () => { readControlsIntoState(); page = 0; pushAndLoad(false); };
+   if (tagSel) tagSel.onchange = () => { readControlsIntoState(); populateChannelPicker(); state.channelId = channelPicker?.getValue() || ''; page = 0; pushAndLoad(false); };
    const favCheck = $('#search-filter-fav');
-   if (favCheck) favCheck.onchange = () => { readControlsIntoState(); page = 0; pushAndLoad(false); };
+   if (favCheck) favCheck.onchange = () => { readControlsIntoState(); populateChannelPicker(); state.channelId = channelPicker?.getValue() || ''; page = 0; pushAndLoad(false); };
    const dateSel = $('#search-filter-date');
    if (dateSel) dateSel.onchange = () => { readControlsIntoState(); page = 0; pushAndLoad(false); };
    const fromInput = $('#search-filter-from');
@@ -866,9 +900,10 @@ window.TaoSearch = {
    const resetBtn = $('#search-reset');
    if (resetBtn) {
     resetBtn.onclick = () => {
-     state = { q: '', scope: state.scope, ch: '', tag: 'all', time: 'any', date: '', from: '00:00', to: '23:59', fav: false };
+     state = { q: '', scope: state.scope, channelId: '', ch: '', tag: 'all', time: 'any', date: '', from: '00:00', to: '23:59', fav: false };
      page = 0;
      showAllChannels = false;
+     populateChannelPicker();
      populateDateSelect();
      syncControlsFromState();
      pushAndLoad(false);
@@ -887,6 +922,7 @@ window.TaoSearch = {
   }
 
   populateTagSelect();
+  populateChannelPicker();
   populateDateSelect();
   wireEvents();
 
@@ -894,6 +930,7 @@ window.TaoSearch = {
    open(hash) {
     if (hash) state = parseHash(hash);
     populateTagSelect();
+    populateChannelPicker();
     populateDateSelect();
     syncControlsFromState();
     page = 0;
@@ -904,6 +941,7 @@ window.TaoSearch = {
    close() {
     ++searchSeq;
     loading = false;
+    channelPicker?.close();
     closeSuggest();
     $('#search-results')?.setAttribute('aria-busy', 'false');
    },
@@ -921,6 +959,7 @@ window.TaoSearch = {
    },
    changed() {
     populateTagSelect();
+    populateChannelPicker();
     populateDateSelect();
     if (searchKey && !searchKey.startsWith(currentScope() + ':')) {
      searchEvents = [];

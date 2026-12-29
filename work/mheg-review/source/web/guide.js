@@ -55,6 +55,7 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
   for(const e of events){if(!grouped.has(e.channelUuid))grouped.set(e.channelUuid,[]);grouped.get(e.channelUuid).push(e);}
   return channels.filter(c=>!options.hidden?.has(c.id))
    .filter(c=>!options.favouritesOnly||options.favourites?.has(c.id))
+   .filter(c=>!options.channelId||c.id===options.channelId)
    .filter(c=>!options.tag||options.tag==='all'||(options.tag==='untagged'?!(c.tags||[]).length:(c.tags||[]).includes(options.tag)))
    .map(channel=>({channel,events:grouped.get(channel.id)||[]}))
    .filter(row=>!query||[row.channel.name,row.channel.number].some(v=>String(v||'').toLocaleLowerCase().includes(query))||row.events.some(e=>matches(e,query)));
@@ -64,6 +65,7 @@ var taoText = value => globalThis.TaoI18n?.t(value) ?? value;
   for(const c of channels){
    if(options.hidden?.has(c.id))continue;
    if(options.favouritesOnly&&!options.favourites?.has(c.id))continue;
+   if(options.channelId&&c.id!==options.channelId)continue;
    if(options.tag&&options.tag!=='all'){
     if(options.tag==='untagged'?(c.tags||[]).length:!(c.tags||[]).includes(options.tag))continue;
    }

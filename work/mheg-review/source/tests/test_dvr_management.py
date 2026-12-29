@@ -124,6 +124,20 @@ class ManagementTests(unittest.TestCase):
             got=by_id[row['uuid']]
             self.assertEqual((got['category'],got['failed'],got['removed']),(cat,failed,removed))
 
+    def test_default_profile_ordered_first(self):
+        self.rows['config']=[
+            {'uuid':'1'*32,'name':'Anime'},
+            {'uuid':'2'*32,'name':'News'},
+            {'uuid':self.profile,'name':''},
+            {'uuid':'3'*32,'name':'Radio'},
+        ]
+        profiles=recordings.management(self.app,self.handler)['profiles']
+        self.assertEqual(profiles[0],{'uuid':self.profile,'name':'Default'})
+        self.assertEqual([p['name'] for p in profiles],['Default','Anime','News','Radio'])
+        # Fallback to named 'default' if no blank-name entry exists
+        named=recordings.order_dvr_profiles([{'uuid':'1'*32,'name':'Anime'},{'uuid':'4'*32,'name':'Default Profile'}])
+        self.assertEqual([p['uuid'] for p in named],['4'*32,'1'*32])
+
     def test_dvr_settings_defaults_validation_and_revisions(self):
         import tempfile
         from pathlib import Path

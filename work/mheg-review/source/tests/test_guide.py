@@ -299,6 +299,8 @@ class GuideHTTPTests(unittest.TestCase):
         orig_channels = self.access.config['accounts'][1]['channel_access']
         self.assertEqual(self.request('/zh-variants.js', user=None)[0], 401)
         self.assertEqual(self.request('/zh-variants.js', user='viewer')[0], 200)
+        self.assertEqual(self.request('/channel-picker.js', user=None)[0], 401)
+        self.assertEqual(self.request('/channel-picker.js', user='viewer')[0], 200)
         from urllib.parse import quote
         with patch.object(app, 'tvh_json', side_effect=fetch):
             c1, b1, _ = self.request('/api/guide/search?q=' + quote('圣诞'), user='viewer')

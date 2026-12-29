@@ -9,7 +9,7 @@ window.TaoGuide={create(context){
  const fmt=s=>new Date(s*1000).toLocaleTimeString(globalThis.TaoI18n?.language||'en-GB',{timeZone:tz(),hour:'2-digit',minute:'2-digit',hour12:false});
  const stamp=s=>new Date(s*1000).toLocaleString(globalThis.TaoI18n?.language||'en-GB',{timeZone:tz(),weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
  let selectedTime=Math.floor(Date.now()/1800000)*1800,page=0,events=[],loadedKey='',loadedAt=0,seq=0,watchSeq=0,side='channels',watchKey='',watchAt=0,watchData=null,detail=null,debounce;
- let searchEvents=[],searchKey='',searchAt=0,searchSeq=0,searchTruncated=false,searchPage=0;
+ let searchEvents=[],searchKey='',searchAt=0,searchSeq=0,searchTruncated=false,searchPage=0,selectedChannel='';
  const size=30,span=3*3600,searchPageSize=50;
  const currentScope=()=>String(context.scope());
  const isFullSearch=()=>($('#guide-search-scope')?.value||'all')==='all'&&Boolean($('#guide-search').value.trim());
@@ -52,6 +52,23 @@ window.TaoGuide={create(context){
    if(context.channels().some(c=>!(c.tags||[]).length))select.add(new Option('Untagged','untagged'));
    select.value=[...select.options].some(o=>o.value===previous)?previous:'all';}
  }
+ const channelPicker=window.TaoChannelPicker?.createPicker($('#guide-channel-picker'),{
+  id:'guide-channel',
+  onChange(val){selectedChannel=val;page=0;searchPage=0;if(isFullSearch())loadSearch();else render();}
+ });
+ function populateChannelPicker(){
+  if(!channelPicker||!window.TaoChannelPicker)return;
+  const items=window.TaoChannelPicker.buildChannelItems(context.channels(),{
+   hidden:context.hidden(),
+   tag:$('#guide-tag')?.value||'all',
+   favouritesOnly:Boolean($('#guide-favourites')?.checked),
+   favourites:context.favourites(),
+   includeAll:true,
+   allLabel:taoText('All channels')
+  });
+  channelPicker.setItems(items);
+  selectedChannel=channelPicker.getValue();
+ }
  function clock(){
   const now=Date.now()/1000;$('#guide-current').textContent=stamp(now);$('#guide-current').dateTime=new Date(now*1000).toISOString();
   $('#guide-selected').textContent=stamp(selectedTime);$('#guide-selected').dateTime=new Date(selectedTime*1000).toISOString();
@@ -60,7 +77,7 @@ window.TaoGuide={create(context){
  function render(){
   if($('#guide-view').hidden)return;
   const start=selectedTime,stop=start+span;
-  const rows=M.rows(context.channels(),events,{hidden:context.hidden(),tag:$('#guide-tag').value,query:$('#guide-search').value,favouritesOnly:$('#guide-favourites').checked,favourites:context.favourites()});
+  const rows=M.rows(context.channels(),events,{hidden:context.hidden(),tag:$('#guide-tag').value,channelId:selectedChannel,query:$('#guide-search').value,favouritesOnly:$('#guide-favourites').checked,favourites:context.favourites()});
   const pages=Math.max(1,Math.ceil(rows.length/size));page=Math.min(page,pages-1);
   $('#guide-page-count').textContent=rows.length?`${page*size+1}–${Math.min(rows.length,(page+1)*size)} of ${rows.length} channels`:taoText('0 channels');
   $('#guide-prev-page').disabled=page===0;$('#guide-next-page').disabled=page>=pages-1;
@@ -102,7 +119,7 @@ window.TaoGuide={create(context){
  }
  function renderSearch(){
   if($('#guide-view').hidden)return;
-  const results=M.searchResults(context.channels(),searchEvents,{hidden:context.hidden(),tag:$('#guide-tag').value,favouritesOnly:$('#guide-favourites').checked,favourites:context.favourites()});
+  const results=M.searchResults(context.channels(),searchEvents,{hidden:context.hidden(),tag:$('#guide-tag').value,channelId:selectedChannel,favouritesOnly:$('#guide-favourites').checked,favourites:context.favourites()});
   const pages=Math.max(1,Math.ceil(results.length/searchPageSize));searchPage=Math.min(searchPage,pages-1);
   $('#guide-page-count').textContent=results.length?fmtSearch('{start}–{end} of {total} programmes',{start:searchPage*searchPageSize+1,end:Math.min(results.length,(searchPage+1)*searchPageSize),total:results.length}):taoText('0 programmes');
   $('#guide-prev-page').disabled=searchPage===0;$('#guide-next-page').disabled=searchPage>=pages-1;
@@ -136,7 +153,7 @@ window.TaoGuide={create(context){
   if($('#guide-view').hidden)return;
   const q=$('#guide-search').value.trim();
   if(!q){searchEvents=[];searchKey='';searchTruncated=false;render();return;}
-  const scope=currentScope(),key=scope+':'+q.toLocaleLowerCase();
+  const scope=currentScope(),ch=selectedChannel,key=scope+':'+ch+':'+q.toLocaleLowerCase();
   if(!force&&searchKey===key&&Date.now()-searchAt<30000){renderSearch();return;}
   const token=++searchSeq;searchKey='';searchTruncated=false;
   $('#guide-status').textContent=taoText('Searching all upcoming programmes…');
@@ -144,8 +161,10 @@ window.TaoGuide={create(context){
   $('#guide-grid').setAttribute('aria-busy','true');
   $('#guide-prev-page').disabled=true;$('#guide-next-page').disabled=true;
   try{
-   const data=await context.api('/api/guide/search?'+new URLSearchParams({q,refresh:force?1:0}));
-   if(token!==searchSeq||scope!==currentScope()||$('#guide-view').hidden||!isFullSearch()||$('#guide-search').value.trim()!==q)return;
+   const params=new URLSearchParams({q,refresh:force?1:0});
+   if(ch)params.set('channel',ch);
+   const data=await context.api('/api/guide/search?'+params.toString());
+   if(token!==searchSeq||scope!==currentScope()||ch!==selectedChannel||$('#guide-view').hidden||!isFullSearch()||$('#guide-search').value.trim()!==q)return;
    searchEvents=Array.isArray(data.events)?data.events:[];
    searchTruncated=Boolean(data.truncated);
    searchKey=key;searchAt=Date.now();
@@ -226,7 +245,7 @@ window.TaoGuide={create(context){
  }
  function choose(){const value=M.epoch($('#guide-date').value,$('#guide-time').value,tz());if(!Number.isFinite(value)){ $('#guide-status').textContent=taoText('Choose a valid date and time.');return;}selectedTime=value;page=0;load();}
  function move(amount){selectedTime+=amount;page=0;controls();load();}
- controls();tags();clock();
+ controls();tags();populateChannelPicker();clock();
  $('#guide-date').onchange=choose;$('#guide-time').onchange=choose;
  $('#guide-now').onclick=()=>{selectedTime=Math.floor(Date.now()/1800000)*1800;page=0;controls();load();};
  $('#guide-earlier').onclick=()=>move(-1800);$('#guide-later').onclick=()=>move(1800);
@@ -234,7 +253,7 @@ window.TaoGuide={create(context){
  $('#guide-search').oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>{page=0;searchPage=0;if(isFullSearch())loadSearch();else render();},isFullSearch()?250:150);};
  $('#guide-search').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(debounce);page=0;searchPage=0;if(isFullSearch())loadSearch();else render();}};
  if($('#guide-search-scope'))$('#guide-search-scope').onchange=()=>{clearTimeout(debounce);page=0;searchPage=0;if(isFullSearch())loadSearch();else render();};
- $('#guide-tag').onchange=$('#guide-favourites').onchange=()=>{page=0;searchPage=0;if(isFullSearch())renderSearch();else render();};
+ $('#guide-tag').onchange=$('#guide-favourites').onchange=()=>{populateChannelPicker();page=0;searchPage=0;if(isFullSearch())loadSearch();else render();};
  $('#guide-prev-page').onclick=()=>{if(isFullSearch()){--searchPage;renderSearch();}else{--page;render();}$('#guide-grid').scrollTop=0;};
  $('#guide-next-page').onclick=()=>{if(isFullSearch()){++searchPage;renderSearch();}else{++page;render();}$('#guide-grid').scrollTop=0;};
  $('#watch-tab-remote').onclick=()=>sidebar('remote');
@@ -251,9 +270,9 @@ window.TaoGuide={create(context){
   if(!$('#guide-view').hidden){if(isFullSearch())renderSearch();else render();}
   if(side==='guide'&&watchData&&!$('#watch-view').hidden)renderWatchList(true);
   if(detail&&$('#programme-dialog')?.open)applyDetailRecBanner(detail.channel,detail.event);
- },jumpTo(startEpoch){if(Number.isFinite(startEpoch)){selectedTime=Math.floor(startEpoch/1800)*1800;const scopeSel=$('#guide-search-scope');if(scopeSel)scopeSel.value='window';$('#guide-search').value='';page=0;searchPage=0;controls();load();}},open(){tags();controls();if(isFullSearch())loadSearch();else load();},close(){++seq;++searchSeq;++watchSeq;$('#guide-grid').setAttribute('aria-busy','false');},watch(){loadWatch();},refresh(){loadedKey='';searchKey='';watchKey='';watchData=null;if(isFullSearch())loadSearch(true);else load();loadWatch(true);},changed(){
+ },jumpTo(startEpoch){if(Number.isFinite(startEpoch)){selectedTime=Math.floor(startEpoch/1800)*1800;const scopeSel=$('#guide-search-scope');if(scopeSel)scopeSel.value='window';$('#guide-search').value='';page=0;searchPage=0;controls();load();}},open(){tags();populateChannelPicker();controls();if(isFullSearch())loadSearch();else load();},close(){++seq;++searchSeq;++watchSeq;channelPicker?.close();$('#guide-grid').setAttribute('aria-busy','false');},watch(){loadWatch();},refresh(){loadedKey='';searchKey='';watchKey='';watchData=null;if(isFullSearch())loadSearch(true);else load();loadWatch(true);},changed(){
   if(detail&&(!context.channels().some(c=>c.id===detail.channel.id)||context.hidden().has(detail.channel.id)))closeDetail();
-  tags();if(loadedKey&&loadedKey!==currentScope()+':'+selectedTime){events=[];loadedKey='';}
+  tags();populateChannelPicker();if(loadedKey&&loadedKey!==currentScope()+':'+selectedTime){events=[];loadedKey='';}
   if(searchKey&&!searchKey.startsWith(currentScope()+':')){searchEvents=[];searchKey='';searchTruncated=false;}
   if(!$('#guide-view').hidden){if(isFullSearch())loadSearch();else load();}
   if(loadedKey&&!isFullSearch())render();

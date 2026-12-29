@@ -101,6 +101,7 @@
   const favourites = options.favourites;
   const favOnly = Boolean(options.favouritesOnly);
   const tag = options.tag || 'all';
+  const channelId = options.channelId || '';
   const channelFilter = options.channelFilter || '';
   const queryNorm = normalize(options.query || '');
   const tokens = tokenize(options.query || '');
@@ -108,6 +109,7 @@
   for (const channel of channels || []) {
    if (!channel || hidden?.has?.(channel.id)) continue;
    if (favOnly && !favourites?.has?.(channel.id)) continue;
+   if (channelId && channel.id !== channelId) continue;
    if (!tagAllowed(channel, tag)) continue;
    if (!matchesChannelFilter(channel, channelFilter)) continue;
    const ev = currentEventFor(channel, nowEvents, now);
@@ -149,6 +151,7 @@
   const favourites = options.favourites;
   const favOnly = Boolean(options.favouritesOnly);
   const tag = options.tag || 'all';
+  const channelId = options.channelId || '';
   const channelFilter = options.channelFilter || '';
   const tokens = tokenize(options.query || '');
   const bounds = options.bounds || null;
@@ -156,6 +159,7 @@
   for (const channel of channels || []) {
    if (!channel || hidden?.has?.(channel.id)) continue;
    if (favOnly && !favourites?.has?.(channel.id)) continue;
+   if (channelId && channel.id !== channelId) continue;
    if (!tagAllowed(channel, tag)) continue;
    if (!matchesChannelFilter(channel, channelFilter)) continue;
    const ev = currentEventFor(channel, nowEvents, now);
@@ -177,6 +181,7 @@
   const favourites = options.favourites;
   const favOnly = Boolean(options.favouritesOnly);
   const tag = options.tag || 'all';
+  const channelId = options.channelId || '';
   const channelFilter = options.channelFilter || '';
   const scope = options.scope || 'all';
   const bounds = options.bounds || null;
@@ -185,6 +190,7 @@
   for (const channel of channels || []) {
    if (!channel || hidden?.has?.(channel.id)) continue;
    if (favOnly && !favourites?.has?.(channel.id)) continue;
+   if (channelId && channel.id !== channelId) continue;
    if (!tagAllowed(channel, tag)) continue;
    if (!matchesChannelFilter(channel, channelFilter)) continue;
    allowed.set(channel.id, channel);

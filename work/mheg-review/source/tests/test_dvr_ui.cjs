@@ -123,6 +123,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
  const multiState = {
   ...state,
   scope: 'multi-scope',
+  profiles: [{uuid: '1'.repeat(32), name: 'Anime'}, {uuid: 'c'.repeat(32), name: 'Default'}, {uuid: '2'.repeat(32), name: 'News'}],
   channels: multiChannels
  };
  const window = {TaoServers: {key: name => name + ':' + active, url: p => p}};
@@ -276,6 +277,8 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
  dvr.selectTab('upcoming');
  await document.getElementById('dvr-add-primary').click();
  let picker = getPicker();
+ assert.equal(document.getElementById('dvr-channel-trigger').getAttribute('aria-expanded'), 'false');
+ assert.equal(document.getElementById('dvr-config_name').value, 'c'.repeat(32), 'Default profile must be selected even when not first');
  assert.equal(picker.select.hidden, true);
  assert.equal(picker.menu.hidden, true);
  assert.equal(picker.labelText.textContent, '1 · Pearl');

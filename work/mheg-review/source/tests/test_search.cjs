@@ -123,5 +123,9 @@ assert.deepEqual(S.highlightParts('鳳凰衞視', '卫'), [
  { text: '衞', match: true },
  { text: '視', match: false },
 ]);
+assert.deepEqual(S.matchChannels(channels, nowEvents, { hidden, channelId: 'c2' }).map(r => r.channel.id), ['c2']);
+assert.deepEqual(S.matchLiveProgrammes(channels, nowEvents, { hidden, channelId: 'c1', now }).map(r => r.channel.id), ['c1']);
+assert.deepEqual(S.filterProgrammeResults(channels, events, { hidden, now, scope: 'all', channelId: 'c2' }).map(r => r.event.eventId), [3]);
+assert.deepEqual(S.filterProgrammeResults(channels, events, { hidden, now, scope: 'all', channelId: 'c4' }), []);
 
 console.log('Search model: ranking, NFKC/leading-zero, scope, time presets, DST 25h day, overnight custom range, S-T cross-script and safe highlight passed');

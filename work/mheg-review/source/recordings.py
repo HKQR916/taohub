@@ -472,6 +472,24 @@ def _server_timezone(app):
     return tz_settings.snapshot(include_list=False)['server_timezone'] if tz_settings else timezone_settings.DEFAULT_TIMEZONE
 
 
+def order_dvr_profiles(profiles):
+    """Place Tvheadend's built-in Default profile first while preserving relative order."""
+    default_idx = None
+    for idx, profile in enumerate(profiles):
+        if not str(profile.get('name') or '').strip():
+            default_idx = idx
+            break
+    if default_idx is None:
+        for idx, profile in enumerate(profiles):
+            if str(profile.get('name') or '').strip().lower() in ('default', '(default profile)', 'default profile'):
+                default_idx = idx
+                break
+    ordered = list(profiles)
+    if default_idx is not None and default_idx > 0:
+        ordered.insert(0, ordered.pop(default_idx))
+    return [{'uuid': p['uuid'], 'name': str(p.get('name') or '').strip() or 'Default'} for p in ordered]
+
+
 def management(app, handler, body=None):
     if handler.principal.get('role')!='admin' or not handler.principal.get('username'):
         raise app.ChannelAccessDenied('Recording management requires a signed-in administrator.')
@@ -570,7 +588,7 @@ def management(app, handler, body=None):
         return row
     with DVR_LOCK:
         if body is None:
-            profiles=grid('config');result={'scope':scope,'server_timezone':_server_timezone(app),'profiles':[{'uuid':p['uuid'],'name':p.get('name') or 'Default'} for p in profiles],
+            profiles=grid('config');result={'scope':scope,'server_timezone':_server_timezone(app),'profiles':order_dvr_profiles(profiles),
                 'channels':[{'id':c['id'],'name':c.get('name',''),'number':c.get('number','')} for c in handler.permitted_channels()],
                 'all_channels':not app.channel_access_restricted(handler.channel_rule())}
             for group in DVR_FIELDS:
