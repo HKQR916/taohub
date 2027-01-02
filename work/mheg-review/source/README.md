@@ -1,3 +1,16 @@
+### v0.32.32 — Unified HK TV National Anthem auto-mute guard (AnthemGuard)
+
+- **Visual-primary detection with audio fingerprint fallback (`anthem_guard.py`, `build_anthem_fp.py`, `anthem_fp.npz`)**:
+  - Based on issue `#1` / community contribution `Urayahaha/5fb6f92b235c7cda8741e91a0c011c1f`, added a unified Hong Kong TV National Anthem auto-mute guard enabled by default for Hong Kong TV channels (`香港地面` tag and HK station names, excluding radio).
+  - Enables unified visual recognition by default (`ANTHEM_MUTE_VISUAL=1`, `ANTHEM_MUTE_VISUAL_INTRO=1`, `ANTHEM_MUTE_LOOKAHEAD_SEC=1.0`): matches the unified intro frame (`fig-1`) to mute immediately and the bilingual 《心連心》 end card (`fig-2`, bottom text strip masked) to restore audio on the next frame, with `8 kHz` 24-band audio fingerprint fallback for mid-song tune-ins.
+  - Bundled `anthem_fp.npz` (`310 KB`, built and validated from a real HK broadcast recording with zero false triggers on a separate negative broadcast clip and `-140 dBFS` digital silence across all 3 AC-3 audio PIDs).
+- **Minimal-FFmpeg compatibility fix (`SilentFrameBank._generate`)**:
+  - Replaced `-f lavfi -i anullsrc=...` with raw zero PCM (`-f s16le -i pipe:0`) so silent frames for **ADTS AAC, LATM AAC, AC-3 2.0 & 5.1, E-AC-3, and MP2** generate cleanly on TaoHub's custom `/usr/local/bin/ffmpeg` build without the `lavfi` input device.
+- **TaoHub integration (`server.py`, `requirements.txt`, `Dockerfile`, `Dockerfile.cpu`, `Dockerfile.system-ffmpeg`)**:
+  - Hooked `guard.process(block)` into both `Session.feed()` (web HLS / audio / copy, keeping original TS passed to `datacast.push`) and `serve_raw_ts()` (external VLC raw TS), exposed `anthem_mute` in `Session.status()`, and ensured sidecar FFmpeg processes close cleanly in `enter_passthrough()` and `stop()`.
+  - Default `fp_path` checks `${DATA_DIR}/anthem_fp.npz` first for hot-reload overrides before falling back to the bundled `/app/anthem_fp.npz`. Added `numpy>=1.26,<3` to `requirements.txt` and copied `anthem_guard.py`, `build_anthem_fp.py`, and `anthem_fp.npz` in all Dockerfiles.
+- Bumped SW cache to `taohub-public-anthem-20270102` (`web/sw.js`, `tests/test_service_worker.cjs`) and displayed version to `v0.32.32` (`web/index.html`).
+
 ### v0.32.31 — Live Tvheadend status monitor (tuners, signal, streams, users & IPs)
 
 - **Admin-only backend status API (`tvh_status.py`, `server.py`)**:

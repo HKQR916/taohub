@@ -160,3 +160,14 @@ License 2.0). Source dictionaries used: `TSCharacters.txt`, `STCharacters.txt`,
 `zh_search.py` loads this same table directly for read-only Search and EPG
 queries. The upstream NOTICE and full Apache-2.0 license text are retained in
 `licenses/OpenCC-Apache-2.0.txt`.
+
+## NumPy (v0.32.32 AnthemGuard)
+
+`requirements.txt` pins `numpy>=1.26,<3` (BSD 3-Clause License,
+https://numpy.org/) for `anthem_guard.py` and `build_anthem_fp.py` visual and
+audio fingerprint matching. If `numpy` is absent, `anthem_guard.py` degrades
+gracefully to pass-through without disrupting playback. The bundled
+`anthem_fp.npz` stores only compact numeric feature vectors (24-band audio
+spectrum patches and `32×18` normalized visual card features), with no raw
+video or audio clips.
+

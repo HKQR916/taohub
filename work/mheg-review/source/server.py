@@ -37,6 +37,10 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from epg import GuideCache, guide_range, guide_search_query, guide_search_params, filter_search_events
 import zh_search
+try:
+    import anthem_guard
+except ImportError:
+    anthem_guard = None
 from access import (session_cookie_value, Access, validate_preferences, client_address, inside,
                     default_channel_access, channel_access_restricted, channel_allowed, filter_channels, DEFAULT_PLAYBACK,
                     ENCODER_PRESETS)
@@ -1356,6 +1360,19 @@ def data_broadcast_source(item):
     return factory, sid
 
 
+def _cached_anthem_guard(channel_id, mode):
+    if anthem_guard is None or getattr(anthem_guard, 'np', None) is None:
+        return None
+    with LOCK:
+        ch_info = next((c for c in CACHE.get('channels', ()) if c.get('id') == channel_id), None)
+        tag_items = list(TAG_CACHE.get('items', ()))
+    if ch_info is None:
+        return None
+    return anthem_guard.create_for_channel(
+        channel_id, ch_info, tag_items, ffmpeg_bin=FFMPEG, mode=mode,
+    )
+
+
 class Playback:
     def __init__(self, channel, mode, audio, frame_rate=50, subtitle=None, canvas=None,
                  codec='h264', bitrate_kbps=8000, processing=None, subtitle_canvas=None,
@@ -1443,6 +1460,7 @@ class Playback:
             revision, settings = translation
             self.captions = CaptionSession(self.folder / 'captions.ass', TRANSLATOR, revision, settings, source_language=settings.get('source_language','ja'))
         self.channel, self.mode = channel, mode
+        self.anthem_guard = None
         threading.Thread(target=self.feed, daemon=True).start()
 
     def interleave_command(self):
@@ -1454,6 +1472,13 @@ class Playback:
     def feed(self):
         if self.feed_input is None:
             return
+        guard = None
+        if not getattr(self, 'recording', None):
+            try:
+                guard = _cached_anthem_guard(self.channel, 'audio' if getattr(self, 'mode', 'hls') == 'audio' else 'hls')
+                self.anthem_guard = guard
+            except Exception as exc:
+                print(f'AnthemGuard init skipped: {exc}', flush=True)
         try:
             with upstream('/stream/channel/' + self.channel, {'profile': 'pass'}, connection=self.connection) as stream:
                 self.response = stream
@@ -1463,10 +1488,16 @@ class Playback:
                         if not self.closed and not getattr(self, 'passthrough', False):
                             self.error = 'Tvheadend ended the stream. Select the channel to reconnect.'
                         break
-                    self.feed_input.write(block)
+                    out_block = guard.process(block) if guard else block
+                    if out_block:
+                        self.feed_input.write(out_block)
                     decoder = self.datacast
                     if decoder:
                         decoder.push(block)
+                if guard and not self.closed and not getattr(self, 'passthrough', False):
+                    tail = guard.flush()
+                    if tail:
+                        self.feed_input.write(tail)
         except HTTPError as exc:
             if not getattr(self, 'passthrough', False):
                 self.error = f'Tvheadend returned HTTP {exc.code}. Check Connection settings and account access.'
@@ -1474,6 +1505,12 @@ class Playback:
             if not self.closed and not getattr(self, 'passthrough', False) and self.proc.poll() is None:
                 self.error = 'The Tvheadend stream was interrupted. Check the connection.'
         finally:
+            if guard:
+                try:
+                    guard.close()
+                except Exception:
+                    pass
+                self.anthem_guard = None
             try:
                 if self.feed_input:
                     self.feed_input.close()
@@ -1498,8 +1535,15 @@ class Playback:
             self.passthrough = True
             datacast = getattr(self, 'datacast', None)
             captions = getattr(self, 'captions', None)
+            guard = getattr(self, 'anthem_guard', None)
             self.datacast = None
             self.captions = None
+            self.anthem_guard = None
+        if guard:
+            try:
+                guard.close()
+            except Exception:
+                pass
         if datacast:
             datacast.close()
         if captions:
@@ -1534,9 +1578,12 @@ class Playback:
                           'For Intel bob, the source codec must support VAAPI decoding. Try BWDIF with Intel encoding or CPU processing if GPU decoding / filters fail.')
         if not ready and time.monotonic() - self.created > 40 and not self.error:
             self.error = 'Stream preparation timed out. Stop playback and check the Tvheadend source.'
+        guard = getattr(self, 'anthem_guard', None)
         return {'id': self.id, 'ready': ready, 'error': self.error,
                 'url': url_path, 'external': self.external_urls(),
-                'output': self.output, 'recording': getattr(self, 'recording', None), 'offset': getattr(self, 'recording_offset', 0), 'finished': bool(getattr(self, 'recording', None) and self.proc.poll() == 0)}
+                'output': self.output, 'recording': getattr(self, 'recording', None), 'offset': getattr(self, 'recording_offset', 0),
+                'finished': bool(getattr(self, 'recording', None) and self.proc.poll() == 0),
+                'anthem_mute': guard.status() if guard else None}
 
     def stop(self):
         self.closed = True
@@ -1559,6 +1606,13 @@ class Playback:
             self.datacast.close()
         if self.captions:
             self.captions.close()
+        guard = getattr(self, 'anthem_guard', None)
+        if guard:
+            try:
+                guard.close()
+            except Exception:
+                pass
+            self.anthem_guard = None
         if self.error:
             diagnostic = (self.folder / 'encoder.log').read_text(errors='replace')[-2500:]
             print('Playback ended: ' + self.error + '\n' + diagnostic, flush=True)
@@ -1941,6 +1995,12 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.close_connection = True
             checked_at = time.monotonic()
+            raw_guard = None
+            if not getattr(item, 'recording', None):
+                try:
+                    raw_guard = _cached_anthem_guard(item.channel, 'raw_ts')
+                except Exception as exc:
+                    print(f'AnthemGuard raw_ts init skipped: {exc}', flush=True)
             try:
                 while True:
                     block = source.read(32768)
@@ -1956,10 +2016,21 @@ class Handler(BaseHTTPRequestHandler):
                         if not self.playback_allowed(item) or not self.raw_ts_allowed(item):
                             break
                         checked_at = now
-                    self.wfile.write(block)
+                    out_block = raw_guard.process(block) if raw_guard else block
+                    if out_block:
+                        self.wfile.write(out_block)
+                if raw_guard:
+                    tail = raw_guard.flush()
+                    if tail:
+                        self.wfile.write(tail)
             except (OSError, TimeoutError):
                 pass
         finally:
+            if raw_guard:
+                try:
+                    raw_guard.close()
+                except Exception:
+                    pass
             with raw_lock:
                 item.raw_streams.discard(source)
             try:

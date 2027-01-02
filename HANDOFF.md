@@ -2,7 +2,7 @@
 
 ## Current snapshot — 2027-01-01
 
-Application: `work/mheg-review/source/`, version v0.32.31. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.32. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -16,6 +16,14 @@ GitHub). Those notes contain real deployment details and are not needed to build
 or test the software. Public deployment documentation uses example addresses.
 
 ## Features and recent verification
+
+v0.32.32 integrates the unified Hong Kong TV National Anthem auto-mute guard
+(`anthem_guard.py`, `build_anthem_fp.py`, bundled `anthem_fp.npz`, `requirements.txt`
+adding `numpy>=1.26,<3`) across both Web HLS (`Session.feed`) and external raw TS
+(`serve_raw_ts`), defaulting to unified visual recognition (`ANTHEM_MUTE_VISUAL=1`,
+`ANTHEM_MUTE_VISUAL_INTRO=1`, `ANTHEM_MUTE_LOOKAHEAD_SEC=1.0`) with audio
+fingerprint fallback and raw-PCM silent frame generation compatible with TaoHub's
+`lavfi`-free custom FFmpeg. Also fixes lifecycle cleanup on `enter_passthrough()`.
 
 v0.32.31 adds an admin-only live **Tvheadend status** monitor (`tvh_status.py`,
 `GET /api/tvh-status`, `web/tvh-status.js`, `#/status`) displaying tuner/input signal
