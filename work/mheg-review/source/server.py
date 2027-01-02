@@ -51,6 +51,7 @@ from datacast import DataReceiver as DatacastSession, DataSourceError, available
 import hls_captions
 import atsc
 import recordings
+import tvh_status
 import logos
 DATA_DIR = Path(globals().get('_PROFILE_DATA_DIR',os.getenv('DATA_DIR', str(ROOT / 'data'))))
 _PROFILE_ID = globals().get('_PROFILE_ID','default')
@@ -2152,6 +2153,8 @@ class Handler(BaseHTTPRequestHandler):
                 result['usage'] = TRANSLATOR.usage()
                 result['diagnostics'] = TRANSLATOR.diagnostics()
             return self.send(200, result)
+        if path == '/api/tvh-status':
+            return self.send(200, tvh_status.snapshot(sys.modules[__name__], self))
         if path == '/api/status':
             return self.send(200, {'encoder': ENCODER, 'gpu_device_present': Path(VAAPI_DEVICE).exists(),
                                    'intel_bob': intel_bob_capability(),
@@ -2373,7 +2376,7 @@ class Handler(BaseHTTPRequestHandler):
             file=ROOT/'web'/path.lstrip('/')
             if not file.is_file():return self.send(404,{'error':'Photo not found.'})
             return self.send(200,file.read_bytes(),'image/jpeg')
-        allowed = {'/retro-player.js':'retro-player.js', '/retro-player.css':'retro-player.css', '/tvh-servers.js':'tvh-servers.js', '/backgrounds.js':'backgrounds.js', '/tv-settings.js':'tv-settings.js', '/recordings.js': 'recordings.js', '/data-remote.js': 'data-remote.js', '/data-settings.js': 'data-settings.js', '/datacast.js': 'datacast.js', '/bml-frame.html': 'bml-frame.html', '/captions.js': 'captions.js', '/': 'index.html', '/app.js': 'app.js', '/translation-ui.js': 'translation-ui.js', '/playback-defaults.js': 'playback-defaults.js', '/reconnect.js': 'reconnect.js', '/player.js': 'player.js', '/player-layout.js': 'player-layout.js', '/ghost.js': 'ghost.js', '/tao-gags.js': 'tao-gags.js', '/catalog.js': 'catalog.js', '/guide.js': 'guide.js', '/guide-ui.js': 'guide-ui.js', '/channel-picker.js': 'channel-picker.js', '/zh-variants.js': 'zh-variants.js', '/search.js': 'search.js', '/search-ui.js': 'search-ui.js', '/timezone.js': 'timezone.js', '/access-ui.js': 'access-ui.js', '/channel-access.js': 'channel-access.js', '/style.css': 'style.css',
+        allowed = {'/retro-player.js':'retro-player.js', '/retro-player.css':'retro-player.css', '/tvh-servers.js':'tvh-servers.js', '/tvh-status.js':'tvh-status.js', '/backgrounds.js':'backgrounds.js', '/tv-settings.js':'tv-settings.js', '/recordings.js': 'recordings.js', '/data-remote.js': 'data-remote.js', '/data-settings.js': 'data-settings.js', '/datacast.js': 'datacast.js', '/bml-frame.html': 'bml-frame.html', '/captions.js': 'captions.js', '/': 'index.html', '/app.js': 'app.js', '/translation-ui.js': 'translation-ui.js', '/playback-defaults.js': 'playback-defaults.js', '/reconnect.js': 'reconnect.js', '/player.js': 'player.js', '/player-layout.js': 'player-layout.js', '/ghost.js': 'ghost.js', '/tao-gags.js': 'tao-gags.js', '/catalog.js': 'catalog.js', '/guide.js': 'guide.js', '/guide-ui.js': 'guide-ui.js', '/channel-picker.js': 'channel-picker.js', '/zh-variants.js': 'zh-variants.js', '/search.js': 'search.js', '/search-ui.js': 'search-ui.js', '/timezone.js': 'timezone.js', '/access-ui.js': 'access-ui.js', '/channel-access.js': 'channel-access.js', '/style.css': 'style.css',
                    '/vendor/hls.min.js': 'vendor/hls.min.js'}
         allowed['/sleep-timer.js'] = 'sleep-timer.js'
         allowed['/sleep-timer.js'] = 'sleep-timer.js'

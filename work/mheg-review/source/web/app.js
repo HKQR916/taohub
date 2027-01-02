@@ -814,11 +814,12 @@ function activatePage(page,hash){
  gags.dismiss();
  if(page!=='watch')ghost.setState('idle');
  if(page!=='watch'){document.body.classList.remove('watching-recording');$('#watch-recording-panel').hidden=true;}
- homePage=page;$('#recordings-view').hidden=page!=='recordings';$('#home-view').hidden=page==='watch'||page==='guide'||page==='recordings'||page==='search';$('#watch-view').hidden=page!=='watch';$('#guide-view').hidden=page!=='guide';$('#search-view').hidden=page!=='search';$('.browse-bar').hidden=page==='watch'||page==='guide'||page==='recordings'||page==='search';document.body.dataset.page=page;guide.close();if(page!=='search')searchUI.close();
+ homePage=page;$('#recordings-view').hidden=page!=='recordings';$('#status-view').hidden=page!=='status';$('#home-view').hidden=page==='watch'||page==='guide'||page==='recordings'||page==='search'||page==='status';$('#watch-view').hidden=page!=='watch';$('#guide-view').hidden=page!=='guide';$('#search-view').hidden=page!=='search';$('.browse-bar').hidden=page==='watch'||page==='guide'||page==='recordings'||page==='search'||page==='status';document.body.dataset.page=page;guide.close();if(page!=='search')searchUI.close();
  document.querySelectorAll('[data-page]').forEach(b=>{b.classList.toggle('active',b.dataset.page===page);b.setAttribute('aria-current',b.dataset.page===page?'page':'false');});
  closeNavigation();
  if(page!=='recordings')recordingUI.close();
- if(page==='recordings'){document.title=taoText('Recordings · TaoHub');recordingUI.open();}else if(page==='guide'){document.title=taoText('Programme guide · TaoHub');guide.open();}else if(page==='search'){document.title=taoText('Search · TaoHub');searchUI.open(hash);}else if(page!=='watch'){document.title=taoText('TaoHub · Live now');renderHome();}else if(!selected?.recording)guide.watch();
+ if(page!=='status')window.TaoTvhStatus?.close();
+ if(page==='recordings'){document.title=taoText('Recordings · TaoHub');recordingUI.open();}else if(page==='status'){document.title=taoText('Tvheadend status · TaoHub');window.TaoTvhStatus?.open();}else if(page==='guide'){document.title=taoText('Programme guide · TaoHub');guide.open();}else if(page==='search'){document.title=taoText('Search · TaoHub');searchUI.open(hash);}else if(page!=='watch'){document.title=taoText('TaoHub · Live now');renderHome();}else if(!selected?.recording)guide.watch();
 }
 async function navigateSearch(hash,push=true){
  const token=++generation;await release();if(token!==generation)return;selected=null;sourceInfo=null;homeLimit=48;
@@ -829,7 +830,8 @@ async function navigateSearch(hash,push=true){
 }
 async function navigatePage(page,push=true){
  if(page==='search')return navigateSearch(searchUI.buildHash(),push);
- if(!['home','channels','fav','recent','guide','recordings'].includes(page))page='home';
+ if(page==='status'&&HarbourAccess.current?.role!=='admin')page='home';
+ if(!['home','channels','fav','recent','guide','recordings','status'].includes(page))page='home';
  const token=++generation;await release();if(token!==generation)return;selected=null;sourceInfo=null;homeLimit=48;
  if(push&&location.hash!=='#/'+page)history.pushState(null,'','#/'+page);
  lastRoute=location.hash||'#/home';

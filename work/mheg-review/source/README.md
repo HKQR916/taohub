@@ -1,3 +1,12 @@
+### v0.32.31 — Live Tvheadend status monitor (tuners, signal, streams, users & IPs)
+
+- **Admin-only backend status API (`tvh_status.py`, `server.py`)**:
+  - Added `GET /api/tvh-status` (also routed per server via `/tvh/<id>/api/tvh-status`) enforcing administrator access **before** any upstream Tvheadend call and returning normalized data from `/api/serverinfo`, `/api/status/inputs`, `/api/status/subscriptions`, and `/api/status/connections`.
+  - Normalizes relative (`0–65535`) and decibel (`dBm` / `dB`) signal and SNR readings, converts subscription `in`/`out` bytes/sec into `bps`, aggregates deduplicated user/IP counts, keeps active items sorted first, and sanitizes upstream errors without leaking credentials or addresses (including graceful partial responses when an upstream account returns HTTP `403` on `/api/status/*`).
+- **Live Status view (`web/tvh-status.js`, `web/index.html`, `web/app.js`, `web/access-ui.js`, `web/style.css`, `web/locales.js`)**:
+  - Added an admin-only `#/status` page with KPI summary cards, tabs (`All`, `Streams`, `Tuners & Signal`, `Connections`), live search filtering (channel, tuner, username, client, IP), active-tuner filter, configurable auto-refresh (`Off / 2s / 5s / 10s`), color-coded signal/SNR meters, error counters (`BER`/`UNC`/`TE`/`CC`), mobile card layout, `hello` light theme support, and Traditional Chinese / Japanese translations.
+- Bumped asset query tags to `?v=tvhstatus-20270101` (`locales.js`, `style.css`, `access-ui.js`, `tvh-status.js`, `app.js`), SW cache to `taohub-public-tvhstatus-20270101` (`web/sw.js`, `tests/test_service_worker.cjs`), and displayed version to `v0.32.31` (`web/index.html`).
+
 ### v0.32.30 — Searchable channel filter in Search & EPG and Default recording profile
 
 - **Reusable searchable channel filter (`web/channel-picker.js`, `web/style.css`, `server.py`, `web/locales.js`)**:

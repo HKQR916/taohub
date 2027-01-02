@@ -1,8 +1,8 @@
 # TaoHub — public development handoff
 
-## Current snapshot — 2026-12-29
+## Current snapshot — 2027-01-01
 
-Application: `work/mheg-review/source/`, version v0.32.30. The layout is retained
+Application: `work/mheg-review/source/`, version v0.32.31. The layout is retained
 from the transfer snapshot. Do not flatten it or use historical build directories.
 
 This public snapshot includes source, required prebuilt BML/client assets, original
@@ -16,6 +16,14 @@ GitHub). Those notes contain real deployment details and are not needed to build
 or test the software. Public deployment documentation uses example addresses.
 
 ## Features and recent verification
+
+v0.32.31 adds an admin-only live **Tvheadend status** monitor (`tvh_status.py`,
+`GET /api/tvh-status`, `web/tvh-status.js`, `#/status`) displaying tuner/input signal
+and SNR meters, error counters (`BER`/`UNC`/`TE`/`CC`), active input/output streams
+(subscriptions), usernames, clients, client/server IP addresses, and server info, with
+multi-TVH server routing (`/tvh/<id>/api/tvh-status`), configurable auto-refresh,
+live filtering, mobile card layout, and graceful HTTP `403` partial error handling.
+Host deployment is pending user authorization.
 
 v0.32.30 adds a reusable searchable channel filter (`web/channel-picker.js`,
 supporting number/name, NFKC, leading-zero stripping, and S/T Chinese folding) to
